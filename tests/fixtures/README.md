@@ -1,0 +1,13 @@
+# Test fixtures
+
+Frozen sample project files. **Never edit a fixture after it is committed**:
+each one stands for files people already have on disk.
+
+- `v1-baseline.omnia.json`: the schema version 1 layout as first released (step 1).
+- `v1-unknown-fields.omnia.json`: version 1 with extra fields at every level,
+  including a part of a shape type this build does not know. All of them must
+  survive opening, editing and saving.
+
+When the schema version goes up, add `vN-baseline.omnia.json` saved by the
+old build before changing the layout, and a migration in
+`src/storage/migrate.ts`. `tests/unit/storage.test.ts` opens every fixture.

@@ -1,0 +1,75 @@
+import type { Editor } from '../editor/editor';
+import { DEFAULT_KEYMAP, shortcutLabel, type ActionId } from '../input/keymap';
+import { IS_MAC } from '../input/platform';
+import type { CanvasView } from '../view/canvasView';
+import { useSubscribe } from './useSubscribe';
+
+const key = (a: ActionId) => shortcutLabel(DEFAULT_KEYMAP, a, IS_MAC);
+
+const TOOLS = [
+  { id: 'select', label: 'Select', glyph: 'M5 3l14 8-6 1.5L10 19z', key: 'V', step: 0 },
+  { id: 'room', label: 'Room', glyph: 'M4 6h16v12H4z', key: 'R', step: 2 },
+  { id: 'door', label: 'Door', glyph: 'M4 4h10v16H4zM18 8v8', key: 'D', step: 5 },
+  { id: 'icon', label: 'Icon', glyph: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z', key: 'I', step: 6 },
+  { id: 'text', label: 'Text', glyph: 'M5 5h14M12 5v14', key: 'T', step: 3 },
+] as const;
+
+function Glyph(props: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d={props.d} fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" />
+    </svg>
+  );
+}
+
+export function Toolbar(props: { editor: Editor; view: CanvasView | null }) {
+  const { editor, view } = props;
+  useSubscribe(editor);
+  return (
+    <nav class="toolbar" aria-label="Tools">
+      {TOOLS.map((t) => (
+        <button
+          type="button"
+          class={`tool ${t.id === 'select' ? 'on' : ''}`}
+          disabled={t.step > 0}
+          title={t.step > 0 ? `${t.label} (${t.key}) — arrives in build step ${t.step}` : `${t.label} (${t.key})`}
+          aria-label={t.label}
+        >
+          <Glyph d={t.glyph} />
+        </button>
+      ))}
+      <div class="spacer" />
+      <button
+        type="button"
+        class="tool"
+        data-testid="undo"
+        disabled={!editor.canUndo}
+        title={editor.undoLabel ? `Undo ${editor.undoLabel} (${key('edit.undo')})` : 'Nothing to undo'}
+        onClick={() => {
+          view?.cancelGesture();
+          editor.undo();
+        }}
+        aria-label="Undo"
+      >
+        <Glyph d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2" />
+      </button>
+      <button
+        type="button"
+        class="tool"
+        data-testid="redo"
+        disabled={!editor.canRedo}
+        title={editor.redoLabel ? `Redo ${editor.redoLabel} (${key('edit.redo')})` : 'Nothing to redo'}
+        onClick={() => {
+          view?.cancelGesture();
+          editor.redo();
+        }}
+        aria-label="Redo"
+      >
+        <Glyph d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h2" />
+      </button>
+      <button type="button" class="tool" title={`Fit map to window (${key('view.fit')})`} onClick={() => view?.fitToContent()} aria-label="Fit">
+        <Glyph d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      </button>
+    </nav>
+  );
+}

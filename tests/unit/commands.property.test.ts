@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { compound, type Command } from '../../src/commands/command';
+import { setGrid, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
+import { Editor } from '../../src/editor/editor';
+import { deepEqual } from '../../src/model/equal';
+import { createProject } from '../../src/model/project';
+import type { Project } from '../../src/model/types';
+import { serializeProject } from '../../src/storage/serialize';
+import { rng, type Rng } from './helpers/rng';
+
+/** A random edit valid for `doc`, or null when it happens to be a no-op. */
+function randomCommand(r: Rng, doc: Project): Command | null {
+  const sheetId = doc.sheets[0]!.id;
+  switch (r.int(0, 5)) {
+    case 0:
+      return setGrid(doc, {
+        ...(r.bool() && { cellSize: r.pick([8, 16, 24, 32, 48, 64]) }),
+        ...(r.bool() && { majorEvery: r.int(1, 8) }),
+        ...(r.bool() && { style: r.pick(['lines', 'dots'] as const) }),
+        ...(r.bool() && { color: r.pick([null, '#ff0000', '#00ffaa']) }),
+        ...(r.bool() && { opacity: r.pick([null, 0, 0.25, 1]) }),
+        ...(r.bool() && { mode: r.pick(['guide', 'snap'] as const) }),
+        ...(r.bool() && { snapDivision: r.pick([1, 2, 4] as const) }),
+        ...(r.bool() && { visible: r.bool() }),
+      });
+    case 1:
+      return setScale(doc, { gamePixelsPerCell: r.pick([null, 8, 16, 120]) });
+    case 2:
+      return setScreenFrame(doc, sheetId, {
+        x: r.int(-50, 50) * 16,
+        y: r.int(-50, 50) * 16,
+        ...(r.bool(0.3) && { widthCells: r.int(4, 32), heightCells: r.int(3, 18) }),
+      });
+    case 3:
+      return setSheetProps(doc, sheetId, {
+        mapBounds: r.bool() ? null : { x: 0, y: 0, width: r.int(1, 200) * 32, height: r.int(1, 120) * 32 },
+      });
+    case 4:
+      return setSheetProps(doc, sheetId, { name: r.pick(['World', 'Forest', 'Depths']) });
+    default: {
+      // A compound command: two edits as one undo step.
+      const a = randomCommand(r, doc);
+      if (!a) return null;
+      const b = randomCommand(r, a.apply(doc));
+      return b ? compound('Two edits', [a, b]) : a;
+    }
+  }
+}
+
+describe('random command sequences', () => {
+  for (const seed of [1, 2, 3, 42, 1234]) {
+    it(`undo all restores the start, redo all restores the end (seed ${seed})`, () => {
+      const r = rng(seed);
+      const editor = new Editor(createProject());
+      const start = editor.doc;
+      for (let i = 0; i < 300; i++) editor.dispatch(randomCommand(r, editor.doc));
+      const end = editor.doc;
+      const depth = editor.undoDepth;
+      expect(depth).toBeGreaterThan(100);
+
+      for (let i = 0; i < depth; i++) editor.undo();
+      expect(deepEqual(editor.doc, start)).toBe(true);
+      expect(editor.canUndo).toBe(false);
+
+      for (let i = 0; i < depth; i++) editor.redo();
+      expect(deepEqual(editor.doc, end)).toBe(true);
+      expect(serializeProject(editor.doc)).toBe(serializeProject(end));
+    });
+
+    it(`random walk of edits, undos and redos matches a snapshot model (seed ${seed})`, () => {
+      const r = rng(seed * 7919);
+      const editor = new Editor(createProject());
+      // Reference model: the list of states and where we are in it.
+      let states: Project[] = [editor.doc];
+      let at = 0;
+      for (let i = 0; i < 600; i++) {
+        const roll = r.next();
+        if (roll < 0.55) {
+          const cmd = randomCommand(r, editor.doc);
+          editor.dispatch(cmd);
+          if (cmd) {
+            states = states.slice(0, at + 1);
+            states.push(editor.doc);
+            at++;
+          }
+        } else if (roll < 0.8) {
+          editor.undo();
+          at = Math.max(0, at - 1);
+        } else {
+          editor.redo();
+          at = Math.min(states.length - 1, at + 1);
+        }
+        expect(deepEqual(editor.doc, states[at])).toBe(true);
+        expect(editor.canUndo).toBe(at > 0);
+        expect(editor.canRedo).toBe(at < states.length - 1);
+      }
+    });
+  }
+});

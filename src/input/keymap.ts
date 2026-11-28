@@ -1,0 +1,89 @@
+/**
+ * Keyboard shortcuts as data. Keys follow the design document's proposals and
+ * can be changed here (or, later, from user settings) without touching code.
+ * "Mod" means Cmd on Mac and Ctrl elsewhere.
+ */
+
+export type ActionId =
+  | 'tool.select'
+  | 'edit.undo'
+  | 'edit.redo'
+  | 'grid.toggleVisible'
+  | 'grid.toggleSnap'
+  | 'view.fit'
+  | 'cancel';
+
+export interface KeyBinding {
+  action: ActionId;
+  keys: string[];
+}
+
+export type Keymap = KeyBinding[];
+
+export const DEFAULT_KEYMAP: Keymap = [
+  { action: 'tool.select', keys: ['V'] },
+  { action: 'edit.undo', keys: ['Mod+Z'] },
+  { action: 'edit.redo', keys: ['Mod+Shift+Z', 'Mod+Y'] },
+  { action: 'grid.toggleVisible', keys: ['G'] },
+  { action: 'grid.toggleSnap', keys: ['Shift+G'] },
+  { action: 'view.fit', keys: ['Shift+1'] },
+  { action: 'cancel', keys: ['Escape'] },
+];
+
+interface Chord {
+  mod: boolean;
+  shift: boolean;
+  alt: boolean;
+  key: string;
+}
+
+export function parseChord(text: string): Chord {
+  const parts = text.split('+');
+  const key = parts.pop()!.toUpperCase();
+  const mods = new Set(parts.map((p) => p.toLowerCase()));
+  return { mod: mods.has('mod'), shift: mods.has('shift'), alt: mods.has('alt'), key };
+}
+
+export interface KeyEventLike {
+  code: string;
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}
+
+/**
+ * The physical key, independent of Shift and keyboard layout quirks:
+ * KeyZ -> Z, Digit1 -> 1. Falls back to `key` for named keys (Escape, ArrowUp).
+ */
+export function keyName(e: KeyEventLike): string {
+  if (e.code.startsWith('Key')) return e.code.slice(3);
+  if (e.code.startsWith('Digit')) return e.code.slice(5);
+  return e.key.length === 1 ? e.key.toUpperCase() : e.key.toUpperCase();
+}
+
+export function matchAction(e: KeyEventLike, keymap: Keymap, mac: boolean): ActionId | null {
+  const mod = mac ? e.metaKey : e.ctrlKey;
+  // The other platform's modifier (Ctrl on Mac) is not part of any shortcut.
+  const stray = mac ? e.ctrlKey : e.metaKey;
+  if (stray) return null;
+  const key = keyName(e);
+  for (const binding of keymap) {
+    for (const k of binding.keys) {
+      const c = parseChord(k);
+      if (c.key === key && c.mod === mod && c.shift === e.shiftKey && c.alt === e.altKey) return binding.action;
+    }
+  }
+  return null;
+}
+
+/** Human-readable shortcut for tooltips, e.g. "⌘⇧Z" on Mac. */
+export function shortcutLabel(keymap: Keymap, action: ActionId, mac: boolean): string {
+  const first = keymap.find((b) => b.action === action)?.keys[0];
+  if (!first) return '';
+  const c = parseChord(first);
+  const key = c.key === 'ESCAPE' ? 'Esc' : c.key;
+  if (mac) return `${c.mod ? '⌘' : ''}${c.alt ? '⌥' : ''}${c.shift ? '⇧' : ''}${key}`;
+  return [c.mod && 'Ctrl', c.alt && 'Alt', c.shift && 'Shift', key].filter(Boolean).join('+');
+}

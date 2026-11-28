@@ -1,0 +1,59 @@
+{
+  "format": "omnia-project",
+  "schemaVersion": 1,
+  "id": "project-2",
+  "name": "From the future",
+  "futureTopLevel": { "nested": [1, 2, 3] },
+  "settings": {
+    "themeId": "a-theme-from-later",
+    "futureSetting": true,
+    "grid": {
+      "visible": true,
+      "cellSize": 24,
+      "majorEvery": 4,
+      "style": "dots",
+      "color": "#ff00ff",
+      "opacity": 0.2,
+      "mode": "guide",
+      "snapDivision": 4,
+      "futureGridField": "isometric?"
+    },
+    "scale": { "gamePixelsPerCell": null, "futureScale": 2 },
+    "overlapPolicy": "block"
+  },
+  "requirements": [{ "id": "req-1", "name": "Double Jump", "color": "#55ccff", "futureIcon": "wings" }],
+  "presets": [],
+  "sheets": [
+    {
+      "id": "sheet-1",
+      "name": "World",
+      "futureSheetField": "keep me",
+      "mapBounds": null,
+      "screenFrame": { "visible": false, "x": 0, "y": 0, "widthCells": 20, "heightCells": 11, "futureFrameField": 1 },
+      "layers": [
+        { "id": "layer-rooms", "name": "Rooms", "visible": true, "locked": false, "opacity": 1, "futureBlend": "screen" }
+      ],
+      "groups": [],
+      "regions": [],
+      "rooms": [
+        {
+          "id": "room-1",
+          "name": "Crossroads",
+          "layerId": "layer-rooms",
+          "regionId": null,
+          "groupId": null,
+          "color": null,
+          "futureRoomField": { "music": "theme-2" },
+          "parts": [
+            { "id": "part-1", "type": "rect", "x": 0, "y": 0, "width": 96, "height": 64, "futureEdgeStyle": "jagged" },
+            { "id": "part-2", "type": "arc", "cx": 96, "cy": 32, "r": 32, "sweep": 180 }
+          ]
+        }
+      ],
+      "doors": [],
+      "icons": [],
+      "notes": [],
+      "futureLinks": [{ "from": "room-1", "to": "room-9" }]
+    }
+  ]
+}

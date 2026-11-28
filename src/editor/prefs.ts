@@ -1,0 +1,49 @@
+import type { WheelMode } from '../input/wheel';
+
+/**
+ * App preferences: how this person likes the editor to behave on this
+ * machine. Not part of the map, not saved in the project file, not undoable.
+ */
+export interface Prefs {
+  wheelMode: WheelMode;
+}
+
+const STORAGE_KEY = 'omnia.prefs.v1';
+const DEFAULTS: Prefs = { wheelMode: 'auto' };
+
+export class PrefsStore {
+  private value: Prefs;
+  private listeners = new Set<() => void>();
+
+  constructor(private storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null) {
+    this.value = { ...DEFAULTS, ...this.load() };
+  }
+
+  get(): Prefs {
+    return this.value;
+  }
+
+  set(patch: Partial<Prefs>): void {
+    this.value = { ...this.value, ...patch };
+    try {
+      this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.value));
+    } catch {
+      // Storage full or unavailable: keep the preference for this session only.
+    }
+    for (const l of this.listeners) l();
+  }
+
+  subscribe(l: () => void): () => void {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  }
+
+  private load(): Partial<Prefs> {
+    try {
+      const raw = this.storage?.getItem(STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as Partial<Prefs>) : {};
+    } catch {
+      return {};
+    }
+  }
+}

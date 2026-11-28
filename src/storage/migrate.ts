@@ -1,0 +1,41 @@
+import { CURRENT_SCHEMA_VERSION } from '../model/schema';
+
+export type RawProject = Record<string, unknown>;
+
+/**
+ * Upgrades a file one schema version at a time. Key N upgrades version N to
+ * version N + 1. A migration must change only what it needs to and leave all
+ * other fields (including unknown ones) untouched.
+ *
+ * Version 1 is the first released layout, so there is nothing to migrate yet.
+ * When the layout changes: bump CURRENT_SCHEMA_VERSION, add a migration here,
+ * and freeze a sample of the old layout in tests/fixtures.
+ */
+export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProject>> = {};
+
+export class ProjectFileError extends Error {
+  override name = 'ProjectFileError';
+}
+
+export function migrate(
+  data: RawProject,
+  target: number = CURRENT_SCHEMA_VERSION,
+  migrations: Readonly<Record<number, (data: RawProject) => RawProject>> = MIGRATIONS,
+): RawProject {
+  const version = data.schemaVersion;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
+    throw new ProjectFileError('This file has no valid schemaVersion, so it is not an Omnia project.');
+  }
+  if (version > target) {
+    throw new ProjectFileError(
+      `This file was saved by a newer version of Omnia (schema ${version}); this build reads up to schema ${target}.`,
+    );
+  }
+  let current = data;
+  for (let v = version; v < target; v++) {
+    const step = migrations[v];
+    if (!step) throw new ProjectFileError(`No migration from schema ${v} to ${v + 1}.`);
+    current = { ...step(current), schemaVersion: v + 1 };
+  }
+  return current;
+}

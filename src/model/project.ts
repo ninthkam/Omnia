@@ -1,0 +1,74 @@
+import { newId } from './ids';
+import { CURRENT_SCHEMA_VERSION } from './schema';
+import type { GridSettings, Layer, Project, ProjectSettings, ScaleSettings, ScreenFrame, Sheet } from './types';
+
+export const DEFAULT_GRID: GridSettings = {
+  visible: true,
+  cellSize: 32,
+  majorEvery: 4,
+  style: 'lines',
+  color: null,
+  opacity: null,
+  mode: 'snap',
+  snapDivision: 1,
+};
+
+export const DEFAULT_SCALE: ScaleSettings = {
+  gamePixelsPerCell: null,
+};
+
+export const DEFAULT_SETTINGS: ProjectSettings = {
+  themeId: 'neon-draft',
+  grid: DEFAULT_GRID,
+  scale: DEFAULT_SCALE,
+  overlapPolicy: 'flag',
+};
+
+export const DEFAULT_SCREEN_FRAME: ScreenFrame = {
+  visible: true,
+  x: 0,
+  y: 0,
+  widthCells: 16,
+  heightCells: 9,
+};
+
+export const DEFAULT_LAYER_NAMES = ['Reference', 'Rooms', 'Doors', 'Icons', 'Annotations'] as const;
+
+export function createLayer(name: string): Layer {
+  return { id: newId(), name, visible: true, locked: false, opacity: 1 };
+}
+
+export function createSheet(name = 'World'): Sheet {
+  return {
+    id: newId(),
+    name,
+    mapBounds: null,
+    screenFrame: { ...DEFAULT_SCREEN_FRAME },
+    layers: DEFAULT_LAYER_NAMES.map(createLayer),
+    groups: [],
+    regions: [],
+    rooms: [],
+    doors: [],
+    icons: [],
+    notes: [],
+  };
+}
+
+export function createProject(name = 'Untitled world'): Project {
+  return {
+    format: 'omnia-project',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    id: newId(),
+    name,
+    settings: { ...DEFAULT_SETTINGS, grid: { ...DEFAULT_GRID }, scale: { ...DEFAULT_SCALE } },
+    requirements: [],
+    presets: [],
+    sheets: [createSheet()],
+  };
+}
+
+export function findSheet(doc: Project, sheetId: string): Sheet {
+  const sheet = doc.sheets.find((s) => s.id === sheetId);
+  if (!sheet) throw new Error(`Sheet not found: ${sheetId}`);
+  return sheet;
+}

@@ -1,0 +1,183 @@
+/**
+ * The document model: plain, serialisable data only. No drawing code, no DOM,
+ * no methods. Everything here is treated as immutable; only commands produce
+ * new versions of it (see src/commands).
+ *
+ * Geometry is stored in abstract "map units". At 100% zoom one map unit is
+ * one CSS pixel. The grid cell size is a number of map units, so changing the
+ * cell size re-grids the map without moving anything drawn on it.
+ *
+ * Unknown fields found in a loaded file are kept on these objects and carried
+ * through every edit (commands always copy with object spread).
+ */
+
+export type Id = string;
+
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// ---------------------------------------------------------------- settings --
+
+export type GridStyle = 'lines' | 'dots';
+export type GridMode = 'guide' | 'snap';
+/** Snap increment as a fraction of a cell: 1 = full, 2 = half, 4 = quarter. */
+export type SnapDivision = 1 | 2 | 4;
+
+export interface GridSettings {
+  visible: boolean;
+  /** Size of one grid cell, in map units. */
+  cellSize: number;
+  /** A major line every N cells. 1 means no separate major lines. */
+  majorEvery: number;
+  style: GridStyle;
+  /** Line or dot colour as #rrggbb; null means "use the theme's grid colour". */
+  color: string | null;
+  /** 0..1; null means "use the theme's grid opacity". */
+  opacity: number | null;
+  mode: GridMode;
+  snapDivision: SnapDivision;
+}
+
+export interface ScaleSettings {
+  /** Optional mapping of one grid cell to game pixels; null when unset. */
+  gamePixelsPerCell: number | null;
+}
+
+export type OverlapPolicy = 'flag' | 'block';
+
+export interface ProjectSettings {
+  themeId: string;
+  grid: GridSettings;
+  scale: ScaleSettings;
+  overlapPolicy: OverlapPolicy;
+}
+
+// ------------------------------------------------------------------- parts --
+
+/**
+ * One piece of a room's geometry. Tagged by `type` so new shapes (diagonal,
+ * curved, jagged) can be added later as new union members without migrating
+ * existing files. v1 has rectangles only.
+ */
+export interface RectPart {
+  id: Id;
+  type: 'rect';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type Part = RectPart;
+
+// ------------------------------------------------------------------- items --
+// Rooms and the item types below are defined minimally now so the file layout
+// is fixed from the start; each build step fills in its own fields.
+
+export interface Room {
+  id: Id;
+  name: string;
+  layerId: Id;
+  regionId: Id | null;
+  groupId: Id | null;
+  /** Colour override as #rrggbb; null inherits from the region. */
+  color: string | null;
+  parts: Part[];
+}
+
+export interface Region {
+  id: Id;
+  name: string;
+  parentId: Id | null;
+  color: string | null;
+}
+
+export interface Group {
+  id: Id;
+  name: string;
+}
+
+export interface Door {
+  id: Id;
+  layerId: Id;
+}
+
+export interface Icon {
+  id: Id;
+  layerId: Id;
+}
+
+export interface Note {
+  id: Id;
+  layerId: Id;
+}
+
+export interface Requirement {
+  id: Id;
+  name: string;
+  color: string;
+}
+
+export interface Preset {
+  id: Id;
+  name: string;
+}
+
+// ------------------------------------------------------------------ sheets --
+
+export interface Layer {
+  id: Id;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+}
+
+export interface ScreenFrame {
+  visible: boolean;
+  /** Top-left corner, in map units. */
+  x: number;
+  y: number;
+  /** Size in grid cells, so it always represents one camera view. */
+  widthCells: number;
+  heightCells: number;
+}
+
+export interface Sheet {
+  id: Id;
+  name: string;
+  /** Optional fixed map extent in map units; null means unbounded. */
+  mapBounds: Rect | null;
+  screenFrame: ScreenFrame;
+  /** Bottom to top. Every item sits on exactly one layer. */
+  layers: Layer[];
+  groups: Group[];
+  regions: Region[];
+  rooms: Room[];
+  doors: Door[];
+  icons: Icon[];
+  notes: Note[];
+}
+
+// ----------------------------------------------------------------- project --
+
+export interface Project {
+  /** Marks the file as an Omnia project. */
+  format: 'omnia-project';
+  schemaVersion: number;
+  id: Id;
+  name: string;
+  settings: ProjectSettings;
+  requirements: Requirement[];
+  presets: Preset[];
+  sheets: Sheet[];
+}

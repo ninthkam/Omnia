@@ -1,0 +1,166 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { setGrid, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
+import { Editor } from '../../src/editor/editor';
+import { createProject } from '../../src/model/project';
+import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
+import { migrate, ProjectFileError, type RawProject } from '../../src/storage/migrate';
+import { parseProject, serializeProject } from '../../src/storage/serialize';
+
+const FIXTURES = join(__dirname, '..', 'fixtures');
+const fixture = (name: string) => readFileSync(join(FIXTURES, name), 'utf8');
+
+/** Collects every key path whose name starts with "future" in a JSON value. */
+function futurePaths(value: unknown, path = ''): string[] {
+  if (Array.isArray(value)) return value.flatMap((v, i) => futurePaths(v, `${path}[${i}]`));
+  if (value && typeof value === 'object') {
+    return Object.entries(value).flatMap(([k, v]) => [
+      ...(k.startsWith('future') ? [`${path}.${k}`] : []),
+      ...futurePaths(v, `${path}.${k}`),
+    ]);
+  }
+  return [];
+}
+
+describe('save then reopen', () => {
+  it('a new project round-trips exactly', () => {
+    const doc = createProject('Round trip');
+    expect(parseProject(serializeProject(doc))).toEqual(doc);
+  });
+
+  it('a project edited through commands round-trips exactly', () => {
+    const editor = new Editor(createProject());
+    const sheetId = editor.activeSheetId;
+    editor.dispatch(setGrid(editor.doc, { cellSize: 16, style: 'dots', color: '#123456', opacity: 0.3 }));
+    editor.dispatch(setScale(editor.doc, { gamePixelsPerCell: 8 }));
+    editor.dispatch(setScreenFrame(editor.doc, sheetId, { x: -160, y: 96, widthCells: 20 }));
+    editor.dispatch(setSheetProps(editor.doc, sheetId, { mapBounds: { x: 0, y: 0, width: 640, height: 480 } }));
+    const reopened = parseProject(serializeProject(editor.doc));
+    expect(reopened).toEqual(editor.doc);
+    // And the reopened project is immediately editable and undoable.
+    const again = new Editor(reopened);
+    again.dispatch(setGrid(again.doc, { cellSize: 64 }));
+    again.undo();
+    expect(again.doc).toEqual(reopened);
+  });
+
+  it('the file is human-readable JSON with format and schemaVersion first', () => {
+    const text = serializeProject(createProject());
+    expect(text.startsWith('{\n  "format": "omnia-project",\n  "schemaVersion": 1,')).toBe(true);
+  });
+});
+
+describe('fixtures from earlier builds', () => {
+  const files = readdirSync(FIXTURES).filter((f) => f.endsWith('.omnia.json'));
+
+  it('there is at least one fixture per schema version', () => {
+    for (let v = 1; v <= CURRENT_SCHEMA_VERSION; v++) {
+      expect(files.some((f) => f.startsWith(`v${v}-`))).toBe(true);
+    }
+  });
+
+  for (const file of files) {
+    it(`${file} opens, migrates to the current version and is editable`, () => {
+      const doc = parseProject(fixture(file));
+      expect(doc.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(doc.sheets.length).toBeGreaterThan(0);
+      const editor = new Editor(doc);
+      editor.dispatch(setGrid(editor.doc, { cellSize: 40 }));
+      expect(parseProject(serializeProject(editor.doc)).settings.grid.cellSize).toBe(40);
+    });
+  }
+
+  it('v1 baseline reads back the stored values', () => {
+    const doc = parseProject(fixture('v1-baseline.omnia.json'));
+    expect(doc.settings.scale.gamePixelsPerCell).toBe(16);
+    expect(doc.sheets[0]!.screenFrame).toEqual({ visible: true, x: 64, y: 32, widthCells: 16, heightCells: 9 });
+    expect(doc.sheets[0]!.layers.map((l) => l.name)).toEqual(['Reference', 'Rooms', 'Doors', 'Icons', 'Annotations']);
+  });
+});
+
+describe('unknown fields are preserved', () => {
+  const text = fixture('v1-unknown-fields.omnia.json');
+  const expected = futurePaths(JSON.parse(text));
+
+  it('the fixture really has unknown fields at many levels', () => {
+    expect(expected.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('survive open and save', () => {
+    const saved = JSON.parse(serializeProject(parseProject(text)));
+    expect(futurePaths(saved)).toEqual(expected);
+  });
+
+  it('survive edits to the objects that hold them, and undo', () => {
+    const editor = new Editor(parseProject(text));
+    const sheetId = editor.activeSheetId;
+    editor.dispatch(setGrid(editor.doc, { cellSize: 48, mode: 'snap' }));
+    editor.dispatch(setScale(editor.doc, { gamePixelsPerCell: 12 }));
+    editor.dispatch(setScreenFrame(editor.doc, sheetId, { x: 480, visible: true }));
+    editor.dispatch(setSheetProps(editor.doc, sheetId, { name: 'Renamed' }));
+    expect(futurePaths(JSON.parse(serializeProject(editor.doc)))).toEqual(expected);
+    editor.undo();
+    editor.undo();
+    expect(futurePaths(JSON.parse(serializeProject(editor.doc)))).toEqual(expected);
+  });
+
+  it('a part of an unknown shape type is kept untouched', () => {
+    const doc = parseProject(text);
+    const parts = doc.sheets[0]!.rooms[0]!.parts as unknown as Record<string, unknown>[];
+    expect(parts[1]).toEqual({ id: 'part-2', type: 'arc', cx: 96, cy: 32, r: 32, sweep: 180 });
+  });
+
+  it('an unknown theme id is kept in the file', () => {
+    expect(parseProject(text).settings.themeId).toBe('a-theme-from-later');
+  });
+});
+
+describe('migration', () => {
+  // A made-up history (v0 -> v1 -> v2) proves the upgrade chain itself.
+  const table = {
+    0: (d: RawProject) => ({ ...d, renamed: d.oldName, oldName: undefined }),
+    1: (d: RawProject) => ({ ...d, addedInV2: [] }),
+  };
+
+  it('runs every step in order and stamps the new version', () => {
+    const out = migrate({ schemaVersion: 0, oldName: 'x', keepMe: 1 }, 2, table);
+    expect(out).toMatchObject({ schemaVersion: 2, renamed: 'x', addedInV2: [], keepMe: 1 });
+  });
+
+  it('leaves current-version files alone', () => {
+    const data = { schemaVersion: 2, a: 1 };
+    expect(migrate(data, 2, table)).toBe(data);
+  });
+
+  it('refuses files from a newer build instead of damaging them', () => {
+    expect(() => migrate({ schemaVersion: 3 }, 2, table)).toThrow(/newer version/);
+    const future = JSON.parse(fixture('v1-baseline.omnia.json'));
+    future.schemaVersion = CURRENT_SCHEMA_VERSION + 1;
+    expect(() => parseProject(JSON.stringify(future))).toThrow(ProjectFileError);
+  });
+
+  it('reports a missing migration step', () => {
+    expect(() => migrate({ schemaVersion: 0 }, 2, { 1: table[1] })).toThrow(/No migration from schema 0/);
+  });
+});
+
+describe('bad files', () => {
+  it.each([
+    ['not JSON', 'hello'],
+    ['an array', '[]'],
+    ['no schemaVersion', '{"sheets": []}'],
+    ['another format', '{"format": "something-else", "schemaVersion": 1}'],
+    ['no sheets', '{"format": "omnia-project", "schemaVersion": 1, "sheets": []}'],
+  ])('rejects %s with a clear error', (_name, text) => {
+    expect(() => parseProject(text)).toThrow(ProjectFileError);
+  });
+
+  it('fills in missing known fields with defaults', () => {
+    const doc = parseProject('{"format":"omnia-project","schemaVersion":1,"sheets":[{"name":"Only"}],"settings":{"grid":{"cellSize":10}}}');
+    expect(doc.settings.grid.cellSize).toBe(10);
+    expect(doc.settings.grid.majorEvery).toBe(4);
+    expect(doc.sheets[0]!.screenFrame.widthCells).toBe(16);
+    expect(doc.sheets[0]!.rooms).toEqual([]);
+  });
+});
