@@ -29,7 +29,32 @@ export interface SceneDoor {
   requirement?: string;
   direction?: 'out' | 'in';
 }
+export interface SceneIcon {
+  kind: string;
+  /** Centre, in cells. */
+  at: [number, number];
+  /** In cells (default 1). */
+  size?: number;
+  label?: string;
+  /** Name of the requirement it gives. */
+  gives?: string;
+  color?: string;
+}
+export interface SceneNote {
+  kind?: 'label' | 'sticky';
+  /** Top-left corner, in cells. */
+  at: [number, number];
+  text: string;
+  /** Text size in cells (default 0.5 for labels, 0.4 for sticky notes). */
+  size?: number;
+  /** Sticky note size in cells (default 5 × 3). */
+  w?: number;
+  h?: number;
+  color?: string;
+}
 export interface Scene {
+  icons?: SceneIcon[];
+  notes?: SceneNote[];
   requirements?: { name: string; color: string; kind: 'key' | 'ability' }[];
   doors?: SceneDoor[];
   /** Extra layers, added on top of the default ones. */
@@ -43,7 +68,10 @@ export const W = 640;
 export const H = 360;
 
 /** Loads a scene; returns room ids by name and region ids by name. */
-export async function load(page: Page, scene: Scene): Promise<{ rooms: Record<string, string>; regions: Record<string, string>; doors: string[] }> {
+export async function load(
+  page: Page,
+  scene: Scene,
+): Promise<{ rooms: Record<string, string>; regions: Record<string, string>; doors: string[]; icons: string[]; notes: string[] }> {
   return page.evaluate(async (scene) => {
     const o = (window as any).__omnia;
     const cell = 32;
@@ -89,7 +117,44 @@ export async function load(page: Page, scene: Scene): Promise<{ rooms: Record<st
       requirements,
       sheets: [{ ...sheet, screenFrame: { ...sheet.screenFrame, x: -4000, y: -4000 }, layers, rooms, regions, groups }],
     });
-    // Doors go in through the editor, so their connections are worked out.
+    // Doors, icons and notes go in through the editor, so connections and rooms are worked out.
+    const out = { rooms: roomIds, regions: regionIds, doors: [] as string[], icons: [] as string[], notes: [] as string[] };
+    if (scene.icons?.length || scene.notes?.length) {
+      const path = '/src/commands/items.ts';
+      const { addIcons, addNotes, createIcon, createNote } = await import(/* @vite-ignore */ path);
+      const iconsLayer = layers.find((l: any) => l.name === 'Icons').id;
+      const notesLayer = layers.find((l: any) => l.name === 'Annotations').id;
+      const icons = (scene.icons ?? []).map((i) =>
+        createIcon({
+          layerId: iconsLayer,
+          kind: i.kind,
+          x: i.at[0] * cell,
+          y: i.at[1] * cell,
+          size: (i.size ?? 1) * cell,
+          label: i.label ?? '',
+          color: i.color ?? null,
+          givesRequirementId: i.gives ? reqIds[i.gives] : null,
+        }),
+      );
+      const notes = (scene.notes ?? []).map((n) => {
+        const sticky = n.kind === 'sticky';
+        return createNote({
+          layerId: notesLayer,
+          kind: sticky ? 'sticky' : 'label',
+          x: n.at[0] * cell,
+          y: n.at[1] * cell,
+          size: (n.size ?? (sticky ? 0.4 : 0.5)) * cell,
+          width: sticky ? (n.w ?? 5) * cell : 0,
+          height: sticky ? (n.h ?? 3) * cell : 0,
+          text: n.text,
+          color: n.color ?? null,
+        });
+      });
+      if (icons.length) o.editor.dispatch(addIcons(o.editor.doc, o.editor.activeSheetId, icons));
+      if (notes.length) o.editor.dispatch(addNotes(o.editor.doc, o.editor.activeSheetId, notes));
+      out.icons = icons.map((i: { id: string }) => i.id);
+      out.notes = notes.map((n: { id: string }) => n.id);
+    }
     if (scene.doors?.length) {
       const path = '/src/commands/doors.ts'; // served by the dev server
       const { addDoors, createDoor } = await import(/* @vite-ignore */ path);
@@ -109,9 +174,9 @@ export async function load(page: Page, scene: Scene): Promise<{ rooms: Record<st
         });
       });
       o.editor.dispatch(addDoors(o.editor.doc, o.editor.activeSheetId, made));
-      return { rooms: roomIds, regions: regionIds, doors: made.map((d: { id: string }) => d.id) };
+      out.doors = made.map((d: { id: string }) => d.id);
     }
-    return { rooms: roomIds, regions: regionIds, doors: [] as string[] };
+    return out;
   }, scene);
 }
 

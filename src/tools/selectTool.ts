@@ -1,10 +1,13 @@
 import { moveParts, setPartRect } from '../commands/parts';
 import { moveRooms } from '../commands/rooms';
+import { moveItems, updateIcons, updateNotes } from '../commands/items';
+import { compound, type Command } from '../commands/command';
+import type { Project } from '../model/types';
 import { setScreenFrame } from '../commands/settings';
-import { addCopies, doorsOfRooms, makeCopies, wholeGroups, type Copies } from '../editor/copies';
+import { addCopies, doorsOfRooms, itemsToCopy, makeCopies, shiftCopies, wholeGroups, type Copies } from '../editor/copies';
 import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeRect, type HandleId } from '../geometry/handles';
 import { ALL_PROBES, handleProbes } from '../geometry/smartSnap';
-import { partBounds, roomBounds, translateRoom, unionRects } from '../model/rooms';
+import { partBounds, roomBounds, unionRects } from '../model/rooms';
 import type { Part, Rect, Room, Vec } from '../model/types';
 import { updateDoors } from '../commands/doors';
 import { placementAt, WALL_PICK_PX } from './doorPlacement';
@@ -19,8 +22,8 @@ type Press = {
   kind: 'press';
   startScreen: Vec;
   startWorld: Vec;
-  /** A room (on the map or inside a group) or a part (while editing parts). */
-  target: { room: string } | { room: string; part: string };
+  /** A room (on the map or inside a group), a part (while editing parts), or an icon or note. */
+  target: { room: string } | { room: string; part: string } | { item: string };
   alt: boolean;
   wasSelected: boolean;
   /** Second press of a double-click: opens the room on release, unless it turns into a drag. */
@@ -37,7 +40,8 @@ type State =
   | { kind: 'pressDoor'; doorId: string; startScreen: Vec; wasSelected: boolean }
   | { kind: 'moveDoor'; doorId: string }
   | { kind: 'marquee'; startWorld: Vec; base: ReadonlySet<string>; parts: boolean }
-  | { kind: 'move'; ids: string[]; startWorld: Vec; anchor: Vec; bounds: Rect; copies: Copies | null; exclude: SnapExclude }
+  | { kind: 'move'; ids: string[]; items: string[]; startWorld: Vec; anchor: Vec; bounds: Rect; copies: Copies | null; exclude: SnapExclude }
+  | { kind: 'resizeItem'; id: string; handle: HandleId; startRect: Rect; grab: Vec; square: boolean }
   | { kind: 'moveParts'; roomId: string; partIds: string[]; startWorld: Vec; anchor: Vec; bounds: Rect; exclude: SnapExclude }
   | { kind: 'resize'; roomId: string; partId: string; handle: HandleId; startRect: Rect; grab: Vec; exclude: SnapExclude }
   | { kind: 'frame'; startWorld: Vec; startFrame: Vec };
@@ -72,7 +76,15 @@ export class SelectTool implements Tool {
   down(p: ToolPointer, host: ToolHost): boolean {
     const { editor } = host;
     const target = host.handleTarget();
-    if (target) {
+    if (target?.kind === 'item') {
+      const handle = hitHandle(host.toScreenRect(target.bounds), p.screen, target.square);
+      if (handle) {
+        const anchor = handleAnchor(target.bounds, handle);
+        this.state = { kind: 'resizeItem', id: target.id, handle, startRect: target.bounds, grab: { x: anchor.x - p.world.x, y: anchor.y - p.world.y }, square: target.square };
+        return true;
+      }
+    }
+    if (target?.kind === 'room') {
       const handle = hitHandle(host.toScreenRect(target.bounds), p.screen);
       if (handle) {
         const anchor = handleAnchor(target.bounds, handle);
@@ -94,7 +106,26 @@ export class SelectTool implements Tool {
     const frameHit = host.hitFrame(p.screen);
     if (frameHit === 'tab') return this.startFrame(p, host);
 
-    // Doors sit on walls, in front of rooms: they are picked first.
+    // Notes and icons are on top of everything, then doors (on walls, in front of rooms).
+    if (editor.context.kind !== 'parts') {
+      const item = editor.index.itemAt(p.world, 3 * host.worldPerPixel());
+      if (item) {
+        const id = item.kind === 'icon' ? item.icon.id : item.note.id;
+        const double = this.isDoubleClick(id, p);
+        this.lastClick = double ? null : { id, at: performance.now(), screen: p.screen };
+        const selected = editor.selection.has(id);
+        if (p.shift) {
+          editor.setSelection(toggle(editor.selection, [id]));
+          return false;
+        }
+        if (!selected) {
+          editor.resetContext();
+          editor.setSelection([id]);
+        }
+        this.state = { kind: 'press', startScreen: p.screen, startWorld: p.world, target: { item: id }, alt: p.alt, wasSelected: selected, double };
+        return true;
+      }
+    }
     if (editor.context.kind !== 'parts') {
       const door = editor.index.doorAt(p.world, (WALL_PICK_PX / 2) * host.worldPerPixel());
       if (door) {
@@ -190,17 +221,28 @@ export class SelectTool implements Tool {
       host.setMarquee(rect);
       this.applyMarquee(t, rect, host);
     } else if (t.kind === 'move') {
-      // The grabbed room's corner snaps to the grid; the whole selection snaps to other rooms.
+      // The grabbed thing's corner snaps to the grid; the whole selection snaps to other rooms.
       const { dx, dy } = this.snappedDelta(t.anchor, t.startWorld, t.bounds, t.exclude, p, host);
       const sheetId = editor.activeSheetId;
       if (t.copies) {
-        const moved = { ...t.copies, rooms: t.copies.rooms.map((r) => translateRoom(r, dx, dy)) };
-        editor.setPreview(addCopies(editor.doc, sheetId, moved, 'Duplicate'));
+        editor.setPreview(addCopies(editor.doc, sheetId, shiftCopies(t.copies, dx, dy), 'Duplicate'));
       } else {
-        editor.setPreview(moveRooms(editor.doc, sheetId, t.ids, dx, dy));
+        editor.setPreview(moveSelection(editor.doc, sheetId, t.ids, t.items, dx, dy));
       }
       const touched = t.copies ? t.copies.rooms.map((r) => r.id) : t.ids;
-      host.setBlocked(editor.previewBlocked(touched) ? touched : []);
+      host.setBlocked(touched.length && editor.previewBlocked(touched) ? touched : []);
+    } else if (t.kind === 'resizeItem') {
+      const to = host.snap({ x: p.world.x + t.grab.x, y: p.world.y + t.grab.y }, p.mod);
+      const step = Math.max(host.snapStep() / 2, 4);
+      let r = resizeRect(t.startRect, t.handle, to, step);
+      if (t.square) r = squareFrom(t.startRect, r, t.handle);
+      const sheetId = editor.activeSheetId;
+      editor.setPreview(
+        t.square
+          ? updateIcons(editor.doc, sheetId, [t.id], { x: r.x + r.width / 2, y: r.y + r.height / 2, size: r.width }, 'Resize icon')
+          : updateNotes(editor.doc, sheetId, [t.id], { x: r.x, y: r.y, width: r.width, height: r.height }, 'Resize note'),
+      );
+      host.setMeasure({ rect: r, text: host.sizeLabel(r) });
     } else if (t.kind === 'moveParts') {
       const { dx, dy } = this.snappedDelta(t.anchor, t.startWorld, t.bounds, t.exclude, p, host);
       editor.setPreview(moveParts(editor.doc, editor.activeSheetId, t.roomId, t.partIds, dx, dy));
@@ -250,6 +292,16 @@ export class SelectTool implements Tool {
       case 'marquee':
         return;
       case 'press':
+        if ('item' in s.target) {
+          const id = s.target.item;
+          if (s.double) {
+            const e = editor.index.item(id);
+            if (e?.kind === 'note') host.editText(e.note, false);
+            return;
+          }
+          if (s.wasSelected && editor.selection.size > 1) editor.setSelection([id]);
+          return;
+        }
         if (s.double && !('part' in s.target)) {
           const room = editor.index.room(s.target.room);
           if (room) this.openRoom(room, p, host);
@@ -267,9 +319,13 @@ export class SelectTool implements Tool {
       case 'move': {
         if (!editor.hasPreview) return;
         const ids = s.copies ? s.copies.rooms.map((r) => r.id) : s.ids;
-        editor.commitPreview({ touched: ids, select: ids });
+        const select = s.copies ? [...ids, ...s.copies.icons.map((i) => i.id), ...s.copies.notes.map((n) => n.id)] : [...ids, ...s.items, ...doorsIn(editor.selection, host)];
+        editor.commitPreview({ touched: ids, select });
         return;
       }
+      case 'resizeItem':
+        if (editor.hasPreview) editor.commitPreview();
+        return;
       case 'moveParts':
       case 'resize':
         if (editor.hasPreview) editor.commitPreview({ touched: [s.roomId] });
@@ -293,11 +349,15 @@ export class SelectTool implements Tool {
   hoverCursor(p: ToolPointer, host: ToolHost): string {
     const target = host.handleTarget();
     if (target) {
-      const handle = hitHandle(host.toScreenRect(target.bounds), p.screen);
+      const handle = hitHandle(host.toScreenRect(target.bounds), p.screen, target.kind === 'item' && target.square);
       if (handle) {
         host.setFrameHot(false);
         return HANDLE_CURSORS[handle];
       }
+    }
+    if (host.editor.context.kind !== 'parts' && host.editor.index.itemAt(p.world, 3 * host.worldPerPixel())) {
+      host.setFrameHot(false);
+      return 'pointer';
     }
     if (host.editor.context.kind !== 'parts' && host.editor.index.doorAt(p.world, (WALL_PICK_PX / 2) * host.worldPerPixel())) {
       host.setFrameHot(false);
@@ -350,18 +410,20 @@ export class SelectTool implements Tool {
         exclude: { parts: new Set(partIds) },
       };
     }
+    const index = editor.index;
     const rooms = editor.selectedRooms;
-    const grabbed = editor.index.room(s.target.room);
-    const b = grabbed && roomBounds(grabbed);
-    const bounds = unionRects(rooms.map(roomBounds).filter((r): r is Rect => r !== null));
-    if (!b || !bounds || rooms.length === 0) return null;
+    const items = [...editor.selection].filter((id) => index.isItem(id));
+    const grabbedRoom = 'room' in s.target ? index.room(s.target.room) : undefined;
+    const grabbed = 'item' in s.target ? index.item(s.target.item)?.bounds : grabbedRoom && roomBounds(grabbedRoom);
+    const bounds = unionRects([...rooms.map(roomBounds), ...items.map((id) => index.item(id)!.bounds)].filter((r): r is Rect => r != null));
+    if (!grabbed || !bounds || rooms.length + items.length === 0) return null;
     const sheet = editor.activeSheet;
-    const copies = s.alt
-      ? makeCopies(sheet, rooms, wholeGroups(sheet, rooms.map((r) => r.id)), 0, 0, editor.activeLayerId, doorsOfRooms(sheet, rooms.map((r) => r.id)))
-      : null;
     const ids = rooms.map((r) => r.id);
+    const copies = s.alt
+      ? makeCopies(sheet, rooms, wholeGroups(sheet, ids), 0, 0, editor.activeLayerId, doorsOfRooms(sheet, ids), itemsToCopy(sheet, ids, items))
+      : null;
     const exclude: SnapExclude = { rooms: new Set([...ids, ...(copies?.rooms.map((r) => r.id) ?? [])]) };
-    return { kind: 'move', ids, startWorld: s.startWorld, anchor: { x: b.x, y: b.y }, bounds, copies, exclude };
+    return { kind: 'move', ids, items, startWorld: s.startWorld, anchor: { x: grabbed.x, y: grabbed.y }, bounds, copies, exclude };
   }
 
   /** Starts a selection box. Without Shift it replaces the selection; with Shift it adds to it. */
@@ -391,6 +453,13 @@ export class SelectTool implements Tool {
       }
       editor.setPartSelection(next);
       return;
+    }
+    if (ctx.kind === 'map') {
+      // Icons and notes on their own; those in a room come with it.
+      for (const e of editor.index.itemsTouching(rect)) {
+        const it = e.kind === 'icon' ? e.icon : e.note;
+        if (it.roomId === null || !editor.index.room(it.roomId)) next.add(it.id);
+      }
     }
     for (const room of editor.index.roomsTouching(rect)) {
       if (ctx.kind === 'group') {
@@ -428,6 +497,27 @@ export class SelectTool implements Tool {
     host.setFrameHot(true);
     return true;
   }
+}
+
+/** Moves rooms and icons or notes together, as one command. */
+function moveSelection(doc: Project, sheetId: string, rooms: string[], items: string[], dx: number, dy: number): Command | null {
+  const a = rooms.length ? moveRooms(doc, sheetId, rooms, dx, dy) : null;
+  const b = items.length ? moveItems(a ? a.apply(doc) : doc, sheetId, items, dx, dy) : null;
+  if (a && b) return compound('Move', [a, b]);
+  return a ?? b;
+}
+
+/** Doors in a selection (kept selected after a move). */
+function doorsIn(selection: ReadonlySet<string>, host: ToolHost): string[] {
+  return [...selection].filter((id) => host.editor.index.isDoor(id));
+}
+
+/** A square from a resized rectangle, kept against the side or corner opposite the handle. */
+function squareFrom(start: Rect, r: Rect, handle: HandleId): Rect {
+  const size = handle === 'n' || handle === 's' ? r.height : handle === 'e' || handle === 'w' ? r.width : Math.max(r.width, r.height);
+  const x = handle.includes('w') ? start.x + start.width - size : handle.includes('e') ? start.x : start.x + start.width / 2 - size / 2;
+  const y = handle.includes('n') ? start.y + start.height - size : handle.includes('s') ? start.y : start.y + start.height / 2 - size / 2;
+  return { x, y, width: size, height: size };
 }
 
 /** The topmost part of a room under a point. */

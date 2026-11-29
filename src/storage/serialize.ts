@@ -2,7 +2,7 @@ import { deepFreeze } from '../model/freeze';
 import { DEFAULT_SCREEN_FRAME, DEFAULT_SETTINGS, createSheet } from '../model/project';
 import { FILE_FORMAT } from '../model/schema';
 import type { Project } from '../model/types';
-import { doorDefaults, migrate, ProjectFileError, type RawProject } from './migrate';
+import { doorDefaults, iconDefaults, migrate, noteDefaults, ProjectFileError, type RawProject } from './migrate';
 
 /** Writes a project as human-readable JSON. */
 export function serializeProject(doc: Project): string {
@@ -42,6 +42,8 @@ function normalize(raw: RawProject): Project {
       isObject(r) ? { ...r, tags: Array.isArray(r.tags) ? r.tags : [], notes: typeof r.notes === 'string' ? r.notes : '' } : r,
     );
     sheet.doors = (sheet.doors as unknown[]).map((d) => (isObject(d) ? doorDefaults(d) : d));
+    sheet.icons = (sheet.icons as unknown[]).map((d) => (isObject(d) ? iconDefaults(d) : d));
+    sheet.notes = (sheet.notes as unknown[]).map((d) => (isObject(d) ? noteDefaults(d) : d));
     if (typeof sheet.id !== 'string') sheet.id = base.id;
     if (typeof sheet.name !== 'string') sheet.name = base.name;
     if (!('mapBounds' in sheet)) sheet.mapBounds = null;

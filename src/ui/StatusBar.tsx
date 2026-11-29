@@ -46,7 +46,7 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
         {snapActive ? `Snap: ${division}` : 'Guide only'}
         {flipped ? ` (${mod} held)` : ''}
       </span>
-      {selected > 0 && <span data-testid="selected">{selected === 1 ? '1 room selected' : `${selected} rooms selected`}</span>}
+      {selected > 0 && <span data-testid="selected">{selectionText(editor)}</span>}
       {overlaps > 0 && (
         <span class="warn" data-testid="overlaps">
           ⚠ {overlaps === 1 ? '1 overlap' : `${overlaps} overlaps`}
@@ -69,4 +69,21 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
       )}
     </footer>
   );
+}
+
+/** "2 rooms, 1 icon selected". */
+function selectionText(editor: Editor): string {
+  const index = editor.index;
+  let rooms = 0;
+  let doors = 0;
+  let icons = 0;
+  let notes = 0;
+  for (const id of editor.selection) {
+    if (index.room(id)) rooms++;
+    else if (index.isDoor(id)) doors++;
+    else if (index.isIcon(id)) icons++;
+    else if (index.isNote(id)) notes++;
+  }
+  const n = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
+  return `${[n(rooms, 'room'), n(doors, 'door'), n(icons, 'icon'), n(notes, 'note')].filter(Boolean).join(', ')} selected`;
 }

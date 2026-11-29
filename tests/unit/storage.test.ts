@@ -125,6 +125,36 @@ describe('fixtures from earlier builds', () => {
     expect(editor.doc.requirements.map((r) => r.kind)).toEqual(['key', 'ability']);
   });
 
+  it('v3 files gain empty icon and note lists that stay empty, and the doors are unchanged', () => {
+    const raw = JSON.parse(fixture('v3-doors.omnia.json'));
+    const doc = parseProject(fixture('v3-doors.omnia.json'));
+    expect(doc.sheets[0]!.icons).toEqual([]);
+    expect(doc.sheets[0]!.notes).toEqual([]);
+    expect(doc.sheets[0]!.doors).toEqual(raw.sheets[0].doors);
+  });
+
+  it('the 3 to 4 migration fills in missing icon and note fields and keeps unknown ones', () => {
+    const out = MIGRATIONS[3]!({ schemaVersion: 3, sheets: [{ icons: [{ id: 'i', layerId: 'l', futureX: 1 }], notes: [{ id: 'n', layerId: 'l' }] }] }) as any;
+    expect(out.sheets[0].icons[0]).toEqual({ id: 'i', layerId: 'l', futureX: 1, kind: 'enemy', x: 0, y: 0, size: 32, color: null, label: '', roomId: null, givesRequirementId: null });
+    expect(out.sheets[0].notes[0]).toMatchObject({ kind: 'label', text: '', size: 16, roomId: null });
+  });
+
+  it('v4 icons and notes read back in their rooms, with the key tethered to its door', () => {
+    const editor = new Editor(parseProject(fixture('v4-icons.omnia.json')));
+    const index = editor.index;
+    const sheet = editor.activeSheet;
+    expect(sheet.icons.map((i) => i.roomId)).toEqual(['room-2', 'room-1', null]);
+    expect((sheet.icons[2] as any).futureIconField).toEqual({ sound: 'chime' });
+    expect(sheet.notes.map((n) => n.kind)).toEqual(['label', 'sticky']);
+    expect(index.tethers()).toEqual([expect.objectContaining({ doorId: 'door-exit', iconId: 'icon-key', requirementId: 'req-red-key' })]);
+    expect(index.unsourcedRequirements()).toEqual(['req-dash']);
+    // Moving the arena carries its boss icon and sticky note.
+    editor.dispatch(moveRooms(editor.doc, editor.activeSheetId, ['room-1'], 32, 0));
+    expect(editor.activeSheet.icons[1]!.x).toBe(96);
+    expect(editor.activeSheet.notes[1]!.x).toBe(128);
+    expect(parseProject(serializeProject(editor.doc))).toEqual(editor.doc);
+  });
+
   it('v2 baseline keeps regions, groups, multi-part rooms, tags and notes', () => {
     const doc = parseProject(fixture('v2-baseline.omnia.json'));
     const sheet = doc.sheets[0]!;

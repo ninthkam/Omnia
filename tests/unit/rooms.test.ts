@@ -116,7 +116,7 @@ describe('clipboard', () => {
   it('round-trips rooms and ignores other text', () => {
     const { editor } = setup([[0, 0, 2, 2]]);
     const rooms = editor.activeSheet.rooms;
-    expect(parseClip(serializeClip(rooms))).toEqual({ rooms, groups: [], doors: [] });
+    expect(parseClip(serializeClip(rooms))).toEqual({ rooms, groups: [], doors: [], icons: [], notes: [] });
     expect(parseClip('hello')).toBeNull();
     expect(parseClip('{"format":"something"}')).toBeNull();
     expect(parseClip(JSON.stringify({ format: 'omnia-clipboard', schemaVersion: 999, rooms }))).toBeNull();
@@ -125,7 +125,7 @@ describe('clipboard', () => {
   it('pasting gives new ids, offsets one cell, selects the copies, one undo step', () => {
     const { editor, ids } = setup([[0, 0, 2, 2]]);
     const clip = parseClip(serializeClip(editor.activeSheet.rooms))!;
-    placeCopies(editor, clip.rooms, 1, { x: -1000, y: -1000, width: 4000, height: 4000 }, 'Paste');
+    placeCopies(editor, { rooms: clip.rooms }, 1, { x: -1000, y: -1000, width: 4000, height: 4000 }, 'Paste');
     const rooms = editor.activeSheet.rooms;
     expect(rooms).toHaveLength(2);
     const copy = rooms[1]!;
@@ -140,7 +140,7 @@ describe('clipboard', () => {
   it('pastes into the middle of the view when the original spot is off screen', () => {
     const { editor } = setup([[0, 0, 2, 2]]);
     const view = { x: 100 * C, y: 50 * C, width: 20 * C, height: 10 * C };
-    placeCopies(editor, editor.activeSheet.rooms, 1, view, 'Paste');
+    placeCopies(editor, { rooms: editor.activeSheet.rooms }, 1, view, 'Paste');
     const copy = editor.activeSheet.rooms[1]!;
     expect(rect(editor, copy.id)).toEqual([109, 54, 2, 2]);
   });
@@ -148,7 +148,7 @@ describe('clipboard', () => {
   it('references to layers, regions and groups missing on this sheet are fixed up', () => {
     const { editor } = setup();
     const foreign = { ...createRoom({ x: 0, y: 0, width: C, height: C }, 'no-such-layer', 'X'), regionId: 'r', groupId: 'g' };
-    placeCopies(editor, [foreign], 0, null, 'Paste');
+    placeCopies(editor, { rooms: [foreign] }, 0, null, 'Paste');
     const pasted = editor.activeSheet.rooms[0]!;
     expect(pasted.layerId).toBe(editor.activeLayerId);
     expect(pasted.regionId).toBeNull();

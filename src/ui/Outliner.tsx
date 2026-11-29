@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addRegion, createRegion, updateRegion } from '../commands/regions';
 import { setRoomProps } from '../commands/rooms';
 import type { Editor } from '../editor/editor';
-import { buildOutliner, NO_REGION, OFF_WALL, OVERLAPS, type OutlinerRow } from '../editor/outliner';
+import { buildOutliner, LOOSE, NO_REGION, OFF_WALL, OVERLAPS, UNSOURCED, type OutlinerRow } from '../editor/outliner';
+import { IconGlyph } from './IconGlyph';
 import { DEFAULT_KEYMAP, shortcutLabel } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
 import { nextPaletteColor, nextRegionName } from '../model/regions';
@@ -54,6 +55,7 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
       requirements: doc.requirements,
       openRooms,
       offWall: editor.index.offWallDoors().map((e) => e.door.id),
+      unsourced: editor.index.unsourcedRequirements(),
     });
   }, [doc, sheetId, closed, openRooms, query]);
 
@@ -127,6 +129,22 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
       editor.resetContext();
       editor.setSelection([id]);
     }
+  };
+
+  const clickItem = (id: string, e: MouseEvent) => {
+    if (!editor.index.isPickable(id)) {
+      editor.say('That is on a hidden or locked layer');
+      editor.dispatch(null);
+      return;
+    }
+    const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+    editor.resetContext();
+    if (mod || e.shiftKey) {
+      const next = new Set(editor.selection);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      editor.setSelection(next);
+    } else editor.setSelection([id]);
   };
 
   const zoomTo = (boxes: (Rect | null)[]) => {
@@ -209,7 +227,7 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
               if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
             }}
           >
-            {row.doors > 0 && !query.trim() ? (
+            {row.doors + row.items > 0 && !query.trim() ? (
               <Chevron open={row.doorsOpen} onClick={() => toggleRoomDoors(row.id)} />
             ) : (
               <span class="chev-space" />
@@ -231,6 +249,14 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
                   <path d="M2.5 11V1.5h7V11M1 11h10M7.5 6.5v.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
                 </svg>
                 {row.doors}
+              </span>
+            )}
+            {row.items > 0 && (
+              <span class="ol-flag ol-doors" title={`${row.items} icon${row.items === 1 ? '' : 's'} and note${row.items === 1 ? '' : 's'}`} data-testid="room-item-count">
+                <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+                  <path d="M6 1l1.4 3 3.3.4-2.4 2.3.6 3.3L6 8.4 3.1 10l.6-3.3L1.3 4.4l3.3-.4z" fill="currentColor" />
+                </svg>
+                {row.items}
               </span>
             )}
             {row.grouped && (
@@ -306,6 +332,80 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
           </div>
         );
       }
+      case 'icon':
+      case 'note': {
+        const selected = editor.selection.has(row.id);
+        return (
+          <div
+            key={`i:${row.id}`}
+            class={`ol-row ol-room ${selected ? 'on' : ''}`}
+            style={{ ...top, ...pad(row.depth) }}
+            data-testid={row.kind === 'icon' ? 'icon-row' : 'note-row'}
+            data-name={row.label}
+            onClick={(e) => clickItem(row.id, e)}
+          >
+            <span class="chev-space" />
+            {row.kind === 'icon' ? (
+              <span class="ol-icon">
+                <IconGlyph kind={row.iconKind} size={13} color={row.color ?? theme.icon.color} />
+              </span>
+            ) : (
+              <span class={`ol-note-mark ${row.sticky ? 'sticky' : ''}`}>{row.sticky ? '' : 'T'}</span>
+            )}
+            <span class="inline-name">{row.label}</span>
+            {row.kind === 'icon' && row.gives && (
+              <span class="muted ol-door-to" title={`Gives ${row.gives}`}>
+                <span class="ol-door-mark" style={{ background: row.givesColor ?? theme.door.color }} /> {row.gives}
+              </span>
+            )}
+            <ZoomButton
+              title="Zoom to it"
+              onClick={() => {
+                const b = editor.index.item(row.id)?.bounds;
+                if (b) zoomTo([{ x: b.x - 96, y: b.y - 96, width: b.width + 192, height: b.height + 192 }]);
+              }}
+            />
+          </div>
+        );
+      }
+      case 'looseHead':
+        return (
+          <div key="loose" class="ol-row ol-region" style={{ ...top, ...pad(0) }} data-testid="loose-head" onClick={() => toggleOpen(LOOSE)}>
+            <Chevron open={row.open} onClick={() => toggleOpen(LOOSE)} />
+            <span class="muted ol-italic">Loose (in no room)</span>
+            <span class="muted count">{row.count}</span>
+          </div>
+        );
+      case 'unsourcedHead':
+        return (
+          <div key="uns" class="ol-row ol-head warn" style={{ ...top, ...pad(0) }} data-testid="unsourced-head" onClick={() => toggleOpen(UNSOURCED)}>
+            <Chevron open={row.open} onClick={() => toggleOpen(UNSOURCED)} />
+            <span>⚠ Keys and abilities with no source</span>
+            <span class="count">{row.count}</span>
+          </div>
+        );
+      case 'unsourced':
+        return (
+          <div
+            key={`u:${row.id}`}
+            class="ol-row ol-room"
+            style={{ ...top, ...pad(1) }}
+            data-testid="unsourced-row"
+            title={`Select the doors that need ${row.name}`}
+            onClick={() => {
+              const ids = editor.activeSheet.doors.filter((d) => d.requirementId === row.id && editor.index.isPickable(d.id)).map((d) => d.id);
+              editor.resetContext();
+              editor.setSelection(ids);
+            }}
+          >
+            <span class="chev-space" />
+            <span class="ol-door-mark" style={{ background: row.color }} />
+            <span class="inline-name">{row.name}</span>
+            <span class="muted ol-door-to">
+              {row.doors} door{row.doors === 1 ? '' : 's'}
+            </span>
+          </div>
+        );
       case 'offWallHead':
         return (
           <div key="owh" class="ol-row ol-head warn" style={{ ...top, ...pad(0) }} data-testid="offwall-head" onClick={() => toggleOpen(OFF_WALL)}>
@@ -371,7 +471,7 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
           type="search"
           class="text-field"
           data-testid="outliner-search"
-          placeholder={`Search rooms, tags, notes (${searchKey})`}
+          placeholder={`Search rooms, doors, icons, text (${searchKey})`}
           value={query}
           onInput={(e) => setQuery((e.currentTarget as HTMLInputElement).value)}
           onKeyDown={(e) => {

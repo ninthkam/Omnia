@@ -1,10 +1,8 @@
 import { render } from 'preact';
-import { runAction } from './editor/actions';
+import { copySource, deleteSelection, runAction } from './editor/actions';
 import { Editor } from './editor/editor';
 import { PrefsStore } from './editor/prefs';
-import { removeRooms } from './commands/rooms';
 import { parseClip, serializeClip } from './editor/clipboard';
-import { doorsOfRooms, wholeGroups } from './editor/copies';
 import { placeCopies } from './editor/paste';
 import { DEFAULT_KEYMAP, matchAction, REPEATING_ACTIONS } from './input/keymap';
 import { IS_MAC, isTypingTarget } from './input/platform';
@@ -44,21 +42,22 @@ window.addEventListener('keydown', (e) => {
 let pasteStep = 1;
 const popupOpen = () => document.querySelector('dialog[open]') !== null;
 const copySelection = () => {
-  const rooms = editor.selectedRooms;
-  return serializeClip(rooms, wholeGroups(editor.activeSheet, editor.selection), doorsOfRooms(editor.activeSheet, rooms.map((r) => r.id)));
+  const c = copySource(editor);
+  return serializeClip(c.rooms, c.groups, c.doors, c);
 };
+const hasCopyable = () => [...editor.selection].some((id) => editor.index.room(id) || editor.index.isItem(id));
 document.addEventListener('copy', (e) => {
-  if (isTypingTarget(e.target) || editor.selection.size === 0 || !e.clipboardData) return;
+  if (isTypingTarget(e.target) || !hasCopyable() || !e.clipboardData) return;
   e.clipboardData.setData('text/plain', copySelection());
   e.preventDefault();
   pasteStep = 1;
 });
 document.addEventListener('cut', (e) => {
-  if (isTypingTarget(e.target) || popupOpen() || editor.selectedRooms.length === 0 || !e.clipboardData || view?.tool.active) return;
+  if (isTypingTarget(e.target) || popupOpen() || !hasCopyable() || !e.clipboardData || view?.tool.active) return;
   e.clipboardData.setData('text/plain', copySelection());
   e.preventDefault();
   editor.resetContext();
-  editor.dispatch(removeRooms(editor.doc, editor.activeSheetId, editor.selection, 'Cut'));
+  editor.dispatch(deleteSelection(editor, 'Cut'));
   pasteStep = 0; // the first paste after a cut goes back in place
 });
 document.addEventListener('paste', (e) => {
@@ -66,7 +65,7 @@ document.addEventListener('paste', (e) => {
   const clip = parseClip(e.clipboardData.getData('text/plain'));
   if (!clip) return;
   e.preventDefault();
-  if (placeCopies(editor, clip.rooms, pasteStep, view?.visibleRect() ?? null, 'Paste', clip.groups, clip.doors)) pasteStep++;
+  if (placeCopies(editor, clip, pasteStep, view?.visibleRect() ?? null, 'Paste')) pasteStep++;
 });
 
 render(

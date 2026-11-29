@@ -155,14 +155,73 @@ export interface Door {
   toRoomId: Id | null;
 }
 
+/**
+ * The built-in icon set. Stored by name, so a later custom icon set can add
+ * names without changing files that use these; an unknown name is drawn as
+ * a plain marker.
+ */
+export type IconKind =
+  | 'enemy'
+  | 'miniBoss'
+  | 'boss'
+  | 'upgrade'
+  | 'health'
+  | 'collectible'
+  | 'key'
+  | 'token'
+  | 'currency'
+  | 'save'
+  | 'fastTravel'
+  | 'shop'
+  | 'npc'
+  | 'hazard';
+
+/**
+ * A marker on the map (an enemy, an upgrade, a save point). `x`, `y` is its
+ * centre and `size` its width and height, in map units.
+ *
+ * An icon dropped inside a room is attached to it (`roomId`) and moves with
+ * it; the editor keeps this up to date after every edit. An icon can say
+ * which key or ability the player gets there (`givesRequirementId`), which
+ * is what requirement tethers are drawn to.
+ */
 export interface Icon {
   id: Id;
   layerId: Id;
+  kind: IconKind;
+  x: number;
+  y: number;
+  size: number;
+  /** Colour override as #rrggbb; null uses the theme's icon colour. */
+  color: string | null;
+  label: string;
+  roomId: Id | null;
+  givesRequirementId: Id | null;
 }
 
+/** A free text label (an area name, a hint) or a sticky note (design reasoning). */
+export type NoteKind = 'label' | 'sticky';
+
+/**
+ * Text on the map. `x`, `y` is the top-left corner. A label's box comes from
+ * its text and font size; a sticky note is a card of `width` by `height`
+ * (both 0 for labels). Like icons, a note dropped inside a room is attached
+ * to it and moves with it.
+ */
 export interface Note {
   id: Id;
   layerId: Id;
+  kind: NoteKind;
+  x: number;
+  y: number;
+  text: string;
+  /** Font size in map units. */
+  size: number;
+  width: number;
+  height: number;
+  /** Colour override as #rrggbb (label text, or the card); null uses the theme's. */
+  color: string | null;
+  roomId: Id | null;
 }
 
 /** A named ability (Double Jump) or key (Red Key) that a locked door or gate asks for. */

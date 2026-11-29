@@ -33,7 +33,30 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
     requirements: mapArray(data.requirements, (req) => ({ ...req, kind: req.kind === 'key' ? 'key' : 'ability' })),
     sheets: mapArray(data.sheets, (sheet) => ({ ...sheet, doors: mapArray(sheet.doors, doorDefaults) })),
   }),
+  /**
+   * 3 -> 4 (step 6): icons and notes gain their fields (kind, position,
+   * size, colour, label or text, room attachment). Files before step 6 had
+   * no way to place them, so the lists are empty and only defaults are added.
+   */
+  3: (data) => ({
+    ...data,
+    sheets: mapArray(data.sheets, (sheet) => ({
+      ...sheet,
+      icons: mapArray(sheet.icons, iconDefaults),
+      notes: mapArray(sheet.notes, noteDefaults),
+    })),
+  }),
 };
+
+/** Missing icon fields get defaults; anything present is kept. */
+export function iconDefaults(icon: RawProject): RawProject {
+  return { kind: 'enemy', x: 0, y: 0, size: 32, color: null, label: '', roomId: null, givesRequirementId: null, ...icon };
+}
+
+/** Missing note fields get defaults; anything present is kept. */
+export function noteDefaults(note: RawProject): RawProject {
+  return { kind: 'label', x: 0, y: 0, text: '', size: 16, width: 0, height: 0, color: null, roomId: null, ...note };
+}
 
 /** Missing door fields get defaults; anything present is kept. */
 export function doorDefaults(door: RawProject): RawProject {

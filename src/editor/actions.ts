@@ -2,12 +2,13 @@ import { groupRooms, ungroup } from '../commands/groups';
 import { detachParts, mergeRooms, moveParts, removeParts } from '../commands/parts';
 import { DOOR_TYPES, removeDoors, updateDoors } from '../commands/doors';
 import { moveRooms, removeRooms } from '../commands/rooms';
-import { compound } from '../commands/command';
+import { moveItems, removeItems } from '../commands/items';
+import { compound, type Command } from '../commands/command';
 import { setGrid } from '../commands/settings';
 import { snapStep } from '../geometry/snap';
 import type { ActionId } from '../input/keymap';
 import type { CanvasView } from '../view/canvasView';
-import { doorsOfRooms, wholeGroups } from './copies';
+import { doorsOfRooms, itemsToCopy, wholeGroups } from './copies';
 import type { Editor } from './editor';
 import { placeCopies } from './paste';
 
@@ -38,6 +39,15 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'tool.door':
       view?.setTool('door');
       return;
+    case 'tool.icon':
+      view?.setTool('icon');
+      return;
+    case 'tool.text':
+      view?.setTool('text');
+      return;
+    case 'view.tethers':
+      view?.toggleTethers();
+      return;
     case 'door.type1':
     case 'door.type2':
     case 'door.type3':
@@ -62,31 +72,20 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'edit.delete':
       if (busy) return;
       if (ctx.kind === 'parts') editor.dispatch(removeParts(editor.doc, sheetId, ctx.roomId, editor.partSelection));
-      else {
-        // Rooms take their doors with them; selected doors elsewhere go too.
-        const doors = removeDoors(editor.doc, sheetId, selected.filter((x) => editor.index.isDoor(x)));
-        const rooms = removeRooms(doors ? doors.apply(editor.doc) : editor.doc, sheetId, selected);
-        const parts = [doors, rooms].filter((c) => c !== null);
-        if (parts.length) editor.dispatch(parts.length === 1 ? parts[0]! : compound('Delete', parts));
-      }
+      else editor.dispatch(deleteSelection(editor));
       return;
     case 'edit.selectAll':
       if (ctx.kind === 'parts') editor.setPartSelection(editor.index.room(ctx.roomId)?.parts.map((p) => p.id) ?? []);
       else if (ctx.kind === 'group') editor.setSelection(editor.index.groupMembers(ctx.groupId));
-      else editor.setSelection(editor.activeSheet.rooms.filter((r) => editor.index.isPickable(r.id)).map((r) => r.id));
+      else {
+        const sheet = editor.activeSheet;
+        const ids = [...sheet.rooms.map((r) => r.id), ...sheet.icons.map((i) => i.id), ...sheet.notes.map((n) => n.id)];
+        editor.setSelection(ids.filter((id) => editor.index.isPickable(id)));
+      }
       return;
     case 'edit.duplicate': {
       if (busy || selected.length === 0) return;
-      const rooms = editor.selectedRooms;
-      placeCopies(
-        editor,
-        rooms,
-        1,
-        view?.visibleRect() ?? null,
-        'Duplicate',
-        wholeGroups(editor.activeSheet, selected),
-        doorsOfRooms(editor.activeSheet, rooms.map((r) => r.id)),
-      );
+      placeCopies(editor, copySource(editor), 1, view?.visibleRect() ?? null, 'Duplicate');
       return;
     }
     case 'edit.merge':
@@ -157,11 +156,45 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       editor.dispatch(cmd, { merge: repeat });
       return;
     }
-    editor.dispatch(moveRooms(editor.doc, sheetId, selected, ux * step, uy * step, 'Nudge'), {
-      touched: selected,
-      merge: repeat,
-    });
+    const rooms = selected.filter((x) => editor.index.room(x));
+    const items = selected.filter((x) => editor.index.isItem(x));
+    const a = rooms.length ? moveRooms(editor.doc, sheetId, rooms, ux * step, uy * step, 'Nudge') : null;
+    const b = items.length ? moveItems(a ? a.apply(editor.doc) : editor.doc, sheetId, items, ux * step, uy * step, 'Nudge') : null;
+    editor.dispatch(a && b ? compound('Nudge', [a, b]) : (a ?? b), { touched: rooms, merge: repeat });
   }
+}
+
+/**
+ * Delete: the selected rooms (with their doors, and the icons and notes in
+ * them), and any selected doors, icons and notes, as one undo step.
+ */
+export function deleteSelection(editor: Editor, label = 'Delete'): Command | null {
+  const sheetId = editor.activeSheetId;
+  const selected = [...editor.selection];
+  const parts: Command[] = [];
+  let doc = editor.doc;
+  const add = (c: Command | null) => {
+    if (!c) return;
+    parts.push(c);
+    doc = c.apply(doc);
+  };
+  add(removeDoors(doc, sheetId, selected.filter((x) => editor.index.isDoor(x)), label));
+  add(removeItems(doc, sheetId, selected, label));
+  add(removeRooms(doc, sheetId, selected, label));
+  return parts.length === 0 ? null : parts.length === 1 ? parts[0]! : compound(label, parts);
+}
+
+/** What copying or duplicating the selection copies: rooms with whole groups, their doors, icons and notes. */
+export function copySource(editor: Editor) {
+  const sheet = editor.activeSheet;
+  const rooms = editor.selectedRooms;
+  const roomIds = rooms.map((r) => r.id);
+  return {
+    rooms,
+    groups: wholeGroups(sheet, roomIds),
+    doors: doorsOfRooms(sheet, roomIds),
+    ...itemsToCopy(sheet, roomIds, [...editor.selection].filter((id) => editor.index.isItem(id))),
+  };
 }
 
 /** Mod+E: fuse the selected rooms into one room (the one drawn first keeps its name and settings). */

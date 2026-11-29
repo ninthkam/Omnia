@@ -6,14 +6,19 @@ import { alignmentGuides, nearestGaps, smartSnap, type Gap, type Guide, type Pro
 import { isSingleRect, partBounds, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
-import type { Rect, Vec } from '../model/types';
+import type { Note, Rect, Vec } from '../model/types';
+import type { MeasureText } from '../model/items';
 import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type RenderResult } from '../render/renderer';
 import { getTheme } from '../themes';
 import { DoorTool } from '../tools/doorTool';
+import { IconTool } from '../tools/iconTool';
+import { TextTool } from '../tools/textTool';
+import { createTextMeasure, type IconGhost } from '../render/items';
+import { TextOverlay } from './textOverlay';
 import { RoomTool } from '../tools/roomTool';
 import type { DoorGhost } from '../render/doors';
 import { SelectTool } from '../tools/selectTool';
-import type { SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
+import type { HandleTarget, SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
 import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
 
 const FRAME_GRAB_PX = 6;
@@ -37,9 +42,15 @@ export interface ViewInfo {
  */
 export class CanvasView implements ToolHost {
   camera: Camera = { x: 0, y: 0, zoom: 1 };
-  private tools: Record<'select' | 'room' | 'door', Tool> = { select: new SelectTool(), room: new RoomTool(), door: new DoorTool() };
+  private tools: Record<ToolId, Tool> = {
+    select: new SelectTool(),
+    room: new RoomTool(),
+    door: new DoorTool(),
+    icon: new IconTool(),
+    text: new TextTool(),
+  };
   tool: Tool = this.tools.select;
-  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0, regionLabelsDrawn: 0, roomNamesDrawn: 0, doorsDrawn: 0 };
+  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0, regionLabelsDrawn: 0, roomNamesDrawn: 0, doorsDrawn: 0, iconsDrawn: 0, notesDrawn: 0, tethersDrawn: 0 };
 
   private ctx: CanvasRenderingContext2D;
   private width = 0;
@@ -55,6 +66,9 @@ export class CanvasView implements ToolHost {
   private guides: { lines: Guide[]; gaps: Gap[] } | null = null;
   private marquee: Rect | null = null;
   private doorGhost: DoorGhost | null = null;
+  private iconGhost: IconGhost | null = null;
+  private measureFor: { font: string; fn: MeasureText } | null = null;
+  private text: TextOverlay;
   private targetCache: { exclude: SnapExclude; camera: Camera; rects: Rect[] } | null = null;
   private pan: { pointerId: number; last: Vec } | null = null;
   private toolPointerId: number | null = null;
@@ -76,7 +90,27 @@ export class CanvasView implements ToolHost {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Canvas 2D is not available');
     this.ctx = ctx;
+    this.text = new TextOverlay(
+      canvas.parentElement ?? document.body,
+      editor,
+      () => this.camera,
+      () => this.measureText(),
+      (wasNew) => {
+        if (wasNew && this.tool.id === 'text') this.setTool('select');
+        this.requestRender();
+      },
+    );
     this.attach();
+  }
+
+  /** Measures label text in the current theme's note font; the index uses the same measure. */
+  measureText(): MeasureText {
+    const font = getTheme(this.editor.displayDoc.settings.themeId).note.font;
+    if (this.measureFor?.font !== font) {
+      this.measureFor = { font, fn: createTextMeasure(font) };
+      this.editor.index.setTextMeasure(this.measureFor.fn);
+    }
+    return this.measureFor.fn;
   }
 
   // ------------------------------------------------------------ ToolHost --
@@ -102,7 +136,7 @@ export class CanvasView implements ToolHost {
     return onBorder ? 'border' : null;
   }
 
-  handleTarget(): { roomId: string; partId: string; bounds: Rect } | null {
+  handleTarget(): HandleTarget | null {
     const { editor } = this;
     const ctx = editor.context;
     if (ctx.kind === 'parts') {
@@ -111,14 +145,20 @@ export class CanvasView implements ToolHost {
       const partId = editor.partSelection.values().next().value as string;
       const part = room?.parts.find((p) => p.id === partId);
       const b = part && partBounds(part);
-      return b ? { roomId: ctx.roomId, partId, bounds: b } : null;
+      return b ? { kind: 'room', roomId: ctx.roomId, partId, bounds: b } : null;
     }
     const sel = editor.selection;
     if (sel.size !== 1) return null;
     const id = sel.values().next().value as string;
+    const item = editor.index.item(id);
+    if (item) {
+      if (item.kind === 'note' && item.note.kind !== 'sticky') return null;
+      if (item.kind === 'note' && this.text.editingId === id) return null;
+      return { kind: 'item', id, bounds: item.bounds, square: item.kind === 'icon' };
+    }
     const room = editor.index.room(id);
     if (!room || !isSingleRect(room)) return null;
-    return { roomId: id, partId: room.parts[0]!.id, bounds: roomBounds(room)! };
+    return { kind: 'room', roomId: id, partId: room.parts[0]!.id, bounds: roomBounds(room)! };
   }
 
   setMeasure(m: { rect: Rect; text: string } | null): void {
@@ -177,6 +217,30 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
+  setIconGhost(g: IconGhost | null): void {
+    if (g === null && this.iconGhost === null) return;
+    this.iconGhost = g;
+    this.requestRender();
+  }
+
+  editText(note: Note, isNew: boolean): void {
+    this.text.open(note, isNew);
+    this.requestRender();
+  }
+
+  /** L: show every requirement tether, or only those of the selection. */
+  toggleTethers(): void {
+    const on = !this.prefs.get().showTethers;
+    this.prefs.set({ showTethers: on });
+    this.editor.say(on ? 'Showing all tethers (L)' : 'Showing tethers of the selection only (L)');
+    this.editor.dispatch(null);
+  }
+
+  /** Whether a note's text is being typed on the map. */
+  get editingText(): boolean {
+    return this.text.editingId !== null;
+  }
+
   /** Parts of shown rooms around the view, minus what is being dragged. Cached for the gesture while the view is still. */
   private snapTargets(exclude: SnapExclude): Rect[] {
     const c = this.targetCache;
@@ -223,7 +287,7 @@ export class CanvasView implements ToolHost {
   }
 
   /** Switches tool, abandoning any gesture in progress. */
-  setTool(id: 'select' | 'room' | 'door'): void {
+  setTool(id: ToolId): void {
     if (this.tool.id === id) return;
     this.cancelGesture();
     this.tool.leave?.(this);
@@ -266,7 +330,7 @@ export class CanvasView implements ToolHost {
       const parts = room?.parts.filter((p) => editor.partSelection.has(p.id)) ?? [];
       boxes = (parts.length ? parts : (room?.parts ?? [])).map(partBounds);
     } else if (editor.selection.size > 0) {
-      boxes = [...editor.selection].map((id) => editor.index.rooms.boundsOf(id) ?? null);
+      boxes = [...editor.selection].map((id) => editor.index.rooms.boundsOf(id) ?? editor.index.item(id)?.bounds ?? editor.index.doors.boundsOf(id) ?? null);
     } else if (editor.selectedRegionId) {
       const info = editor.index.regionLayout().get(editor.selectedRegionId);
       boxes = info ? [info.bounds] : [];
@@ -281,11 +345,14 @@ export class CanvasView implements ToolHost {
     return true;
   }
 
-  /** Fits the map to the window: the fixed map size if set, otherwise all rooms, otherwise the screen frame. */
+  /** Fits the map to the window: the fixed map size if set, otherwise all rooms, icons and notes, otherwise the screen frame. */
   fitToContent(): void {
     const doc = this.editor.displayDoc;
     const sheet = this.editor.activeSheet;
-    const roomsBox = unionRects(sheet.rooms.map(roomBounds).filter((b): b is Rect => b !== null));
+    const index = this.editor.index;
+    const roomsBox = unionRects(
+      [...sheet.rooms.map(roomBounds), ...[...sheet.icons, ...sheet.notes].map((x) => index.item(x.id)?.bounds ?? null)].filter((b): b is Rect => b !== null),
+    );
     const target: Rect = sheet.mapBounds ?? roomsBox ?? screenFrameRect(sheet, doc.settings.grid.cellSize);
     this.setCamera(fitRect(target, { width: this.width, height: this.height }));
   }
@@ -329,6 +396,7 @@ export class CanvasView implements ToolHost {
   }
 
   destroy(): void {
+    this.text.destroy();
     for (const c of this.cleanup) c();
     this.cleanup = [];
   }
@@ -340,6 +408,7 @@ export class CanvasView implements ToolHost {
     const t0 = performance.now();
     const doc = this.editor.displayDoc;
     const grid = doc.settings.grid;
+    const measureText = this.measureText();
     const showMarker =
       this.pointerScreen !== null && isSnapActive(grid, this.modHeld) && !this.pan && !this.spaceHeld;
     this.lastRender = renderScene(this.ctx, {
@@ -360,13 +429,22 @@ export class CanvasView implements ToolHost {
       showRoomNames: doc.settings.showRoomNames,
       blocked: this.blocked,
       handles: this.tool.id === 'select' ? (this.handleTarget()?.bounds ?? null) : null,
+      handleCorners: (() => {
+        const t = this.handleTarget();
+        return t?.kind === 'item' && t.square;
+      })(),
       measure: this.measure,
       guides: this.guides,
       marquee: this.marquee,
       cellSize: grid.cellSize,
       requirements: new Map(doc.requirements.map((r) => [r.id, r])),
       doorGhost: this.doorGhost,
+      iconGhost: this.tool.id === 'icon' ? this.iconGhost : null,
+      tethers: this.prefs.get().showTethers ? 'all' : 'selected',
+      editingNote: this.text.editingId,
+      measureText,
     });
+    this.text.layout();
     this.renderTimes[this.renderCount % STATS_SIZE] = performance.now() - t0;
     this.renderCount++;
     for (const l of this.listeners) l();
@@ -407,6 +485,7 @@ export class CanvasView implements ToolHost {
     this.cleanup.push(() => ro.disconnect());
     const unsubEditor = this.editor.subscribe(() => this.requestRender());
     this.cleanup.push(unsubEditor);
+    this.cleanup.push(this.prefs.subscribe(() => this.requestRender()));
 
     on(c, 'pointerdown', (e) => this.onPointerDown(e));
     on(c, 'pointermove', (e) => this.onPointerMove(e));

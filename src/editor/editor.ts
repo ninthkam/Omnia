@@ -1,12 +1,13 @@
 import { compound, type Command } from '../commands/command';
 import { patchCommand } from '../commands/patch';
 import { sheetLens } from '../commands/settings';
+import { syncAttachments } from '../geometry/attachments';
 import { syncDoors } from '../geometry/doors';
 import { History } from '../commands/history';
 import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
-import { roomOverlapAreas } from '../model/rooms';
-import type { Door, DoorType, Project, Rect, Room, Sheet } from '../model/types';
+import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
+import type { Door, DoorType, IconKind, NoteKind, Project, Rect, Room, Sheet } from '../model/types';
 import { SheetIndex } from './sheetIndex';
 
 type Listener = () => void;
@@ -58,6 +59,8 @@ export class Editor {
   private _region: string | null = null;
   private _activeLayerId: string;
   private _doorType: DoorType = 'open';
+  private _iconKind: IconKind = 'enemy';
+  private _noteKind: NoteKind = 'label';
 
   activeSheetId: string;
 
@@ -65,6 +68,28 @@ export class Editor {
     this.committed = deepFreeze(doc);
     this.activeSheetId = doc.sheets[0]!.id;
     this._activeLayerId = defaultLayerId(doc.sheets[0]!);
+  }
+
+  /** The icon the Icon tool places (session state). */
+  get iconKind(): IconKind {
+    return this._iconKind;
+  }
+
+  set iconKind(k: IconKind) {
+    if (k === this._iconKind) return;
+    this._iconKind = k;
+    this.emit();
+  }
+
+  /** What the Text tool makes: a label or a sticky note (session state). */
+  get noteKind(): NoteKind {
+    return this._noteKind;
+  }
+
+  set noteKind(k: NoteKind) {
+    if (k === this._noteKind) return;
+    this._noteKind = k;
+    this.emit();
   }
 
   /** The type the Door tool places (session state). */
@@ -137,7 +162,7 @@ export class Editor {
     if (command && command === this.preview) {
       next = this.previewDoc!;
     } else if (command) {
-      ({ command, next } = this.withDoors(command));
+      ({ command, next } = this.withSync(command));
     }
     this.clearPreview();
     if (!command || !next || next === this.committed) {
@@ -160,7 +185,7 @@ export class Editor {
   /** Shows a command live without recording it. Pass null to clear. */
   setPreview(command: Command | null): void {
     if (command) {
-      const wrapped = this.withDoors(command);
+      const wrapped = this.withSync(command);
       this.preview = wrapped.command;
       this.previewDoc = deepFreeze(wrapped.next);
     } else {
@@ -171,28 +196,44 @@ export class Editor {
   }
 
   /**
-   * Runs a command and, in the same undo step, keeps doors in step with the
-   * rooms: doors follow their part, are refitted on resize, are deleted with
-   * their room, and have their connection worked out again.
+   * Runs a command and, in the same undo step, keeps doors, icons and notes
+   * in step with the rooms: doors follow their part, are refitted on resize,
+   * are deleted with their room, and have their connection worked out again;
+   * icons and notes move with their room, are attached to the room they are
+   * dropped in, and are deleted with their room.
    */
-  private withDoors(command: Command): { command: Command; next: Project } {
+  private withSync(command: Command): { command: Command; next: Project } {
     const base = this.committed;
     let next = command.apply(base);
     const fixes: Command[] = [];
-    for (const sheet of next.sheets) {
-      const before = base.sheets.find((s) => s.id === sheet.id) ?? null;
-      if (before && before.rooms === sheet.rooms && before.doors === sheet.doors) continue;
+    for (const original of next.sheets) {
+      const before = base.sheets.find((s) => s.id === original.id) ?? null;
+      if (before && before.rooms === original.rooms && before.doors === original.doors && before.icons === original.icons && before.notes === original.notes) continue;
       // On the active sheet, use the shared spatial index (it updates incrementally).
-      const active = sheet.id === this.activeSheetId;
-      const nearby = active ? (r: Rect) => this._index.sync(sheet).allRoomsIn(r) : undefined;
+      const active = original.id === this.activeSheetId;
+      const sheetNow = () => findSheet(next, original.id);
+      const nearby = active ? (r: Rect) => this._index.sync(sheetNow()).allRoomsIn(r) : undefined;
       // Doors on unchanged rooms are where they were, so the index finds exits near the rooms that changed.
-      const doorsNear = active ? (r: Rect) => this._index.sync(sheet).doors.query(r) : undefined;
-      const doors: Door[] | null = syncDoors(before, sheet, next.settings.doorResize, nearby, doorsNear);
-      if (!doors) continue;
-      const fix = patchCommand(command.label, sheetLens(sheet.id), next, { doors });
-      if (!fix) continue;
-      fixes.push(fix);
-      next = fix.apply(next);
+      const doorsNear = active ? (r: Rect) => this._index.sync(sheetNow()).doors.query(r) : undefined;
+      const doors: Door[] | null = syncDoors(before, original, next.settings.doorResize, nearby, doorsNear);
+      if (doors) {
+        const fix = patchCommand(command.label, sheetLens(original.id), next, { doors });
+        if (fix) {
+          fixes.push(fix);
+          next = fix.apply(next);
+        }
+      }
+      const roomAt = active
+        ? (x: number, y: number) => this._index.sync(sheetNow()).roomUnder(x, y)
+        : (x: number, y: number) => [...sheetNow().rooms].reverse().find((r) => roomContainsPoint(r, x, y)) ?? null;
+      const items = syncAttachments(before, sheetNow(), roomAt);
+      if (items) {
+        const fix = patchCommand(command.label, sheetLens(original.id), next, items);
+        if (fix) {
+          fixes.push(fix);
+          next = fix.apply(next);
+        }
+      }
     }
     return fixes.length ? { command: compound(command.label, [command, ...fixes]), next } : { command, next };
   }

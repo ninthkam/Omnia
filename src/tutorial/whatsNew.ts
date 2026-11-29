@@ -238,6 +238,59 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'step-6',
+    title: "What's new: icons, text and tethers",
+    slides: [
+      {
+        title: 'Placing icons',
+        body: [
+          'Pick the Icon tool ({tool.icon}), choose an icon in the bar at the top of the map, and click. Icons land in the middle of a cell and the tool stays on, so you can place several in a row.',
+          '- 14 icons: enemy, mini-boss, boss, upgrade, health, collectible, key, token, currency, save point, fast travel, shop, NPC and hazard.',
+          '- New icons go on the Icons layer.',
+        ],
+        image: '/whats-new/step-6/icons.png',
+        imageAlt: 'A row of rooms with enemies, a boss, a save point and a shop placed in them',
+      },
+      {
+        title: 'Icons belong to their room',
+        body: [
+          'An icon dropped inside a room is attached to it. It moves, copies and deletes with the room.',
+          '- Drag an icon into another room to move it there, or onto empty space to leave it loose. Loose icons are listed under Loose in the outliner.',
+          '- Select an icon to change its kind, label, size and colour in the inspector. Corner handles resize it.',
+        ],
+      },
+      {
+        title: 'Labels and sticky notes',
+        body: [
+          'Pick the Text tool ({tool.text}) and click to type. Choose Label or Sticky note in the bar at the top.',
+          '- A label finishes with [Enter]. A sticky note keeps new lines; finish it with [Mod] [Enter]. [Esc] or clicking elsewhere also finishes.',
+          '- Double-click any text to edit it. Text goes on the Annotations layer and, like icons, attaches to the room it is in.',
+        ],
+        image: '/whats-new/step-6/text.png',
+        imageAlt: 'An area name label above the map and a sticky note in a room',
+      },
+      {
+        title: 'Where is the key?',
+        body: [
+          'Select an icon and set Gives to the key or ability the player picks up there.',
+          '- A dashed tether in its colour then runs from every door or gate that needs it to that icon.',
+          '- The door\'s inspector says where its key is found; the icon\'s says which doors it opens. Click either to jump there.',
+        ],
+        image: '/whats-new/step-6/tethers.png',
+        imageAlt: 'Dashed lines from a locked door and a gate to the key and the upgrade that open them',
+      },
+      {
+        title: 'Showing tethers',
+        body: [
+          'Press {view.tethers} (or the tether button on the left toolbar) to switch between showing every tether and only those of the selected doors and icons.',
+          '- Keys and abilities that a door needs but nothing gives are listed under Keys and abilities with no source in the outliner. Click one to select the doors that need it.',
+        ],
+        image: '/whats-new/step-6/outliner.png',
+        imageAlt: 'The outliner listing a room with its door and icons, loose items, and a key with no source',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

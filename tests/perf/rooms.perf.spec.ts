@@ -3,7 +3,7 @@ import { LATEST_WHATS_NEW } from '../../src/tutorial/whatsNew';
 
 /**
  * Frame-time tests on the seeded stress map (2,000 rooms, 8,000 parts, a few
- * overlaps), against the 60 fps target: drawing plus input handling per frame
+ * overlaps, 2,000 doors, 3,000 icons, 225 notes, about 1,000 tethers), against the 60 fps target: drawing plus input handling per frame
  * must stay within 16.7 ms at the 95th percentile, with almost no dropped
  * frames. Run in Chrome at 1440 × 900 with a 2x pixel ratio.
  */
@@ -45,6 +45,7 @@ async function stopFrames(page: Page) {
       render: w.__omnia.view.renderStats() as Stats,
       input: w.__omnia.view.inputStats() as Stats,
       drawn: w.__omnia.view.lastRender.roomsDrawn as number,
+      items: w.__omnia.view.lastRender as { iconsDrawn: number; notesDrawn: number; tethersDrawn: number },
     };
   });
 }
@@ -79,7 +80,8 @@ function report(name: string, r: Awaited<ReturnType<typeof stopFrames>>) {
   const f = (n: number) => n.toFixed(2).padStart(6);
   console.log(
     `${name.padEnd(34)} draw p95 ${f(r.render.p95)} | input p95 ${f(r.input.p95)} | ` +
-      `frame interval p50 ${f(r.interval.p50)} p95 ${f(r.interval.p95)} ms, dropped ${r.interval.dropped}/${r.interval.count} | rooms drawn ${r.drawn}`,
+      `frame interval p50 ${f(r.interval.p50)} p95 ${f(r.interval.p95)} ms, dropped ${r.interval.dropped}/${r.interval.count} | ` +
+      `drawn: ${r.drawn} rooms, ${r.items.iconsDrawn} icons, ${r.items.notesDrawn} notes, ${r.items.tethersDrawn} tethers`,
   );
 }
 
@@ -101,6 +103,41 @@ test('stress map: whole map in view, panning', async ({ page }) => {
   const r = await stopFrames(page);
   report('whole map (2,000 rooms), pan', r);
   expect(r.drawn).toBeGreaterThan(1500);
+  expect(r.items.tethersDrawn).toBeGreaterThan(500);
+  check(r);
+});
+
+test('stress map: 16% zoom (the most icons drawn as glyphs, not dots), panning', async ({ page }) => {
+  await openStress(page);
+  await setCamera(page, { x: 6000, y: 4000, zoom: 0.16 });
+  await startFrames(page);
+  await wheelFrames(page, 'pan');
+  const r = await stopFrames(page);
+  report('16% zoom, pan', r);
+  expect(r.items.iconsDrawn).toBeGreaterThan(80);
+  check(r);
+});
+
+test('stress map: dragging 200 icons', async ({ page }) => {
+  await openStress(page);
+  await page.keyboard.press('Shift+Digit1');
+  const grab = await page.evaluate(() => {
+    const o = (window as any).__omnia;
+    const icons = o.editor.doc.sheets[0].icons;
+    o.editor.setSelection(icons.slice(0, 200).map((i: any) => i.id));
+    const i = icons[0];
+    const c = o.view.camera;
+    const box = o.view.canvas.getBoundingClientRect();
+    return { x: box.left + (i.x - c.x) * c.zoom, y: box.top + (i.y - c.y) * c.zoom };
+  });
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await startFrames(page);
+  for (let i = 1; i <= 150; i++) await page.mouse.move(grab.x + i * 0.5, grab.y + i * 0.3);
+  const r = await stopFrames(page);
+  await page.mouse.up();
+  report('drag 200 icons', r);
+  expect(await page.evaluate(() => (window as any).__omnia.editor.undoDepth)).toBe(1);
   check(r);
 });
 
@@ -180,8 +217,14 @@ test('stress map: selection box across the whole map', async ({ page }) => {
   const r = await stopFrames(page);
   await page.mouse.up();
   report('selection box, whole map', r);
-  const selected = await page.evaluate(() => (window as any).__omnia.editor.selection.size);
-  expect(selected).toBe(2000);
+  // Every room, plus the icons and notes that are in no room (zone labels).
+  const { selected, loose } = await page.evaluate(() => {
+    const o = (window as any).__omnia;
+    const sheet = o.editor.doc.sheets[0];
+    const loose = [...sheet.icons, ...sheet.notes].filter((x: any) => x.roomId === null).length;
+    return { selected: o.editor.selection.size, loose };
+  });
+  expect(selected).toBe(2000 + loose);
   check(r);
 });
 

@@ -105,13 +105,18 @@ export function updateRequirement(doc: Project, id: string, patch: Partial<Omit<
   return patchCommand(label, requirementsLens, doc, { requirements: reqs });
 }
 
-/** Deletes a requirement; doors that asked for it are left without one. */
+/** Deletes a requirement; doors that asked for it, and icons that gave it, are left without one. */
 export function deleteRequirement(doc: Project, id: string): Command | null {
   if (!doc.requirements.some((r) => r.id === id)) return null;
-  const sheets = doc.sheets.map((s) =>
-    s.doors.some((d) => d.requirementId === id)
-      ? { ...s, doors: s.doors.map((d) => (d.requirementId === id ? { ...d, requirementId: null } : d)) }
-      : s,
-  );
+  const sheets = doc.sheets.map((s) => {
+    let next = s;
+    if (s.doors.some((d) => d.requirementId === id)) {
+      next = { ...next, doors: s.doors.map((d) => (d.requirementId === id ? { ...d, requirementId: null } : d)) };
+    }
+    if (s.icons.some((i) => i.givesRequirementId === id)) {
+      next = { ...next, icons: s.icons.map((i) => (i.givesRequirementId === id ? { ...i, givesRequirementId: null } : i)) };
+    }
+    return next;
+  });
   return patchCommand('Delete requirement', requirementsLens, doc, { requirements: doc.requirements.filter((r) => r.id !== id), sheets });
 }

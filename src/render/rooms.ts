@@ -27,6 +27,8 @@ export interface RoomLayer {
   blocked: ReadonlySet<string>;
   /** Bounds (map units) to draw resize handles around, or null. */
   handles: Rect | null;
+  /** Only corner handles (icons, which stay square). */
+  handleCorners?: boolean;
   showRoomNames: boolean;
 }
 
@@ -264,7 +266,7 @@ export function drawSelection(ctx: CanvasRenderingContext2D, L: RoomLayer): void
     ctx.fillStyle = theme.selection.handleFill;
     ctx.strokeStyle = theme.selection.color;
     ctx.lineWidth = 1.5;
-    for (const h of handlePoints(s)) {
+    for (const h of handlePoints(s, L.handleCorners)) {
       ctx.fillRect(h.x - half, h.y - half, HANDLE_SIZE, HANDLE_SIZE);
       ctx.strokeRect(h.x - half, h.y - half, HANDLE_SIZE, HANDLE_SIZE);
     }

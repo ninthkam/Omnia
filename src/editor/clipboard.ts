@@ -1,6 +1,6 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
-import { doorDefaults } from '../storage/migrate';
-import type { Door, Group, Room } from '../model/types';
+import { doorDefaults, iconDefaults, noteDefaults } from '../storage/migrate';
+import type { Door, Group, Icon, Note, Room } from '../model/types';
 
 /**
  * What Omnia puts on the system clipboard: plain JSON text with its own
@@ -17,15 +17,39 @@ export interface ClipPayload {
   groups: Group[];
   /** Doors on the copied rooms' walls. */
   doors: Door[];
+  /** Icons and notes in the copied rooms, and any copied on their own. */
+  icons: Icon[];
+  notes: Note[];
 }
 
-export function serializeClip(rooms: readonly Room[], groups: readonly Group[] = [], doors: readonly Door[] = []): string {
-  const payload: ClipPayload = { format: CLIP_FORMAT, schemaVersion: CURRENT_SCHEMA_VERSION, rooms: [...rooms], groups: [...groups], doors: [...doors] };
+export interface Clip {
+  rooms: Room[];
+  groups: Group[];
+  doors: Door[];
+  icons: Icon[];
+  notes: Note[];
+}
+
+export function serializeClip(
+  rooms: readonly Room[],
+  groups: readonly Group[] = [],
+  doors: readonly Door[] = [],
+  items: { icons: readonly Icon[]; notes: readonly Note[] } = { icons: [], notes: [] },
+): string {
+  const payload: ClipPayload = {
+    format: CLIP_FORMAT,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    rooms: [...rooms],
+    groups: [...groups],
+    doors: [...doors],
+    icons: [...items.icons],
+    notes: [...items.notes],
+  };
   return JSON.stringify(payload);
 }
 
-/** Returns the rooms (with whole groups and their doors) on the clipboard, or null if it holds something else. */
-export function parseClip(text: string): { rooms: Room[]; groups: Group[]; doors: Door[] } | null {
+/** Returns what is on the clipboard (rooms with whole groups and their doors, icons and notes), or null if it holds something else. */
+export function parseClip(text: string): Clip | null {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -36,8 +60,7 @@ export function parseClip(text: string): { rooms: Room[]; groups: Group[]; doors
   const d = data as Partial<ClipPayload>;
   if (d.format !== CLIP_FORMAT || typeof d.schemaVersion !== 'number') return null;
   if (d.schemaVersion > CURRENT_SCHEMA_VERSION) return null;
-  if (!Array.isArray(d.rooms)) return null;
-  const rooms = d.rooms
+  const rooms = (Array.isArray(d.rooms) ? d.rooms : [])
     .filter((r): r is Room => !!r && typeof r === 'object' && typeof r.id === 'string' && Array.isArray(r.parts))
     // Clipboard text from an older build may lack fields added since.
     .map((r) => ({ ...r, tags: Array.isArray(r.tags) ? r.tags : [], notes: typeof r.notes === 'string' ? r.notes : '' }));
@@ -49,5 +72,11 @@ export function parseClip(text: string): { rooms: Room[]; groups: Group[]; doors
         .filter((x): x is Door => !!x && typeof x === 'object' && typeof x.id === 'string' && typeof x.partId === 'string')
         .map((x) => doorDefaults(x as unknown as Record<string, unknown>) as unknown as Door)
     : [];
-  return rooms.length ? { rooms, groups, doors } : null;
+  const items = <T>(list: unknown, fill: (x: Record<string, unknown>) => Record<string, unknown>): T[] =>
+    Array.isArray(list)
+      ? list.filter((x) => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string').map((x) => fill(x as Record<string, unknown>) as unknown as T)
+      : [];
+  const icons = items<Icon>(d.icons, iconDefaults);
+  const notes = items<Note>(d.notes, noteDefaults);
+  return rooms.length || icons.length || notes.length ? { rooms, groups, doors, icons, notes } : null;
 }

@@ -1,4 +1,5 @@
 import type { Editor } from '../editor/editor';
+import type { PrefsStore } from '../editor/prefs';
 import { DEFAULT_KEYMAP, shortcutLabel, type ActionId } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
 import type { CanvasView } from '../view/canvasView';
@@ -7,11 +8,11 @@ import { useSubscribe } from './useSubscribe';
 const key = (a: ActionId) => shortcutLabel(DEFAULT_KEYMAP, a, IS_MAC);
 
 const TOOLS = [
-  { id: 'select', label: 'Select', glyph: 'M5 3l14 8-6 1.5L10 19z', key: 'V', step: 0 },
-  { id: 'room', label: 'Room', glyph: 'M4 6h16v12H4z', key: 'R', step: 0 },
-  { id: 'door', label: 'Door', glyph: 'M4 4h10v16H4zM18 8v8', key: 'D', step: 0 },
-  { id: 'icon', label: 'Icon', glyph: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z', key: 'I', step: 6 },
-  { id: 'text', label: 'Text', glyph: 'M5 5h14M12 5v14', key: 'T', step: 3 },
+  { id: 'select', label: 'Select', glyph: 'M5 3l14 8-6 1.5L10 19z', action: 'tool.select' },
+  { id: 'room', label: 'Room', glyph: 'M4 6h16v12H4z', action: 'tool.room' },
+  { id: 'door', label: 'Door', glyph: 'M4 4h10v16H4zM18 8v8', action: 'tool.door' },
+  { id: 'icon', label: 'Icon', glyph: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z', action: 'tool.icon' },
+  { id: 'text', label: 'Text', glyph: 'M5 5h14M12 5v14', action: 'tool.text' },
 ] as const;
 
 function Glyph(props: { d: string }) {
@@ -22,10 +23,12 @@ function Glyph(props: { d: string }) {
   );
 }
 
-export function Toolbar(props: { editor: Editor; view: CanvasView | null; onWhatsNew: () => void }) {
-  const { editor, view } = props;
+export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs: PrefsStore; onWhatsNew: () => void }) {
+  const { editor, view, prefs } = props;
   useSubscribe(editor);
   useSubscribe(view);
+  useSubscribe(prefs);
+  const tethers = prefs.get().showTethers;
   const current = view?.toolId ?? 'select';
   return (
     <nav class="toolbar" aria-label="Tools">
@@ -34,18 +37,26 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; onWhat
           type="button"
           class={`tool ${t.id === current ? 'on' : ''}`}
           data-testid={`tool-${t.id}`}
-          disabled={t.step > 0}
           aria-pressed={t.id === current}
-          onClick={() => {
-            if (t.id === 'select' || t.id === 'room' || t.id === 'door') view?.setTool(t.id);
-          }}
-          title={t.step > 0 ? `${t.label} (${t.key}) — arrives in build step ${t.step}` : `${t.label} (${t.key})`}
+          onClick={() => view?.setTool(t.id)}
+          title={`${t.label} (${key(t.action)})`}
           aria-label={t.label}
         >
           <Glyph d={t.glyph} />
         </button>
       ))}
       <div class="spacer" />
+      <button
+        type="button"
+        class={`tool ${tethers ? 'on' : ''}`}
+        data-testid="tethers-toggle"
+        aria-pressed={tethers}
+        title={`${tethers ? 'Showing all tethers' : 'Showing tethers of the selection only'}: lines from locked doors and gates to the icons that give what they need (${key('view.tethers')})`}
+        onClick={() => view?.toggleTethers()}
+        aria-label="Show tethers"
+      >
+        <Glyph d="M5.5 18.5l2-2M10 14l2.5-2.5M15 9l1.5-1.5M18 4a2 2 0 110 4 2 2 0 010-4zM4 18.5h3v3H4z" />
+      </button>
       <button
         type="button"
         class="tool"

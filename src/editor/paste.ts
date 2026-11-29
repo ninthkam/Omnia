@@ -1,28 +1,34 @@
 import { rectsIntersect } from '../geometry/rect';
 import { snapPoint } from '../geometry/snap';
+import { iconBounds, noteBounds } from '../model/items';
 import { roomBounds, unionRects } from '../model/rooms';
-import type { Door, Group, Rect, Room } from '../model/types';
-import { addCopies, makeCopies } from './copies';
+import type { Door, Group, Icon, Note, Rect, Room } from '../model/types';
+import { addCopies, copyIds, makeCopies } from './copies';
 import type { Editor } from './editor';
 
+/** What to place copies of: rooms (with whole groups and their doors), icons and notes. */
+export interface CopySource {
+  rooms: readonly Room[];
+  groups?: readonly Group[];
+  doors?: readonly Door[];
+  icons?: readonly Icon[];
+  notes?: readonly Note[];
+}
+
 /**
- * Places copies of rooms (from the clipboard or a duplicate) as one undo step
- * and selects them. Copies always get new ids; whole groups are recreated.
+ * Places copies (from the clipboard or a duplicate) as one undo step and
+ * selects them. Copies always get new ids; whole groups are recreated.
  *
  * `step` is how many cells to offset from the originals (0 = in place, used
  * for the first paste after a cut). If that spot is off screen, the copies
  * land in the middle of the view instead.
  */
-export function placeCopies(
-  editor: Editor,
-  source: readonly Room[],
-  step: number,
-  view: Rect | null,
-  label: string,
-  groups: readonly Group[] = [],
-  doors: readonly Door[] = [],
-): boolean {
-  const bounds = unionRects(source.map(roomBounds).filter((b): b is Rect => b !== null));
+export function placeCopies(editor: Editor, source: CopySource, step: number, view: Rect | null, label: string): boolean {
+  const icons = source.icons ?? [];
+  const notes = source.notes ?? [];
+  const bounds = unionRects(
+    [...source.rooms.map(roomBounds), ...icons.map(iconBounds), ...notes.map((n) => noteBounds(n))].filter((b): b is Rect => b !== null),
+  );
   if (!bounds) return false;
   const { grid } = editor.doc.settings;
   let dx = grid.cellSize * step;
@@ -37,9 +43,9 @@ export function placeCopies(
     dx = centre.x - bounds.x;
     dy = centre.y - bounds.y;
   }
-  const copies = makeCopies(editor.activeSheet, source, groups, dx, dy, editor.activeLayerId, doors);
+  const copies = makeCopies(editor.activeSheet, source.rooms, source.groups ?? [], dx, dy, editor.activeLayerId, source.doors ?? [], { icons, notes });
   const ids = copies.rooms.map((r) => r.id);
   // Pasting always happens on the map, outside any group or part editing.
   editor.resetContext();
-  return editor.dispatch(addCopies(editor.doc, editor.activeSheetId, copies, label), { touched: ids, select: ids });
+  return editor.dispatch(addCopies(editor.doc, editor.activeSheetId, copies, label), { touched: ids, select: copyIds(copies) });
 }

@@ -2,7 +2,7 @@ import { onOuterWall, sideLine } from '../geometry/doors';
 import { newId } from '../model/ids';
 import { createProject } from '../model/project';
 import { partBounds } from '../model/rooms';
-import type { Door, DoorType, Part, Project, Region, Requirement, Room, Side } from '../model/types';
+import type { Door, DoorType, Icon, IconKind, Note, Part, Project, Region, Requirement, Room, Side } from '../model/types';
 import { rng } from './rng';
 
 /**
@@ -14,7 +14,10 @@ import { rng } from './rng';
  * Rooms come in 5 top-level regions (one per band of rows), each split into
  * 5 coloured subregions, and a few rooms are pushed into a neighbour to
  * create overlaps. Each room gets one door (mixed types; locked doors and
- * gates need one of six keys and abilities) on an outer wall.
+ * gates need one of six keys and abilities) on an outer wall, and one or two
+ * icons; two icons per key or ability give it, so every locked door and gate
+ * has two tethers. Every tenth room has a sticky note, and each zone has a
+ * name label.
  */
 export interface StressOptions {
   seed?: number;
@@ -130,7 +133,38 @@ export function generateStressMap(opts: StressOptions = {}): Project {
     }
   }
 
-  return { ...project, requirements, sheets: [{ ...sheet, rooms, regions, doors }] };
+  const iconsLayer = sheet.layers.find((l) => l.name === 'Icons')!.id;
+  const notesLayer = sheet.layers.find((l) => l.name === 'Annotations')!.id;
+  const kinds: IconKind[] = ['enemy', 'enemy', 'enemy', 'miniBoss', 'health', 'collectible', 'currency', 'token', 'save', 'hazard', 'npc', 'shop'];
+  const icons: Icon[] = [];
+  const notes: Note[] = [];
+  const icon = (room: Room, cx: number, cy: number, kind: IconKind, gives: string | null = null) =>
+    icons.push({ id: newId(), layerId: iconsLayer, kind, x: cx, y: cy, size: cell, color: null, label: '', roomId: room.id, givesRequirementId: gives });
+  rooms.forEach((room, i) => {
+    const b = partBounds(room.parts[0]!)!;
+    icon(room, b.x + cell * 1.5, b.y + cell * 1.5, kinds[r.int(0, kinds.length - 1)]!);
+    if (i % 2 === 0) icon(room, b.x + b.width - cell * 1.5, b.y + cell * 1.5, kinds[r.int(0, kinds.length - 1)]!);
+    if (i % 10 === 0) {
+      notes.push({ id: newId(), layerId: notesLayer, kind: 'sticky', x: b.x + cell, y: b.y + b.height - cell * 3, text: `Note for ${room.name}: check the jump here.`, size: cell * 0.4, width: cell * 5, height: cell * 2.5, color: null, roomId: room.id });
+    }
+  });
+  // Two icons give each key and ability, in rooms spread over the map.
+  requirements.forEach((req, k) => {
+    for (const j of [0, 1]) {
+      const room = rooms[(k * 331 + j * 977 + 17) % rooms.length]!;
+      const b = partBounds(room.parts[0]!)!;
+      icon(room, b.x + b.width / 2, b.y + b.height / 2, req.kind === 'key' ? 'key' : 'upgrade', req.id);
+    }
+  });
+  for (const region of regions) {
+    if (!region.parentId) continue;
+    const block = Number(region.name.split(' ')[1]) - 1;
+    const x = (Math.floor(((block % 5) * cols) / 5) * slotW + 1) * cell;
+    const y = Math.floor((Math.floor(block / 5) * rows) / 5) * slotH * cell + 4;
+    notes.push({ id: newId(), layerId: notesLayer, kind: 'label', x, y, text: region.name, size: cell * 1.5, width: 0, height: 0, color: null, roomId: null });
+  }
+
+  return { ...project, requirements, sheets: [{ ...sheet, rooms, regions, doors, icons, notes }] };
 }
 
 function rect(x: number, y: number, w: number, h: number, cell: number): Part {

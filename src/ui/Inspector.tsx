@@ -9,6 +9,7 @@ import { getTheme } from '../themes';
 import type { CanvasView } from '../view/canvasView';
 import { ColorField, NumberField, Row, Section, Segmented, SliderField, Toggle } from './fields';
 import { DoorInspector } from './DoorInspector';
+import { IconInspector, MixedInspector, NoteInspector } from './ItemInspectors';
 import { RegionInspector } from './RegionInspector';
 import { RequirementsSection } from './RequirementsSection';
 import { RoomInspector } from './RoomInspector';
@@ -41,11 +42,22 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
   const previewGrid = (patch: Partial<GridSettings>) => editor.setPreview(setGrid(editor.doc, patch));
   const mod = IS_MAC ? '⌘' : 'Ctrl';
 
-  const onlyDoors = editor.selection.size > 0 && [...editor.selection].every((id) => editor.index.isDoor(id));
-  if (onlyDoors && editor.context.kind !== 'parts') {
+  const sel = [...editor.selection];
+  const hasRooms = sel.some((id) => editor.index.room(id));
+  if (sel.length > 0 && !hasRooms && editor.context.kind !== 'parts') {
+    const every = (f: (id: string) => boolean) => sel.every(f);
+    const body = every((id) => editor.index.isDoor(id)) ? (
+      <DoorInspector editor={editor} />
+    ) : every((id) => editor.index.isIcon(id)) ? (
+      <IconInspector editor={editor} />
+    ) : every((id) => editor.index.isNote(id)) ? (
+      <NoteInspector editor={editor} view={view} />
+    ) : (
+      <MixedInspector editor={editor} />
+    );
     return (
       <aside class="inspector" aria-label="Inspector">
-        <DoorInspector editor={editor} />
+        {body}
       </aside>
     );
   }

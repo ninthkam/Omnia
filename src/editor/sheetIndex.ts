@@ -2,7 +2,8 @@ import { doorSegment, onOuterWall, segmentRect, type DoorSegment } from '../geom
 import { SpatialIndex } from '../geometry/spatialIndex';
 import { depthOf, regionColor, regionMap } from '../model/regions';
 import { partBounds, roomBounds, roomContainsPoint, roomOverlapAreas, unionRects } from '../model/rooms';
-import type { Door, Layer, Part, Rect, Region, Room, Sheet, Vec } from '../model/types';
+import { estimateText, iconBounds, noteBounds, type MeasureText } from '../model/items';
+import type { Door, Icon, Layer, Note, Part, Rect, Region, Room, Sheet, Vec } from '../model/types';
 
 /**
  * Derived, read-only lookups over one sheet: a spatial index of rooms, each
@@ -37,6 +38,26 @@ export class SheetIndex {
   private doorRoomsArray: readonly Room[] | null = null;
   private doorEntries = new Map<string, DoorEntry>();
   private doorOrder = new Map<string, number>();
+  /** Icons and notes. */
+  readonly items = new SpatialIndex(512);
+  private iconsArray: readonly Icon[] | null = null;
+  private notesArray: readonly Note[] | null = null;
+  private itemEntries = new Map<string, ItemEntry>();
+  private measure: MeasureText = estimateText;
+  private tetherCache: { doors: readonly Door[] | null; rooms: readonly Room[] | null; icons: readonly Icon[] | null; list: Tether[] } | null = null;
+
+  /**
+   * How label text is measured (the view passes the canvas's own measuring,
+   * in the theme's font). Bounds of labels already indexed are worked out again.
+   */
+  setTextMeasure(fn: MeasureText): void {
+    this.measure = fn;
+    for (const [id, e] of this.itemEntries) {
+      if (e.kind !== 'note' || e.note.kind !== 'label') continue;
+      e.bounds = noteBounds(e.note, fn);
+      this.items.set(id, e.bounds);
+    }
+  }
 
   sync(sheet: Sheet): this {
     if (sheet.id !== this.sheetId) {
@@ -59,6 +80,7 @@ export class SheetIndex {
     if (sheet.rooms === this.roomsArray) {
       if (layersChanged) this.computeOrder();
       this.syncDoors(sheet);
+      this.syncItems(sheet);
       return this;
     }
     this.roomsArray = sheet.rooms;
@@ -93,7 +115,145 @@ export class SheetIndex {
     for (const room of changed) this.findOverlaps(room);
     this.computeOrder();
     this.syncDoors(sheet);
+    this.syncItems(sheet);
     return this;
+  }
+
+  /** Re-places icons and notes whose object changed. */
+  private syncItems(sheet: Sheet): void {
+    if (sheet.icons === this.iconsArray && sheet.notes === this.notesArray) return;
+    const seen = new Set<string>();
+    if (sheet.icons !== this.iconsArray) {
+      sheet.icons.forEach((icon, i) => {
+        seen.add(icon.id);
+        const old = this.itemEntries.get(icon.id);
+        if (old && old.kind === 'icon' && old.icon === icon) {
+          old.order = i;
+          return;
+        }
+        const bounds = iconBounds(icon);
+        this.itemEntries.set(icon.id, { kind: 'icon', icon, bounds, order: i });
+        this.items.set(icon.id, bounds);
+      });
+    } else for (const icon of sheet.icons) seen.add(icon.id);
+    if (sheet.notes !== this.notesArray) {
+      sheet.notes.forEach((note, i) => {
+        seen.add(note.id);
+        const old = this.itemEntries.get(note.id);
+        if (old && old.kind === 'note' && old.note === note) {
+          old.order = i;
+          return;
+        }
+        const bounds = noteBounds(note, this.measure);
+        this.itemEntries.set(note.id, { kind: 'note', note, bounds, order: i });
+        this.items.set(note.id, bounds);
+      });
+    } else for (const note of sheet.notes) seen.add(note.id);
+    this.iconsArray = sheet.icons;
+    this.notesArray = sheet.notes;
+    for (const id of [...this.itemEntries.keys()]) {
+      if (!seen.has(id)) {
+        this.itemEntries.delete(id);
+        this.items.delete(id);
+      }
+    }
+  }
+
+  /** An icon or note with its bounds, or undefined. */
+  item(id: string): ItemEntry | undefined {
+    return this.itemEntries.get(id);
+  }
+
+  isItem(id: string): boolean {
+    return this.itemEntries.has(id);
+  }
+
+  isIcon(id: string): boolean {
+    return this.itemEntries.get(id)?.kind === 'icon';
+  }
+
+  isNote(id: string): boolean {
+    return this.itemEntries.get(id)?.kind === 'note';
+  }
+
+  /** Shown icons and notes touching `rect`, in drawing order (icons below notes). */
+  itemsIn(rect: Rect): ItemEntry[] {
+    return this.items
+      .query(rect)
+      .filter((id) => this.isVisible(id))
+      .map((id) => this.itemEntries.get(id)!)
+      .sort((a, b) => this.itemZ(a) - this.itemZ(b));
+  }
+
+  /** The topmost pickable icon or note under the point (within `tolerance`), or null. */
+  itemAt(p: Vec, tolerance = 0): ItemEntry | null {
+    let best: ItemEntry | null = null;
+    for (const id of this.items.query({ x: p.x - tolerance, y: p.y - tolerance, width: tolerance * 2, height: tolerance * 2 })) {
+      if (!this.isPickable(id)) continue;
+      const e = this.itemEntries.get(id)!;
+      if (!best || this.itemZ(e) > this.itemZ(best)) best = e;
+    }
+    return best;
+  }
+
+  /** Pickable icons and notes whose bounds touch `rect`. */
+  itemsTouching(rect: Rect): ItemEntry[] {
+    return this.items
+      .query(rect)
+      .filter((id) => this.isPickable(id))
+      .map((id) => this.itemEntries.get(id)!);
+  }
+
+  private itemZ(e: ItemEntry): number {
+    const layerId = e.kind === 'icon' ? e.icon.layerId : e.note.layerId;
+    return (e.kind === 'note' ? 1e12 : 0) + (this.layerRank.get(layerId) ?? 0) * 1e6 + e.order;
+  }
+
+  /**
+   * Requirement tethers: a line from each locked door or gate to every icon
+   * that gives what it needs. Worked out again only when doors, rooms or
+   * icons change.
+   */
+  tethers(): readonly Tether[] {
+    const c = this.tetherCache;
+    if (c && c.doors === this.doorsArray && c.rooms === this.doorRoomsArray && c.icons === this.iconsArray) return c.list;
+    const givers = new Map<string, Icon[]>();
+    for (const e of this.itemEntries.values()) {
+      if (e.kind !== 'icon' || !e.icon.givesRequirementId) continue;
+      const list = givers.get(e.icon.givesRequirementId);
+      if (list) list.push(e.icon);
+      else givers.set(e.icon.givesRequirementId, [e.icon]);
+    }
+    const list: Tether[] = [];
+    for (const e of this.doorEntries.values()) {
+      const d = e.door;
+      if ((d.type !== 'locked' && d.type !== 'gate') || !d.requirementId) continue;
+      const from = givers.get(d.requirementId);
+      if (!from) continue;
+      const a = { x: (e.seg.a.x + e.seg.b.x) / 2, y: (e.seg.a.y + e.seg.b.y) / 2 };
+      for (const icon of from) list.push({ doorId: d.id, iconId: icon.id, requirementId: d.requirementId, a, b: { x: icon.x, y: icon.y } });
+    }
+    this.tetherCache = { doors: this.doorsArray, rooms: this.doorRoomsArray, icons: this.iconsArray, list };
+    return list;
+  }
+
+  /** Icons on this sheet that give a requirement. */
+  giversOf(requirementId: string): Icon[] {
+    const out: Icon[] = [];
+    for (const e of this.itemEntries.values()) if (e.kind === 'icon' && e.icon.givesRequirementId === requirementId) out.push(e.icon);
+    return out;
+  }
+
+  /** Requirements that a locked door or gate on this sheet needs but no icon on it gives. */
+  unsourcedRequirements(): string[] {
+    const given = new Set<string>();
+    for (const e of this.itemEntries.values()) if (e.kind === 'icon' && e.icon.givesRequirementId) given.add(e.icon.givesRequirementId);
+    const out = new Set<string>();
+    for (const e of this.doorEntries.values()) {
+      const d = e.door;
+      if ((d.type === 'locked' || d.type === 'gate') && d.requirementId && !given.has(d.requirementId)) out.add(d.requirementId);
+    }
+    return [...out];
   }
 
   /** Re-places doors whose object or owning room changed. */
@@ -193,7 +353,12 @@ export class SheetIndex {
     const room = this.byId.get(id);
     if (room) return this.layerById.get(room.layerId)?.visible !== false;
     const door = this.doorEntries.get(id);
-    return door !== undefined && this.layerById.get(door.door.layerId)?.visible !== false && this.isVisible(door.room.id);
+    if (door) return this.layerById.get(door.door.layerId)?.visible !== false && this.isVisible(door.room.id);
+    const item = this.itemEntries.get(id);
+    if (!item) return false;
+    const it = item.kind === 'icon' ? item.icon : item.note;
+    // An item attached to a room is hidden with it.
+    return this.layerById.get(it.layerId)?.visible !== false && (it.roomId === null || !this.byId.has(it.roomId) || this.isVisible(it.roomId));
   }
 
   /**
@@ -207,9 +372,14 @@ export class SheetIndex {
       return !layer || (layer.visible && !layer.locked);
     }
     const door = this.doorEntries.get(id);
-    if (!door) return false;
-    const layer = this.layerById.get(door.door.layerId);
-    return (!layer || (layer.visible && !layer.locked)) && this.isVisible(door.room.id);
+    if (door) {
+      const layer = this.layerById.get(door.door.layerId);
+      return (!layer || (layer.visible && !layer.locked)) && this.isVisible(door.room.id);
+    }
+    const item = this.itemEntries.get(id);
+    if (!item) return false;
+    const layer = this.layerById.get(item.kind === 'icon' ? item.icon.layerId : item.note.layerId);
+    return (!layer || (layer.visible && !layer.locked)) && this.isVisible(id);
   }
 
   /** Rooms (on any layer) whose bounds touch `rect`. */
@@ -254,6 +424,22 @@ export class SheetIndex {
     let bestZ = -1;
     for (const id of this.rooms.query({ x, y, width: 0, height: 0 })) {
       if (!this.isPickable(id)) continue;
+      const room = this.byId.get(id)!;
+      const z = this.zOf(id);
+      if (z > bestZ && roomContainsPoint(room, x, y)) {
+        best = room;
+        bestZ = z;
+      }
+    }
+    return best;
+  }
+
+  /** The topmost shown room containing the point (locked rooms count), or null. Icons and notes attach to it. */
+  roomUnder(x: number, y: number): Room | null {
+    let best: Room | null = null;
+    let bestZ = -1;
+    for (const id of this.rooms.query({ x, y, width: 0, height: 0 })) {
+      if (!this.isVisible(id)) continue;
       const room = this.byId.get(id)!;
       const z = this.zOf(id);
       if (z > bestZ && roomContainsPoint(room, x, y)) {
@@ -380,6 +566,11 @@ export class SheetIndex {
     this.doorsArray = null;
     this.doorRoomsArray = null;
     this.regionInfo = null;
+    this.items.clear();
+    this.itemEntries.clear();
+    this.iconsArray = null;
+    this.notesArray = null;
+    this.tetherCache = null;
   }
 }
 
@@ -392,6 +583,19 @@ export interface DoorEntry {
   seg: DoorSegment;
   /** False when the door's wall is no longer an outer wall of its room (another part covers it). */
   onWall: boolean;
+}
+
+export type ItemEntry =
+  | { kind: 'icon'; icon: Icon; bounds: Rect; order: number }
+  | { kind: 'note'; note: Note; bounds: Rect; order: number };
+
+/** A line from a locked door or gate (its middle) to an icon that gives what it needs. */
+export interface Tether {
+  doorId: string;
+  iconId: string;
+  requirementId: string;
+  a: Vec;
+  b: Vec;
 }
 
 /** Whether a part's rectangle touches `r` (sharing an edge counts). */

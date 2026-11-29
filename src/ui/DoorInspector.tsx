@@ -1,3 +1,4 @@
+import { iconName } from '../commands/items';
 import { DOOR_TYPE_LABELS, DOOR_TYPES, doorLabel, removeDoors, updateDoors, updateRequirement, usesRequirement } from '../commands/doors';
 import type { Editor } from '../editor/editor';
 import type { DoorEntry } from '../editor/sheetIndex';
@@ -80,6 +81,33 @@ export function DoorInspector(props: { editor: Editor }) {
                     onCommit={(v) => v && editor.dispatch(updateRequirement(editor.doc, req.id, { name: v }, 'Rename requirement'))}
                   />
                 </Row>
+                <p class="hint" data-testid="door-found-at">
+                  {(() => {
+                    const givers = index.giversOf(req.id);
+                    if (givers.length === 0) return <>Nothing on this map gives {req.name} yet. Pick an icon and set what it gives.</>;
+                    return (
+                      <>
+                        Found at{' '}
+                        {givers.map((g, i) => (
+                          <>
+                            {i > 0 && ', '}
+                            <button
+                              type="button"
+                              class="link"
+                              onClick={() => {
+                                editor.resetContext();
+                                editor.setSelection([g.id]);
+                              }}
+                            >
+                              {iconName(g)}
+                              {g.roomId && index.room(g.roomId) ? ` in ${index.room(g.roomId)!.name}` : ''}
+                            </button>
+                          </>
+                        ))}
+                      </>
+                    );
+                  })()}
+                </p>
                 <div class="row-block">
                   <span class="row-label">Colour (every door that needs it)</span>
                   <PaletteColorField

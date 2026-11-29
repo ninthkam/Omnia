@@ -8,6 +8,7 @@ import { LayersPanel } from './LayersPanel';
 import { Outliner } from './Outliner';
 import { StatusBar } from './StatusBar';
 import { DoorToolBar } from './DoorToolBar';
+import { IconToolBar, TextToolBar } from './ItemToolBars';
 import { Toolbar } from './Toolbar';
 import { useSubscribe } from './useSubscribe';
 import { WhatsNew } from './WhatsNew';
@@ -37,7 +38,7 @@ export function App(props: { editor: Editor; prefs: PrefsStore; onView: (v: Canv
 
   return (
     <div class={`app ${leftPanel ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'}`}>
-      <Toolbar editor={props.editor} view={view} onWhatsNew={() => setWhatsNew(true)} />
+      <Toolbar editor={props.editor} view={view} prefs={props.prefs} onWhatsNew={() => setWhatsNew(true)} />
       {leftPanel && (
         <aside class="side-panel" aria-label="Layers and outliner">
           <LayersPanel editor={props.editor} />
@@ -47,6 +48,8 @@ export function App(props: { editor: Editor; prefs: PrefsStore; onView: (v: Canv
       <main class="stage">
         <canvas ref={canvasRef} class="map-canvas" tabIndex={0} aria-label="Map canvas" data-testid="canvas" />
         <DoorToolBar editor={props.editor} view={view} />
+        <IconToolBar editor={props.editor} view={view} />
+        <TextToolBar editor={props.editor} view={view} />
         <button
           type="button"
           class="panel-toggle left"

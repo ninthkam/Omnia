@@ -915,3 +915,87 @@ kbd {
   align-items: center;
   gap: 2px;
 }
+
+/* ------------------------------------------------- icons, notes (step 6) */
+
+.icon-options button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 5px;
+}
+.icon-options .icon-current {
+  min-width: 76px;
+  margin-left: 6px;
+  font-size: 12px;
+}
+.tool-options .hint-inline {
+  margin-left: 8px;
+  font-size: 11px;
+}
+.icon-glyph {
+  display: block;
+  flex: none;
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-bottom: 4px;
+}
+.icon-grid button {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+}
+.icon-grid button:hover {
+  border-color: var(--accent);
+}
+.icon-grid button.on {
+  border-color: var(--accent);
+  background: #1d2f3d;
+  color: var(--accent);
+}
+.ol-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  margin-right: 6px;
+}
+.ol-note-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: 7px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text);
+}
+.ol-note-mark.sticky {
+  border-radius: 2px;
+  background: #ffd166;
+}
+.text-overlay {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px dashed rgba(90, 209, 255, 0.8);
+  border-radius: 2px;
+  background: rgba(11, 13, 18, 0.35);
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  white-space: pre;
+  caret-color: #5ad1ff;
+}
+.text-overlay.sticky {
+  border: 1px solid rgba(90, 209, 255, 0.9);
+  white-space: pre-wrap;
+}

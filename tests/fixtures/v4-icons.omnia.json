@@ -1,0 +1,274 @@
+{
+  "format": "omnia-project",
+  "schemaVersion": 4,
+  "id": "project-5",
+  "name": "v4 icons sample",
+  "settings": {
+    "themeId": "neon-draft",
+    "grid": {
+      "visible": true,
+      "cellSize": 32,
+      "majorEvery": 4,
+      "style": "lines",
+      "color": null,
+      "opacity": null,
+      "mode": "snap",
+      "snapDivision": 1
+    },
+    "scale": {
+      "gamePixelsPerCell": 16
+    },
+    "overlapPolicy": "flag",
+    "showRoomNames": true,
+    "doorResize": "stay"
+  },
+  "requirements": [
+    {
+      "id": "req-red-key",
+      "name": "Red Key",
+      "color": "#ff6b9e",
+      "kind": "key"
+    },
+    {
+      "id": "req-dash",
+      "name": "Dash",
+      "color": "#5ef0e0",
+      "kind": "ability"
+    }
+  ],
+  "presets": [],
+  "sheets": [
+    {
+      "id": "sheet-1",
+      "name": "World",
+      "mapBounds": null,
+      "screenFrame": {
+        "visible": true,
+        "x": 0,
+        "y": 0,
+        "widthCells": 16,
+        "heightCells": 9
+      },
+      "layers": [
+        {
+          "id": "layer-reference",
+          "name": "Reference",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-rooms",
+          "name": "Rooms",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-doors",
+          "name": "Doors",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-icons",
+          "name": "Icons",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-annotations",
+          "name": "Annotations",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "name": "Group 1"
+        }
+      ],
+      "regions": [
+        {
+          "id": "region-forest",
+          "name": "Forest",
+          "parentId": null,
+          "color": "#7cf29c"
+        },
+        {
+          "id": "region-upper",
+          "name": "Upper Forest",
+          "parentId": "region-forest",
+          "color": null
+        }
+      ],
+      "rooms": [
+        {
+          "id": "room-1",
+          "name": "Mantis Arena",
+          "layerId": "layer-rooms",
+          "regionId": "region-upper",
+          "groupId": "group-1",
+          "color": null,
+          "tags": [
+            "boss",
+            "save"
+          ],
+          "notes": "Arena with a save bench nearby.",
+          "parts": [
+            {
+              "id": "part-1",
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "width": 256,
+              "height": 128
+            },
+            {
+              "id": "part-2",
+              "type": "rect",
+              "x": 192,
+              "y": 128,
+              "width": 64,
+              "height": 96
+            }
+          ]
+        },
+        {
+          "id": "room-2",
+          "name": "Corridor",
+          "layerId": "layer-rooms",
+          "regionId": "region-forest",
+          "groupId": "group-1",
+          "color": "#ffd166",
+          "tags": [],
+          "notes": "",
+          "parts": [
+            {
+              "id": "part-3",
+              "type": "rect",
+              "x": 256,
+              "y": 32,
+              "width": 192,
+              "height": 64
+            }
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "id": "door-exit",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "n",
+          "offset": 32,
+          "width": 32,
+          "type": "locked",
+          "requirementId": "req-red-key",
+          "direction": "out",
+          "toRoomId": null
+        },
+        {
+          "id": "door-gate",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "w",
+          "offset": 0,
+          "width": 32,
+          "type": "gate",
+          "requirementId": "req-dash",
+          "direction": "out",
+          "toRoomId": null
+        },
+        {
+          "id": "door-link",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "e",
+          "offset": 48,
+          "width": 32,
+          "type": "open",
+          "requirementId": null,
+          "direction": "out",
+          "toRoomId": "room-2"
+        }
+      ],
+      "icons": [
+        {
+          "id": "icon-key",
+          "layerId": "layer-icons",
+          "kind": "key",
+          "x": 304,
+          "y": 64,
+          "size": 32,
+          "color": null,
+          "label": "Red Key",
+          "roomId": "room-2",
+          "givesRequirementId": "req-red-key"
+        },
+        {
+          "id": "icon-boss",
+          "layerId": "layer-icons",
+          "kind": "boss",
+          "x": 64,
+          "y": 64,
+          "size": 48,
+          "color": "#ff8fab",
+          "label": "Mantis Lords",
+          "roomId": "room-1",
+          "givesRequirementId": null
+        },
+        {
+          "id": "icon-save",
+          "layerId": "layer-icons",
+          "kind": "save",
+          "x": -80,
+          "y": 48,
+          "size": 32,
+          "color": null,
+          "label": "",
+          "roomId": null,
+          "givesRequirementId": null,
+          "futureIconField": {
+            "sound": "chime"
+          }
+        }
+      ],
+      "notes": [
+        {
+          "id": "note-label",
+          "layerId": "layer-annotations",
+          "kind": "label",
+          "x": 0,
+          "y": -48,
+          "text": "Upper Forest",
+          "size": 20,
+          "width": 0,
+          "height": 0,
+          "color": null,
+          "roomId": null
+        },
+        {
+          "id": "note-sticky",
+          "layerId": "layer-annotations",
+          "kind": "sticky",
+          "x": 96,
+          "y": 32,
+          "text": "Arena needs\na second exit",
+          "size": 12,
+          "width": 128,
+          "height": 64,
+          "color": "#7cf29c",
+          "roomId": "room-1"
+        }
+      ]
+    }
+  ]
+}

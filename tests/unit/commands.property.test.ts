@@ -4,6 +4,7 @@ import { groupRooms, ungroup } from '../../src/commands/groups';
 import { addLayer, deleteLayer, moveLayer, updateLayer } from '../../src/commands/layers';
 import { addDoors, createDoor, removeDoors, updateDoors } from '../../src/commands/doors';
 import { addPart, detachParts, mergeRooms } from '../../src/commands/parts';
+import { addIcons, addNotes, createIcon, createNote, moveItems, removeItems, updateIcons } from '../../src/commands/items';
 import { addRegion, createRegion, deleteRegion, updateRegion } from '../../src/commands/regions';
 import { addRooms, moveRooms, removeRooms, replaceRooms, setRoomProps } from '../../src/commands/rooms';
 import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
@@ -27,7 +28,25 @@ function randomCommand(r: Rng, doc: Project): Command | null {
   const groups = doc.sheets[0]!.groups;
   const pickRoom = () => (rooms.length ? rooms[r.int(0, rooms.length - 1)]! : null);
   const doors = doc.sheets[0]!.doors;
-  switch (r.int(0, 25)) {
+  const items = [...doc.sheets[0]!.icons, ...doc.sheets[0]!.notes];
+  const someItems = () => items.filter(() => r.bool(0.4)).map((x) => x.id);
+  switch (r.int(0, 30)) {
+    case 26:
+      return addIcons(doc, sheetId, [
+        createIcon({ layerId: pickLayer(), kind: r.pick(['enemy', 'key', 'save'] as const), x: r.int(-20, 20) * 32 + 16, y: r.int(-20, 20) * 32 + 16, size: 32 }),
+      ]);
+    case 27:
+      return addNotes(doc, sheetId, [
+        r.bool()
+          ? createNote({ layerId: pickLayer(), kind: 'label', x: r.int(-20, 20) * 32, y: r.int(-20, 20) * 32, size: 16, text: r.pick(['Well', 'Spire']) })
+          : createNote({ layerId: pickLayer(), kind: 'sticky', x: r.int(-20, 20) * 32, y: r.int(-20, 20) * 32, size: 12, width: 160, height: 96, text: 'Idea' }),
+      ]);
+    case 28:
+      return moveItems(doc, sheetId, someItems(), r.int(-4, 4) * 16, r.int(-4, 4) * 16);
+    case 29:
+      return updateIcons(doc, sheetId, someItems(), { label: r.pick(['', 'A']), size: r.pick([16, 32, 64]), givesRequirementId: r.pick([null, 'req']) }, 'Icon');
+    case 30:
+      return removeItems(doc, sheetId, someItems());
     case 23: {
       const room = pickRoom();
       if (!room) return null;

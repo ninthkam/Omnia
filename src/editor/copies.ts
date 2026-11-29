@@ -1,22 +1,46 @@
 import { addDoors } from '../commands/doors';
+import { addIcons, addNotes } from '../commands/items';
 import { addGroups } from '../commands/groups';
 import { addRooms } from '../commands/rooms';
 import { compound, type Command } from '../commands/command';
 import { newId } from '../model/ids';
-import { cloneRooms } from '../model/rooms';
-import type { Door, Group, Project, Room, Sheet } from '../model/types';
+import { cloneRooms, translateRoom } from '../model/rooms';
+import type { Door, Group, Icon, Note, Project, Room, Sheet } from '../model/types';
 
 /**
  * Copies of rooms for pasting, duplicating and Alt+dragging. Copies always get
  * new ids. A group is copied too when all of its rooms are copied; a room
  * copied without the rest of its group comes out ungrouped. References this
  * sheet does not have (layer, region) are replaced. Doors on the copied
- * rooms are copied with them (their connections are worked out again).
+ * rooms are copied with them (their connections are worked out again), and
+ * so are the icons and notes in them. Icons and notes can also be copied on
+ * their own; a copy lands loose and attaches to the room it is put in.
  */
 export interface Copies {
   rooms: Room[];
   groups: Group[];
   doors: Door[];
+  icons: Icon[];
+  notes: Note[];
+}
+
+/** Icons and notes to copy: those in the copied rooms, plus any selected on their own. */
+export function itemsToCopy(sheet: Sheet, roomIds: Iterable<string>, itemIds: Iterable<string> = []): { icons: Icon[]; notes: Note[] } {
+  const rooms = new Set(roomIds);
+  const items = new Set(itemIds);
+  const take = (x: Icon | Note) => items.has(x.id) || (x.roomId !== null && rooms.has(x.roomId));
+  return { icons: sheet.icons.filter(take), notes: sheet.notes.filter(take) };
+}
+
+/** The same copies moved by (dx, dy). */
+export function shiftCopies(c: Copies, dx: number, dy: number): Copies {
+  if (dx === 0 && dy === 0) return c;
+  return {
+    ...c,
+    rooms: c.rooms.map((r) => translateRoom(r, dx, dy)),
+    icons: c.icons.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy })),
+    notes: c.notes.map((n) => ({ ...n, x: n.x + dx, y: n.y + dy })),
+  };
 }
 
 /** Doors on the walls of these rooms. */
@@ -42,6 +66,7 @@ export function makeCopies(
   dy: number,
   activeLayerId: string,
   sourceDoors: readonly Door[] = [],
+  sourceItems: { icons: readonly Icon[]; notes: readonly Note[] } = { icons: [], notes: [] },
 ): Copies {
   const groupMap = new Map(groups.map((g) => [g.id, { ...g, id: newId() }]));
   const layers = new Set(sheet.layers.map((l) => l.id));
@@ -64,20 +89,48 @@ export function makeCopies(
     groupId: r.groupId ? (groupMap.get(r.groupId)?.id ?? null) : null,
   }));
   const usedGroups = new Set(rooms.map((r) => r.groupId));
-  return { rooms, groups: [...groupMap.values()].filter((g) => usedGroups.has(g.id)), doors };
+  // Copied items stay in their copied room; items whose room is not copied land loose (and attach where they land).
+  const roomMap = new Map(source.map((r, i) => [r.id, cloned[i]!.id]));
+  const itemLayer = (layerId: string, name: string) =>
+    layers.has(layerId) ? layerId : (sheet.layers.find((l) => l.name === name)?.id ?? activeLayerId);
+  const icons = sourceItems.icons.map((i) => ({
+    ...i,
+    id: newId(),
+    x: i.x + dx,
+    y: i.y + dy,
+    roomId: i.roomId ? (roomMap.get(i.roomId) ?? null) : null,
+    layerId: itemLayer(i.layerId, 'Icons'),
+  }));
+  const notes = sourceItems.notes.map((n) => ({
+    ...n,
+    id: newId(),
+    x: n.x + dx,
+    y: n.y + dy,
+    roomId: n.roomId ? (roomMap.get(n.roomId) ?? null) : null,
+    layerId: itemLayer(n.layerId, 'Annotations'),
+  }));
+  return { rooms, groups: [...groupMap.values()].filter((g) => usedGroups.has(g.id)), doors, icons, notes };
 }
 
 export function addCopies(doc: Project, sheetId: string, copies: Copies, label: string): Command | null {
-  const rooms = addRooms(sheetId, copies.rooms, label);
-  if (!rooms) return null;
   const parts: Command[] = [];
-  const groups = addGroups(doc, sheetId, copies.groups);
-  if (groups) parts.push(groups);
-  parts.push(rooms);
-  if (copies.doors.length) {
-    const withRooms = parts.reduce((d, c) => c.apply(d), doc);
-    const doors = addDoors(withRooms, sheetId, copies.doors, label);
-    if (doors) parts.push(doors);
+  let at = doc;
+  const add = (c: Command | null) => {
+    if (!c) return;
+    parts.push(c);
+    at = c.apply(at);
+  };
+  if (copies.rooms.length) {
+    add(addGroups(at, sheetId, copies.groups));
+    add(addRooms(sheetId, copies.rooms, label));
+    if (copies.doors.length) add(addDoors(at, sheetId, copies.doors, label));
   }
-  return parts.length === 1 ? rooms : compound(label, parts);
+  add(addIcons(at, sheetId, copies.icons, label));
+  add(addNotes(at, sheetId, copies.notes, label));
+  return parts.length === 0 ? null : parts.length === 1 ? parts[0]! : compound(label, parts);
+}
+
+/** Every id in a set of copies that is selected after placing them. */
+export function copyIds(c: Copies): string[] {
+  return [...c.rooms.map((r) => r.id), ...c.icons.map((i) => i.id), ...c.notes.map((n) => n.id)];
 }

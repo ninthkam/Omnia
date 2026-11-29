@@ -3,6 +3,8 @@ import type { SheetIndex } from '../editor/sheetIndex';
 import type { Gap, Guide } from '../geometry/smartSnap';
 import type { GridSettings, Rect, Requirement, Sheet, Vec } from '../model/types';
 import { drawDoorGhost, drawDoors, type DoorGhost } from './doors';
+import { drawIconGhost, drawIcons, drawItemSelection, drawNotes, drawTethers, type IconGhost, type ItemLayer } from './items';
+import type { MeasureText } from '../model/items';
 import type { Theme } from '../themes/theme';
 import { visibleWorldRect, worldToScreen, type Camera } from '../view/camera';
 import { gridLevels, lineRange, MIN_DOT_PX, MIN_LINE_PX, type GridLevel } from './gridLevels';
@@ -42,6 +44,7 @@ export interface Scene {
   blocked: ReadonlySet<string>;
   /** Bounds to draw resize handles around (one resizable room selected). */
   handles: Rect | null;
+  handleCorners: boolean;
   /** Size label during a draw or resize. */
   measure: { rect: Rect; text: string } | null;
   /** Smart guides and gap distances during a drag. */
@@ -53,6 +56,14 @@ export interface Scene {
   requirements: ReadonlyMap<string, Requirement>;
   /** The Door tool's preview, if the pointer is over a wall. */
   doorGhost: DoorGhost | null;
+  /** The Icon tool's preview. */
+  iconGhost: IconGhost | null;
+  /** Requirement tethers: all of them, or only those of selected doors and icons. */
+  tethers: 'all' | 'selected';
+  /** A note being edited in place (drawn by the text box instead). */
+  editingNote: string | null;
+  /** Measures label text in the theme's note font. */
+  measureText: MeasureText;
 }
 
 /** Counts from the last frame, for tests and the status bar. */
@@ -62,6 +73,9 @@ export interface RenderResult {
   regionLabelsDrawn: number;
   roomNamesDrawn: number;
   doorsDrawn: number;
+  iconsDrawn: number;
+  notesDrawn: number;
+  tethersDrawn: number;
 }
 
 export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResult {
@@ -87,6 +101,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
     context: s.context,
     blocked: s.blocked,
     handles: s.handles,
+    handleCorners: s.handleCorners,
     width: s.width,
     height: s.height,
     showRoomNames: s.showRoomNames,
@@ -95,19 +110,37 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
   const overlapAreasDrawn = drawOverlaps(ctx, layer, visible);
   drawBlocked(ctx, layer);
   const doorsDrawn = drawDoors(ctx, { index: s.index, view, camera: s.camera, theme: s.theme, requirements: s.requirements, selection: s.selection });
+  const items: ItemLayer = {
+    index: s.index,
+    view,
+    camera: s.camera,
+    theme: s.theme,
+    requirements: s.requirements,
+    selection: s.selection,
+    hidden: s.editingNote,
+    measure: s.measureText,
+  };
+  // Names under icons: an icon put on a room's name stays readable.
   const roomNamesDrawn = drawRoomNames(ctx, layer, visible);
   const regionLabelsDrawn = drawRegionLabels(ctx, layer);
+  const tethersDrawn = drawTethers(ctx, items, s.tethers);
+  const m = 40 / s.camera.zoom;
+  const inView = s.index.itemsIn({ x: view.x - m, y: view.y - m, width: view.width + m * 2, height: view.height + m * 2 });
+  const iconsDrawn = drawIcons(ctx, items, inView);
+  const notesDrawn = drawNotes(ctx, items, inView);
 
   if (bounds) drawMapBounds(ctx, s, bounds);
   if (s.sheet.screenFrame.visible) drawScreenFrame(ctx, s);
   drawPartEditing(ctx, layer);
   drawSelection(ctx, layer);
+  drawItemSelection(ctx, items);
   if (s.doorGhost) drawDoorGhost(ctx, s.doorGhost, s.camera, s.theme);
+  if (s.iconGhost) drawIconGhost(ctx, s.iconGhost, s.camera, s.theme);
   if (s.guides) drawGuides(ctx, s, s.guides.lines, s.guides.gaps);
   if (s.marquee) drawMarquee(ctx, s, s.marquee);
   if (s.measure) drawMeasure(ctx, s.measure.rect, s.measure.text, layer);
   if (s.snapMarker) drawSnapMarker(ctx, s, s.snapMarker);
-  return { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn, doorsDrawn };
+  return { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn, doorsDrawn, iconsDrawn, notesDrawn, tethersDrawn };
 }
 
 // -------------------------------------------------------------------- grid --

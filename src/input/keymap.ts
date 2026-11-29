@@ -26,6 +26,9 @@ export type ActionId =
   | 'tool.select'
   | 'tool.room'
   | 'tool.door'
+  | 'tool.icon'
+  | 'tool.text'
+  | 'view.tethers'
   | 'door.type1'
   | 'door.type2'
   | 'door.type3'
@@ -66,6 +69,10 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.select', keys: ['V'] },
   { action: 'tool.room', keys: ['R'] },
   { action: 'tool.door', keys: ['D'] },
+  { action: 'tool.icon', keys: ['I'] },
+  { action: 'tool.text', keys: ['T'] },
+  // Show every requirement tether, or only those of the selected doors and icons.
+  { action: 'view.tethers', keys: ['L'] },
   // Door types, in the order open, locked, breakable, one-way, secret, gate.
   // In the Door tool they pick the type of the next door; otherwise they change the selected doors.
   { action: 'door.type1', keys: ['1'] },

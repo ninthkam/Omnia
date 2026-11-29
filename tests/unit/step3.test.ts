@@ -203,14 +203,14 @@ describe('groups', () => {
     const sheet = editor.activeSheet;
     const whole = parseClip(serializeClip(sheet.rooms, wholeGroups(sheet, ids)))!;
     expect(whole.groups).toHaveLength(1);
-    placeCopies(editor, whole.rooms, 1, null, 'Paste', whole.groups);
+    placeCopies(editor, { rooms: whole.rooms, groups: whole.groups }, 1, null, 'Paste');
     expect(editor.activeSheet.groups).toHaveLength(2);
     const pasted = editor.activeSheet.rooms.slice(2);
     expect(new Set(pasted.map((r) => r.groupId)).size).toBe(1);
     expect(pasted[0]!.groupId).not.toBe(sheet.rooms[0]!.groupId);
 
     expect(wholeGroups(editor.activeSheet, [ids[0]!])).toEqual([]);
-    placeCopies(editor, [room(editor, ids[0]!)], 1, null, 'Paste', []);
+    placeCopies(editor, { rooms: [room(editor, ids[0]!)] }, 1, null, 'Paste');
     expect(editor.activeSheet.rooms.at(-1)!.groupId).toBeNull();
   });
 });

@@ -50,4 +50,28 @@ export interface Theme {
   door: { color: string; thickness: number; glyph: number; secretOpacity: number };
   /** The selection box (marquee). */
   marquee: { stroke: string; fill: string };
+  /**
+   * Icons: crisp glyphs inside rooms, with a dark halo so they read on any
+   * fill. An icon's own colour, if set, replaces `color`. Below `minPx` on
+   * screen an icon is drawn as a dot.
+   */
+  icon: { color: string; halo: string; haloWidth: number; minPx: number; labelFont: string; labelSize: number; labelColor: string };
+  /**
+   * Text on the map. Labels are plain text (font sizes are in map units, so
+   * they zoom with the map); sticky notes are cards. A sticky note smaller
+   * than `pinPx` on screen is drawn as a pin; text smaller than `minTextPx`
+   * is drawn as faint bars.
+   */
+  note: {
+    font: string;
+    labelColor: string;
+    labelHalo: string;
+    stickyColor: string;
+    stickyText: string;
+    stickyOpacity: number;
+    pinPx: number;
+    minTextPx: number;
+  };
+  /** Requirement tethers: dashed lines from locked doors and gates to the icons that give what they need. */
+  tether: { width: number; dash: number[]; opacity: number; dot: number };
 }

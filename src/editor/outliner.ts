@@ -1,6 +1,7 @@
 import { doorLabel } from '../commands/doors';
+import { iconKindLabel, iconName, noteName } from '../commands/items';
 import { regionMap, regionTree } from '../model/regions';
-import type { Door, Region, Requirement, Room, Sheet } from '../model/types';
+import type { Door, Icon, Note, Region, Requirement, Room, Sheet } from '../model/types';
 
 /**
  * The outliner's rows, worked out from the sheet. Pure: the panel only draws
@@ -8,19 +9,23 @@ import type { Door, Region, Requirement, Room, Sheet } from '../model/types';
  *
  * Layout: the region tree, each region followed by its subregions and then
  * its own rooms; a "No region" group for unassigned rooms; then the list of
- * overlapping pairs and of doors whose wall is no longer an outer wall. A
- * room with doors can be opened to list them.
+ * overlapping pairs, of doors whose wall is no longer an outer wall, of
+ * icons and notes in no room ("Loose"), and of keys and abilities that a
+ * door needs but no icon gives. A room with doors, icons or notes can be
+ * opened to list them.
  *
  * Search matches room names, tags and notes, region names (a matching region
- * shows all its rooms), and door types and requirement names (the room is
- * listed with the matching doors open below it). "#tag" matches that tag
- * exactly. While searching, only matches and the regions above them are
- * listed, all open.
+ * shows all its rooms), door types and requirement names, icon kinds, labels
+ * and what they give, and note text (the room is listed with the matching
+ * things open below it). "#tag" matches that tag exactly. While searching,
+ * only matches and the regions above them are listed, all open.
  */
 
 export const NO_REGION = '__none__';
 export const OVERLAPS = '__overlaps__';
 export const OFF_WALL = '__offwall__';
+export const LOOSE = '__loose__';
+export const UNSOURCED = '__unsourced__';
 
 export type OutlinerRow =
   | { kind: 'region'; id: string; depth: number; name: string; count: number; open: boolean; empty: boolean }
@@ -32,11 +37,19 @@ export type OutlinerRow =
       tags: readonly string[];
       grouped: boolean;
       regionId: string | null;
-      /** Number of doors on the room's walls, and whether they are listed below it. */
+      /** Number of doors on the room's walls. */
       doors: number;
+      /** Number of icons and notes in the room. */
+      items: number;
+      /** Whether its doors, icons and notes are listed below it. */
       doorsOpen: boolean;
     }
   | { kind: 'door'; id: string; depth: number; label: string; to: string; color: string | null }
+  | { kind: 'icon'; id: string; depth: number; label: string; iconKind: string; color: string | null; gives: string | null; givesColor: string | null }
+  | { kind: 'note'; id: string; depth: number; label: string; sticky: boolean }
+  | { kind: 'looseHead'; count: number; open: boolean }
+  | { kind: 'unsourcedHead'; count: number; open: boolean }
+  | { kind: 'unsourced'; id: string; name: string; color: string; doors: number }
   | { kind: 'offWallHead'; count: number; open: boolean }
   | { kind: 'none'; count: number; open: boolean }
   | { kind: 'overlapsHead'; count: number; open: boolean }
@@ -54,6 +67,8 @@ export interface OutlinerInput {
   openRooms?: ReadonlySet<string>;
   /** Doors whose wall is no longer an outer wall. */
   offWall?: readonly string[];
+  /** Requirements a door on this sheet needs but no icon on it gives. */
+  unsourced?: readonly string[];
 }
 
 export interface Outliner {
@@ -120,9 +135,33 @@ export function buildOutliner(input: OutlinerInput): Outliner {
     };
   };
 
+  // Icons and notes, by the room they are in (null: loose).
+  const roomIds = new Set(sheet.rooms.map((r) => r.id));
+  const itemsByRoom = new Map<string | null, (Icon | Note)[]>();
+  for (const it of [...sheet.icons, ...sheet.notes]) {
+    const key = it.roomId !== null && roomIds.has(it.roomId) ? it.roomId : null;
+    const list = itemsByRoom.get(key);
+    if (list) list.push(it);
+    else itemsByRoom.set(key, [it]);
+  }
+  const isIconItem = (it: Icon | Note): it is Icon => !('text' in it);
+  const itemText = (it: Icon | Note) =>
+    (isIconItem(it)
+      ? `${iconKindLabel(it.kind)} ${it.label} ${it.givesRequirementId ? (reqs.get(it.givesRequirementId)?.name ?? '') : ''}`
+      : `${it.kind === 'sticky' ? 'sticky note' : 'label'} ${it.text}`
+    ).toLowerCase();
+  const itemMatches = (it: Icon | Note) => searching && !query.startsWith('#') && itemText(it).includes(query);
+  const itemRow = (it: Icon | Note, depth: number): OutlinerRow => {
+    if (isIconItem(it)) {
+      const req = it.givesRequirementId ? reqs.get(it.givesRequirementId) : undefined;
+      return { kind: 'icon', id: it.id, depth, label: iconName(it), iconKind: it.kind, color: it.color, gives: req?.name ?? null, givesColor: req?.color ?? null };
+    }
+    return { kind: 'note', id: it.id, depth, label: noteName(it), sticky: it.kind === 'sticky' };
+  };
+
   const byRegion = new Map<string | null, Room[]>();
   for (const room of sheet.rooms) {
-    if (!roomMatches(room) && !(doorsByRoom.get(room.id) ?? []).some(doorMatches)) continue;
+    if (!roomMatches(room) && !(doorsByRoom.get(room.id) ?? []).some(doorMatches) && !(itemsByRoom.get(room.id) ?? []).some(itemMatches)) continue;
     const key = room.regionId && regions.has(room.regionId) ? room.regionId : null;
     const list = byRegion.get(key);
     if (list) list.push(room);
@@ -144,7 +183,10 @@ export function buildOutliner(input: OutlinerInput): Outliner {
   const pushRooms = (list: Room[] | undefined, depth: number) => {
     for (const room of list ?? []) {
       const doors = doorsByRoom.get(room.id) ?? [];
-      const shownDoors = searching ? doors.filter(doorMatches) : input.openRooms?.has(room.id) ? doors : [];
+      const items = itemsByRoom.get(room.id) ?? [];
+      const open = input.openRooms?.has(room.id) ?? false;
+      const shownDoors = searching ? doors.filter(doorMatches) : open ? doors : [];
+      const shownItems = searching ? items.filter(itemMatches) : open ? items : [];
       rows.push({
         kind: 'room',
         id: room.id,
@@ -154,10 +196,12 @@ export function buildOutliner(input: OutlinerInput): Outliner {
         grouped: room.groupId !== null,
         regionId: room.regionId,
         doors: doors.length,
-        doorsOpen: shownDoors.length > 0,
+        items: items.length,
+        doorsOpen: shownDoors.length + shownItems.length > 0,
       });
       if (searching) matches.push(room.id);
       for (const d of shownDoors) rows.push(doorRow(d, depth + 1));
+      for (const it of shownItems) rows.push(itemRow(it, depth + 1));
     }
   };
 
@@ -208,6 +252,30 @@ export function buildOutliner(input: OutlinerInput): Outliner {
       });
       pairs.sort((p, q) => collator.compare(p.aName, q.aName) || collator.compare(p.bName, q.bName));
       for (const p of pairs) rows.push({ kind: 'overlap', ...p });
+    }
+  }
+  const loose = (itemsByRoom.get(null) ?? []).filter((it) => !searching || itemMatches(it));
+  if (loose.length > 0) {
+    const open = searching || !closed.has(LOOSE);
+    rows.push({ kind: 'looseHead', count: loose.length, open });
+    if (open) {
+      for (const it of loose) {
+        rows.push(itemRow(it, 1));
+        if (searching) matches.push(it.id);
+      }
+    }
+  }
+  const unsourced = input.unsourced ?? [];
+  if (!searching && unsourced.length > 0) {
+    const open = !closed.has(UNSOURCED);
+    rows.push({ kind: 'unsourcedHead', count: unsourced.length, open });
+    if (open) {
+      for (const id of unsourced) {
+        const r = reqs.get(id);
+        if (!r) continue;
+        const n = sheet.doors.filter((d) => d.requirementId === id && (d.type === 'locked' || d.type === 'gate')).length;
+        rows.push({ kind: 'unsourced', id, name: r.name, color: r.color, doors: n });
+      }
     }
   }
   const offWall = input.offWall ?? [];

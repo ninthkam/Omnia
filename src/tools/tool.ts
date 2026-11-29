@@ -1,7 +1,8 @@
 import type { Editor } from '../editor/editor';
 import type { Probes } from '../geometry/smartSnap';
 import type { DoorGhost } from '../render/doors';
-import type { Rect, Vec } from '../model/types';
+import type { IconGhost } from '../render/items';
+import type { Note, Rect, Vec } from '../model/types';
 
 /** What a gesture must not snap to: the rooms or parts being moved. */
 export interface SnapExclude {
@@ -10,6 +11,14 @@ export interface SnapExclude {
 }
 
 export type ToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
+
+/**
+ * What shows resize handles: one single-part room (or one part while editing
+ * parts), or one icon or sticky note. Icons stay square.
+ */
+export type HandleTarget =
+  | { kind: 'room'; roomId: string; partId: string; bounds: Rect }
+  | { kind: 'item'; id: string; bounds: Rect; square: boolean };
 
 export interface ToolPointer {
   screen: Vec;
@@ -31,8 +40,7 @@ export interface ToolHost {
   setFrameHot(hot: boolean): void;
   /** Map rectangle to screen rectangle. */
   toScreenRect(r: Rect): Rect;
-  /** What shows resize handles: one single-part room, or one part while editing parts. */
-  handleTarget(): { roomId: string; partId: string; bounds: Rect } | null;
+  handleTarget(): HandleTarget | null;
   setMeasure(m: { rect: Rect; text: string } | null): void;
   setBlocked(ids: Iterable<string>): void;
   sizeLabel(r: Rect): string;
@@ -49,6 +57,9 @@ export interface ToolHost {
   /** Map units per screen pixel at the current zoom. */
   worldPerPixel(): number;
   setDoorGhost(g: DoorGhost | null): void;
+  setIconGhost(g: IconGhost | null): void;
+  /** Opens the in-place text box on a note. A new note is only added when its text is committed. */
+  editText(note: Note, isNew: boolean): void;
 }
 
 /**

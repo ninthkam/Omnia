@@ -74,3 +74,8 @@ export function findSheet(doc: Project, sheetId: string): Sheet {
   if (!sheet) throw new Error(`Sheet not found: ${sheetId}`);
   return sheet;
 }
+
+/** The layer new items of a kind go on: the layer with that default name, else the active layer. */
+export function layerFor(sheet: Sheet, name: (typeof DEFAULT_LAYER_NAMES)[number], activeLayerId: string): string {
+  return (sheet.layers.find((l) => l.name === name) ?? sheet.layers.find((l) => l.id === activeLayerId) ?? sheet.layers[0]!).id;
+}
