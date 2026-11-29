@@ -22,7 +22,17 @@ npm run dev          # http://localhost:5173
 
 Open http://localhost:5173/?stress to load the seeded stress-test map
 (2,000 rooms, 8,000 parts, 2,000 doors, 3,000 icons, 225 notes, about 1,000
-tethers, 5 areas × 5 zones). Development builds only.
+tethers, 5 areas × 5 zones). Development builds only. It autosaves to a
+browser store of its own, so it never replaces your own autosaved project.
+
+## Saving
+
+The project autosaves to this browser (IndexedDB) about a second after each
+change and reopens on the next visit. Recovery snapshots are taken every 5
+minutes of editing and before New, Open or Recover replace the map (the last
+20 are kept; project menu → Recover). Mod+S saves a `.omnia.json` file with
+Chrome's file access and writes to the same file afterwards; Mod+Shift+S is
+Save As and Mod+O is Open. Preset libraries are `.omnia-presets.json` files.
 
 ## Tests
 
@@ -48,16 +58,16 @@ in `tests/shots`.
 | --- | --- |
 | `src/model` | Plain, serialisable document types and defaults. No drawing code. |
 | `src/commands` | Undoable commands and the undo/redo history. The only way the document changes. |
-| `src/editor` | The Editor (document, previews, dispatch, selection), sheet index (drawing order, layers, overlaps), outliner rows, keymap actions, clipboard, paste, app preferences. |
-| `src/storage` | Save format: serialise, open, migrate older files, keep unknown fields. |
+| `src/editor` | The Editor (document, previews, dispatch, selection, the shown sheet), sheet index (drawing order, layers, overlaps), outliner rows, keymap actions, clipboard, paste, presets, the project's link to its file (New, Open, Save, Recover), app preferences. |
+| `src/storage` | Save format (serialise, open, migrate older files, keep unknown fields), preset library files, file pickers with a download fallback, autosave and recovery snapshots in IndexedDB. |
 | `src/geometry` | Grid snapping, snapping to rooms with guides and distances, rectangle maths, resize handles, the spatial index, outline fusing, door placement, and keeping doors, icons and notes in step with rooms. |
-| `src/view` | Camera (pan/zoom), the canvas view that turns input into camera moves and tool gestures, and the in-place text box. |
-| `src/render` | Canvas renderer. Reads the model, never changes it. |
+| `src/view` | Camera (pan/zoom, one per sheet), the canvas view that turns input into camera moves and tool gestures, the in-place text box, and dragging presets onto the map. |
+| `src/render` | Canvas renderer (also draws preset thumbnails). Reads the model, never changes it. |
 | `src/tools` | Tools (Select, Room, Door, Icon, Text). Gestures preview live and commit one command. |
 | `src/dev` | Development-only helpers: the seeded stress-map generator. |
 | `src/icons` | The built-in icon glyphs, as SVG path data (canvas, panels and later SVG export share them). |
 | `src/input` | Keymap data, wheel/trackpad handling, platform helpers. |
 | `src/themes` | Themes as data (Neon Draft). |
-| `src/ui` | Preact panels: toolbar, layers, outliner, inspector (map, room, region, door, icon, note, keys and abilities), tool option bars, status bar, What's new popup. |
+| `src/ui` | Preact panels: toolbar with the project menu, layers, outliner, inspector (map, room, region, door, icon, note, keys and abilities), tool option bars, sheet tabs, presets drawer, Recover list, status bar, What's new popup. |
 | `src/tutorial` | What's new slides for each build step (content as data). |
 | `tests/fixtures` | Frozen project files from each schema version. Never edit them. |

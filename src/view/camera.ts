@@ -49,8 +49,10 @@ export function visibleWorldRect(cam: Camera, vp: Viewport): Rect {
 
 /** Camera that fits `rect` in the viewport with `padding` screen pixels around it. */
 export function fitRect(rect: Rect, vp: Viewport, padding = 48, maxZoom = 4): Camera {
-  const w = Math.max(1, vp.width - padding * 2);
-  const h = Math.max(1, vp.height - padding * 2);
+  // In a small view the margin shrinks, so it never takes up the whole view.
+  const pad = Math.min(padding, vp.width / 6, vp.height / 6);
+  const w = Math.max(1, vp.width - pad * 2);
+  const h = Math.max(1, vp.height - pad * 2);
   const zoom = clampZoom(Math.min(w / Math.max(rect.width, 1e-6), h / Math.max(rect.height, 1e-6), maxZoom));
   const cx = rect.x + rect.width / 2;
   const cy = rect.y + rect.height / 2;

@@ -291,3 +291,72 @@ test('stress map: outliner search while typing, and scrolling 2,000 rooms', asyn
   expect(r.interval.dropped).toBeLessThanOrEqual(Math.ceil(r.interval.count * 0.02));
   expect(await page.getByTestId('room-row').count()).toBeLessThan(120); // only rows in view are built
 });
+
+test('stress map: autosave while panning, and the cost of writing the project', async ({ page }) => {
+  await openStress(page);
+  await page.keyboard.press('Shift+Digit1');
+  await expect.poll(() => page.evaluate(() => (window as any).__omnia.autosaver.state)).toBe('saved');
+  // An edit, then keep panning while the autosave a second later happens.
+  await page.evaluate(() => {
+    const o = (window as any).__omnia;
+    o.editor.setSelection([o.editor.doc.sheets[0].rooms[0].id]);
+  });
+  await page.keyboard.press('ArrowRight');
+  await startFrames(page);
+  await wheelFrames(page, 'pan', 150);
+  const r = await stopFrames(page);
+  const saved = await page.evaluate(() => {
+    const o = (window as any).__omnia;
+    return { state: o.autosaver.state, ms: o.autosaver.lastSerializeMs, bytes: JSON.stringify(o.editor.doc).length };
+  });
+  report('pan while autosaving', r);
+  console.log(`${'autosave: project as text'.padEnd(34)} ${saved.ms.toFixed(1)} ms for ${(saved.bytes / 1e6).toFixed(1)} MB`);
+  expect(saved.state).toBe('saved');
+  check(r);
+});
+
+test('stress map: save as a file and reopen it', async ({ page }) => {
+  await openStress(page);
+  const r = await page.evaluate(async () => {
+    const paths = ['/src/storage/serialize.ts', '/src/model/equal.ts'];
+    const { serializeProject, parseProject } = await import(/* @vite-ignore */ paths[0]!);
+    const { deepEqual } = await import(/* @vite-ignore */ paths[1]!);
+    const doc = (window as any).__omnia.editor.doc;
+    const t0 = performance.now();
+    const text = serializeProject(doc);
+    const t1 = performance.now();
+    const back = parseProject(text);
+    const t2 = performance.now();
+    return { save: t1 - t0, open: t2 - t1, mb: text.length / 1e6, same: deepEqual(back, doc) };
+  });
+  console.log(`${'save / reopen whole stress map'.padEnd(34)} save ${r.save.toFixed(0)} ms, open ${r.open.toFixed(0)} ms, ${r.mb.toFixed(1)} MB`);
+  expect(r.same).toBe(true);
+  expect(r.save + r.open).toBeLessThan(2000);
+});
+
+test('stress map: switching between two full sheets', async ({ page }) => {
+  await openStress(page);
+  const r = await page.evaluate(async () => {
+    const o = (window as any).__omnia;
+    const path = '/src/commands/sheets.ts';
+    const { duplicateSheet } = await import(/* @vite-ignore */ path);
+    const next = () => new Promise((res) => requestAnimationFrame(() => setTimeout(res, 0)));
+    const first = o.editor.activeSheetId;
+    const t0 = performance.now();
+    const dup = duplicateSheet(o.editor.doc, first);
+    o.editor.dispatch(dup.command);
+    await next();
+    const duplicate = performance.now() - t0;
+    const times: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      const t = performance.now();
+      o.editor.setActiveSheet(i % 2 ? first : dup.sheetId);
+      await next();
+      times.push(performance.now() - t);
+    }
+    return { duplicate, firstShow: times[0]!, later: times.slice(2).sort((a, b) => a - b).at(-1)! };
+  });
+  console.log(`${'sheets: duplicate / first show / switch'.padEnd(34)} ${r.duplicate.toFixed(0)} ms / ${r.firstShow.toFixed(0)} ms / ${r.later.toFixed(1)} ms`);
+  // Switching back to a sheet already shown is a redraw, not a rebuild.
+  expect(r.later).toBeLessThan(50);
+});

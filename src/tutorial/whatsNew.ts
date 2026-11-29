@@ -291,6 +291,57 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'step-7',
+    title: "What's new: sheets, presets and saving",
+    slides: [
+      {
+        title: 'Your work is saved as you go',
+        body: [
+          'Every change is saved in this browser about a second later, so closing the tab or reloading loses nothing. Your map is back as you left it.',
+          '- A recovery snapshot is also taken every 5 minutes while you edit, and before New, Open or Recover replace the map. The last 20 are kept.',
+          '- To get one back, open the project menu (top of the left toolbar) and choose Recover.',
+        ],
+      },
+      {
+        title: 'Save and Open',
+        body: [
+          'Press {file.save} to save the project as a .omnia.json file. The first time, Chrome asks where; after that, {file.save} writes straight to the same file.',
+          '- {file.saveAs} saves to a new file, and {file.open} opens one. Older files are upgraded as they open.',
+          '- A yellow dot on the project menu means there are changes not yet saved to the file.',
+        ],
+        image: '/whats-new/step-7/file.png',
+        imageAlt: 'The project menu with the project name, its file, and New, Open, Save, Save As and Recover',
+      },
+      {
+        title: 'Map sheets',
+        body: [
+          'Use the tabs below the map for separate floors or areas. Click + for a new sheet.',
+          '- Double-click a tab to rename it, drag tabs to reorder them, and right-click for Duplicate and Delete. All of it can be undone.',
+          '- Each sheet keeps its own view and selection while you switch between them.',
+        ],
+        image: '/whats-new/step-7/sheets.png',
+        imageAlt: 'Three sheet tabs below the map, one of them being renamed',
+      },
+      {
+        title: 'Presets',
+        body: [
+          'Select a room or a group and press {preset.save} to save it as a preset, with its doors, icons, notes and region colours. Type a name and press [Enter].',
+          '- Open the drawer with Presets, at the right of the sheet tabs, and drag a card onto the map to place a copy. Doors between its rooms stay connected.',
+          '- Keys and abilities its doors and icons use are added to the project if it does not have them yet.',
+        ],
+        image: '/whats-new/step-7/presets.png',
+        imageAlt: 'The presets drawer with three saved rooms, one being dragged onto the map',
+      },
+      {
+        title: 'Sharing presets',
+        body: [
+          'Export… in the presets drawer saves all of this project\'s presets as a library file. Import… adds a library\'s presets to another project.',
+          '- If a name is already taken, the imported preset gets a number, like "Boss arena (2)".',
+        ],
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

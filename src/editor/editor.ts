@@ -7,6 +7,7 @@ import { History } from '../commands/history';
 import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
 import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
+import type { MeasureText } from '../model/items';
 import type { Door, DoorType, IconKind, NoteKind, Project, Rect, Room, Sheet } from '../model/types';
 import { SheetIndex } from './sheetIndex';
 
@@ -43,7 +44,9 @@ export interface DispatchOptions {
  * movement) but not yet recorded. `commitPreview` records it as one undo step.
  *
  * Session state that is not saved and not undoable also lives here: the
- * active sheet, the active layer for new rooms, and the selection.
+ * active sheet, the active layer for new rooms, and the selection. Each
+ * sheet keeps its own selection, active layer and spatial index, so
+ * switching sheets and back finds things as they were.
  */
 export class Editor {
   private committed: Project;
@@ -54,7 +57,10 @@ export class Editor {
   private _selection: ReadonlySet<string> = new Set();
   private _partSelection: ReadonlySet<string> = new Set();
   private _context: EditContext = { kind: 'map' };
-  private _index = new SheetIndex();
+  private indexes = new Map<string, SheetIndex>();
+  private measure: MeasureText | null = null;
+  /** Selection, editing context and active layer of the sheets not shown. */
+  private parked = new Map<string, { selection: ReadonlySet<string>; context: EditContext; layerId: string }>();
   private _notice: { text: string; at: number } | null = null;
   private _region: string | null = null;
   private _activeLayerId: string;
@@ -62,12 +68,60 @@ export class Editor {
   private _iconKind: IconKind = 'enemy';
   private _noteKind: NoteKind = 'label';
 
-  activeSheetId: string;
+  private _activeSheetId: string;
+  private _generation = 0;
 
   constructor(doc: Project) {
     this.committed = deepFreeze(doc);
-    this.activeSheetId = doc.sheets[0]!.id;
+    this._activeSheetId = doc.sheets[0]!.id;
     this._activeLayerId = defaultLayerId(doc.sheets[0]!);
+  }
+
+  /** The sheet being shown and edited. */
+  get activeSheetId(): string {
+    return this._activeSheetId;
+  }
+
+  /**
+   * Shows another sheet. The current sheet's selection, editing context and
+   * active layer are kept for when it is shown again. Any live preview is
+   * dropped.
+   */
+  setActiveSheet(id: string): void {
+    if (id === this._activeSheetId || !this.displayDoc.sheets.some((s) => s.id === id)) return;
+    this.clearPreview();
+    this.switchTo(id);
+    this.emit();
+  }
+
+  private switchTo(id: string): void {
+    this.parked.set(this._activeSheetId, { selection: this._selection, context: this._context, layerId: this._activeLayerId });
+    this._activeSheetId = id;
+    const back = this.parked.get(id);
+    this.parked.delete(id);
+    this._selection = back?.selection ?? new Set();
+    this._context = back?.context ?? { kind: 'map' };
+    this._activeLayerId = back?.layerId ?? defaultLayerId(findSheet(this.committed, id));
+    this._partSelection = new Set();
+    this._region = null;
+    this.pruneSelection();
+  }
+
+  /** Measures label text; every sheet's index uses it for label bounds. */
+  setTextMeasure(fn: MeasureText): void {
+    this.measure = fn;
+    for (const index of this.indexes.values()) index.setTextMeasure(fn);
+  }
+
+  /** The spatial index kept for a sheet (made on first use). */
+  private indexFor(sheetId: string): SheetIndex {
+    let index = this.indexes.get(sheetId);
+    if (!index) {
+      index = new SheetIndex();
+      if (this.measure) index.setTextMeasure(this.measure);
+      this.indexes.set(sheetId, index);
+    }
+    return index;
   }
 
   /** The icon the Icon tool places (session state). */
@@ -134,7 +188,7 @@ export class Editor {
 
   /** Spatial index and overlaps for the displayed sheet. */
   get index(): SheetIndex {
-    return this._index.sync(this.activeSheet);
+    return this.indexFor(this._activeSheetId).sync(this.activeSheet);
   }
 
   get hasPreview(): boolean {
@@ -175,7 +229,9 @@ export class Editor {
       return false;
     }
     this.history.record(command, opts.merge);
+    const before = this.committed;
     this.committed = deepFreeze(next);
+    this.followSheets(before, false);
     if (opts.select) this._selection = new Set(opts.select);
     this.pruneSelection();
     this.emit();
@@ -212,9 +268,10 @@ export class Editor {
       // On the active sheet, use the shared spatial index (it updates incrementally).
       const active = original.id === this.activeSheetId;
       const sheetNow = () => findSheet(next, original.id);
-      const nearby = active ? (r: Rect) => this._index.sync(sheetNow()).allRoomsIn(r) : undefined;
+      const index = this.indexFor(original.id);
+      const nearby = active ? (r: Rect) => index.sync(sheetNow()).allRoomsIn(r) : undefined;
       // Doors on unchanged rooms are where they were, so the index finds exits near the rooms that changed.
-      const doorsNear = active ? (r: Rect) => this._index.sync(sheetNow()).doors.query(r) : undefined;
+      const doorsNear = active ? (r: Rect) => index.sync(sheetNow()).doors.query(r) : undefined;
       const doors: Door[] | null = syncDoors(before, original, next.settings.doorResize, nearby, doorsNear);
       if (doors) {
         const fix = patchCommand(command.label, sheetLens(original.id), next, { doors });
@@ -224,7 +281,7 @@ export class Editor {
         }
       }
       const roomAt = active
-        ? (x: number, y: number) => this._index.sync(sheetNow()).roomUnder(x, y)
+        ? (x: number, y: number) => index.sync(sheetNow()).roomUnder(x, y)
         : (x: number, y: number) => [...sheetNow().rooms].reverse().find((r) => roomContainsPoint(r, x, y)) ?? null;
       const items = syncAttachments(before, sheetNow(), roomAt);
       if (items) {
@@ -256,16 +313,52 @@ export class Editor {
 
   undo(): void {
     this.clearPreview();
+    const before = this.committed;
     this.committed = deepFreeze(this.history.undo(this.committed));
+    this.followSheets(before, true);
     this.pruneSelection();
     this.emit();
   }
 
   redo(): void {
     this.clearPreview();
+    const before = this.committed;
     this.committed = deepFreeze(this.history.redo(this.committed));
+    this.followSheets(before, true);
     this.pruneSelection();
     this.emit();
+  }
+
+  /**
+   * After the document changes: if the shown sheet is gone, show its
+   * neighbour; after an undo or redo that changed only other sheets, show
+   * the sheet it changed, so the change is never out of sight. Indexes of
+   * deleted sheets are dropped.
+   */
+  private followSheets(before: Project, history: boolean): void {
+    const after = this.committed;
+    if (before.sheets === after.sheets) return;
+    const ids = new Set(after.sheets.map((s) => s.id));
+    for (const id of this.indexes.keys()) if (!ids.has(id)) this.indexes.delete(id);
+    for (const id of this.parked.keys()) if (!ids.has(id)) this.parked.delete(id);
+    if (!ids.has(this._activeSheetId)) {
+      const at = before.sheets.findIndex((s) => s.id === this._activeSheetId);
+      const next = after.sheets[Math.min(Math.max(at, 0), after.sheets.length - 1)]!;
+      this.parked.delete(this._activeSheetId);
+      this._activeSheetId = next.id;
+      const back = this.parked.get(next.id);
+      this.parked.delete(next.id);
+      this._selection = back?.selection ?? new Set();
+      this._context = back?.context ?? { kind: 'map' };
+      this._activeLayerId = back?.layerId ?? defaultLayerId(next);
+      this._partSelection = new Set();
+      return;
+    }
+    if (!history) return;
+    const shown = (d: Project) => d.sheets.find((s) => s.id === this._activeSheetId);
+    if (shown(before) !== shown(after)) return;
+    const changed = after.sheets.find((s) => before.sheets.find((b) => b.id === s.id) !== s);
+    if (changed) this.switchTo(changed.id);
   }
 
   get canUndo(): boolean {
@@ -288,12 +381,20 @@ export class Editor {
     return this.history.undoDepth;
   }
 
+  /** Goes up by one each time the whole document is replaced (New, Open, Recover). */
+  get generation(): number {
+    return this._generation;
+  }
+
   /** Replaces the whole document (opening a file). History starts fresh. */
   replaceDocument(doc: Project): void {
+    this._generation++;
     this.clearPreview();
     this.history.clear();
     this.committed = deepFreeze(doc);
-    this.activeSheetId = doc.sheets[0]!.id;
+    this.indexes.clear();
+    this.parked.clear();
+    this._activeSheetId = doc.sheets[0]!.id;
     this._activeLayerId = defaultLayerId(doc.sheets[0]!);
     this._region = null;
     this._selection = new Set();
@@ -414,7 +515,7 @@ export class Editor {
   private blockedByOverlap(before: Project, after: Project, touched: Iterable<string>): boolean {
     if (after.settings.overlapPolicy !== 'block') return false;
     // The shared index updates incrementally, so syncing it to `after` is cheap.
-    const index = this._index.sync(findSheet(after, this.activeSheetId));
+    const index = this.indexFor(this._activeSheetId).sync(findSheet(after, this._activeSheetId));
     let beforeById: Map<string, Room> | null = null;
     for (const id of touched) {
       for (const otherId of index.overlapsOf(id)) {

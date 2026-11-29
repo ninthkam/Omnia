@@ -11,6 +11,7 @@ import type { CanvasView } from '../view/canvasView';
 import { doorsOfRooms, itemsToCopy, wholeGroups } from './copies';
 import type { Editor } from './editor';
 import { placeCopies } from './paste';
+import { savePresetFromSelection } from './presets';
 
 const NUDGE: Record<string, [number, number]> = {
   left: [-1, 0],
@@ -47,6 +48,10 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       return;
     case 'view.tethers':
       view?.toggleTethers();
+      return;
+    case 'preset.save':
+      if (busy) return;
+      if (savePresetFromSelection(editor)) view?.prefs.set({ presetsOpen: true });
       return;
     case 'door.type1':
     case 'door.type2':

@@ -232,9 +232,24 @@ export interface Requirement {
   kind: 'ability' | 'key';
 }
 
+/**
+ * A saved room or group, ready to place again: copies of the rooms (with
+ * their parts), doors, icons and notes, the groups made only of them, and
+ * the regions and requirements they refer to. Positions are moved so the
+ * preset's top-left corner is at (0, 0), keeping its grid alignment.
+ */
 export interface Preset {
   id: Id;
   name: string;
+  rooms: Room[];
+  groups: Group[];
+  doors: Door[];
+  icons: Icon[];
+  notes: Note[];
+  /** The regions its rooms are in, with their parent regions. */
+  regions: Region[];
+  /** The keys and abilities its doors ask for and its icons give. */
+  requirements: Requirement[];
 }
 
 // ------------------------------------------------------------------ sheets --

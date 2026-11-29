@@ -10,6 +10,9 @@ export interface OmniaHook {
     undoDepth: number;
     undoLabel: string | null;
     canRedo: boolean;
+    canUndo: boolean;
+    hasPreview: boolean;
+    selection: ReadonlySet<string>;
   };
   prefs: { get(): { wheelMode: string }; set(p: object): void };
   view: {

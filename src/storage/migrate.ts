@@ -46,7 +46,33 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       notes: mapArray(sheet.notes, noteDefaults),
     })),
   }),
+  /**
+   * 4 -> 5 (step 7): presets gain their contents. Files before step 7 had
+   * no way to save a preset, so only empty lists are added.
+   */
+  4: (data) => ({ ...data, presets: mapArray(data.presets, presetDefaults) }),
 };
+
+/**
+ * A future migration that changes rooms, doors, icons or notes must change
+ * them inside presets too (each preset holds the same kinds of items).
+ */
+
+/** Missing preset fields get defaults (and its items get theirs); anything present is kept. */
+export function presetDefaults(preset: RawProject): RawProject {
+  const list = (v: unknown) => (Array.isArray(v) ? v : []);
+  return {
+    name: 'Preset',
+    ...preset,
+    rooms: mapArray(list(preset.rooms), (r) => ({ ...r, tags: Array.isArray(r.tags) ? r.tags : [], notes: typeof r.notes === 'string' ? r.notes : '' })),
+    groups: list(preset.groups),
+    doors: mapArray(list(preset.doors), doorDefaults),
+    icons: mapArray(list(preset.icons), iconDefaults),
+    notes: mapArray(list(preset.notes), noteDefaults),
+    regions: list(preset.regions),
+    requirements: list(preset.requirements),
+  };
+}
 
 /** Missing icon fields get defaults; anything present is kept. */
 export function iconDefaults(icon: RawProject): RawProject {

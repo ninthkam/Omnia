@@ -16,6 +16,8 @@ export class TextOverlay {
   private el: HTMLTextAreaElement | null = null;
   private note: Note | null = null;
   private isNew = false;
+  /** The sheet the note is on (the shown sheet may change before the text is committed). */
+  private sheetId = '';
 
   constructor(
     private host: HTMLElement,
@@ -35,6 +37,7 @@ export class TextOverlay {
     if (this.el) this.commit();
     this.note = note;
     this.isNew = isNew;
+    this.sheetId = this.editor.activeSheetId;
     const el = document.createElement('textarea');
     el.className = `text-overlay ${note.kind}`;
     el.dataset.testid = 'text-overlay';
@@ -105,7 +108,11 @@ export class TextOverlay {
     const text = el.value.replace(/\s+$/, '');
     el.remove();
     const { editor } = this;
-    const sheetId = editor.activeSheetId;
+    const sheetId = this.sheetId;
+    if (!editor.doc.sheets.some((s) => s.id === sheetId)) {
+      this.onDone(this.isNew);
+      return;
+    }
     if (this.isNew) {
       if (text.trim()) editor.dispatch(addNotes(editor.doc, sheetId, [{ ...note, text }], note.kind === 'sticky' ? 'Add sticky note' : 'Add label'), { select: [note.id] });
       else editor.dispatch(null);

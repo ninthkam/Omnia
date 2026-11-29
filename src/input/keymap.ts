@@ -29,6 +29,10 @@ export type ActionId =
   | 'tool.icon'
   | 'tool.text'
   | 'view.tethers'
+  | 'preset.save'
+  | 'file.save'
+  | 'file.saveAs'
+  | 'file.open'
   | 'door.type1'
   | 'door.type2'
   | 'door.type3'
@@ -102,6 +106,11 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'view.fit', keys: ['Shift+1'] },
   { action: 'view.fitSelection', keys: ['Shift+2'] },
   { action: 'outliner.search', keys: ['Mod+F'] },
+  { action: 'preset.save', keys: ['Mod+Shift+P'] },
+  // Mod+O and Mod+Shift+S are additions to the design's list (Open, Save As).
+  { action: 'file.save', keys: ['Mod+S'] },
+  { action: 'file.saveAs', keys: ['Mod+Shift+S'] },
+  { action: 'file.open', keys: ['Mod+O'] },
   { action: 'cancel', keys: ['Escape'] },
 ];
 

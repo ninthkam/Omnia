@@ -2,7 +2,7 @@ import { deepFreeze } from '../model/freeze';
 import { DEFAULT_SCREEN_FRAME, DEFAULT_SETTINGS, createSheet } from '../model/project';
 import { FILE_FORMAT } from '../model/schema';
 import type { Project } from '../model/types';
-import { doorDefaults, iconDefaults, migrate, noteDefaults, ProjectFileError, type RawProject } from './migrate';
+import { doorDefaults, iconDefaults, migrate, noteDefaults, presetDefaults, ProjectFileError, type RawProject } from './migrate';
 
 /** Writes a project as human-readable JSON. */
 export function serializeProject(doc: Project): string {
@@ -61,12 +61,14 @@ function normalize(raw: RawProject): Project {
     requirements: Array.isArray(raw.requirements)
       ? raw.requirements.map((r) => (isObject(r) ? { ...r, kind: r.kind === 'key' ? 'key' : 'ability' } : r))
       : [],
-    presets: Array.isArray(raw.presets) ? raw.presets : [],
+    presets: Array.isArray(raw.presets)
+      ? raw.presets.map((p) => (isObject(p) ? presetDefaults({ ...p, id: typeof p.id === 'string' ? p.id : crypto.randomUUID() }) : p))
+      : [],
     sheets,
   } as unknown as Project;
 }
 
-function isObject(v: unknown): v is RawProject {
+export function isObject(v: unknown): v is RawProject {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 

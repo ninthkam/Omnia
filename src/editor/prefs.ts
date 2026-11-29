@@ -13,10 +13,12 @@ export interface Prefs {
   rightPanel: boolean;
   /** Draw every requirement tether (on), or only those of selected doors and icons (off). */
   showTethers: boolean;
+  /** Whether the presets drawer above the sheet tabs is open. */
+  presetsOpen: boolean;
 }
 
 const STORAGE_KEY = 'omnia.prefs.v1';
-const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true };
+const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, presetsOpen: false };
 
 export class PrefsStore {
   private value: Prefs;

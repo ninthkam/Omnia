@@ -6,19 +6,37 @@ import { parseClip, serializeClip } from './editor/clipboard';
 import { placeCopies } from './editor/paste';
 import { DEFAULT_KEYMAP, matchAction, REPEATING_ACTIONS } from './input/keymap';
 import { IS_MAC, isTypingTarget } from './input/platform';
-import { createProject } from './model/project';
 import { App } from './ui/App';
 import type { CanvasView } from './view/canvasView';
+import { Autosaver } from './storage/autosave';
+import { loadAutosave } from './storage/startup';
+import { IdbStore, MemoryStore, type ProjectStore } from './storage/store';
+import { ProjectSession } from './editor/projectSession';
 import './styles.css';
 
-// Autosave and Save/Open arrive in build step 7; for now each load starts a new project.
-const editor = new Editor(createProject());
-
 // Development only: open with ?stress to load the seeded stress-test map.
-if (import.meta.env.DEV && new URLSearchParams(location.search).has('stress')) {
-  const { generateStressMap } = await import('./dev/stressMap');
-  editor.replaceDocument(generateStressMap());
-}
+// It autosaves to a store of its own, so it never replaces your own work.
+const stress = import.meta.env.DEV && new URLSearchParams(location.search).has('stress');
+const store: ProjectStore = typeof indexedDB !== 'undefined' ? new IdbStore(stress ? 'omnia-stress' : 'omnia') : new MemoryStore();
+
+// Reopen the autosaved project, if there is one.
+const start = stress ? { doc: (await import('./dev/stressMap')).generateStressMap(), saved: null } : await loadAutosave(store);
+const editor = new Editor(start.doc);
+const session = new ProjectSession(editor, start.saved ?? undefined);
+const autosaver = new Autosaver(editor, store, () => session.meta());
+session.autosaver = autosaver;
+if (start.saved) autosaver.markSaved();
+else void autosaver.flush();
+
+// Save as soon as the tab is hidden; warn before closing with changes not saved to a file.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') void autosaver.flush();
+});
+window.addEventListener('beforeunload', (e) => {
+  void autosaver.flush();
+  if (session.dirty && editor.doc.sheets.some((s) => s.rooms.length || s.icons.length || s.notes.length)) e.preventDefault();
+});
+
 const prefs = new PrefsStore();
 let view: CanvasView | null = null;
 
@@ -34,7 +52,10 @@ window.addEventListener('keydown', (e) => {
   if (!action) return;
   e.preventDefault();
   if (e.repeat && !REPEATING_ACTIONS.has(action)) return;
-  runAction(action, editor, view, e.repeat);
+  if (action === 'file.save') void session.save();
+  else if (action === 'file.saveAs') void session.saveAs();
+  else if (action === 'file.open') void session.open();
+  else runAction(action, editor, view, e.repeat);
 });
 
 // Copy, cut and paste use the browser's clipboard events, so the system
@@ -72,6 +93,7 @@ render(
   <App
     editor={editor}
     prefs={prefs}
+    session={session}
     onView={(v) => {
       view = v;
     }}
@@ -84,6 +106,9 @@ if (import.meta.env.DEV) {
   (window as unknown as { __omnia: unknown }).__omnia = {
     editor,
     prefs,
+    session,
+    autosaver,
+    store,
     get view() {
       return view;
     },

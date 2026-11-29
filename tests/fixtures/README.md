@@ -16,6 +16,11 @@ each one stands for files people already have on disk.
   icons (a key in the Corridor that gives the Red Key, a recoloured boss in the
   arena, a loose save point with an unknown field) and two notes (a loose label
   and a green sticky note in the arena).
+- `v5-presets.omnia.json`: schema version 5 (step 7): the v4 icons sample plus a
+  second, empty sheet (Underground) and one preset, "Arena and corridor": both
+  rooms (grouped, in nested regions) with their three doors, two icons, the
+  sticky note, the two regions and both requirements, plus an unknown preset
+  field.
 - `v1-unknown-fields.omnia.json`: version 1 with extra fields at every level,
   including a part of a shape type this build does not know. All of them must
   survive opening, editing and saving.

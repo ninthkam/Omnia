@@ -74,6 +74,9 @@ export class CanvasView implements ToolHost {
   private toolPointerId: number | null = null;
   private lastWheel: { time: number; action: WheelAction } | null = null;
   private initialised = false;
+  private cameras = new Map<string, Camera>();
+  private shownSheet: string;
+  private shownGeneration: number;
   private listeners = new Set<() => void>();
   private cleanup: (() => void)[] = [];
 
@@ -85,11 +88,13 @@ export class CanvasView implements ToolHost {
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly editor: Editor,
-    private prefs: PrefsStore,
+    readonly prefs: PrefsStore,
   ) {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Canvas 2D is not available');
     this.ctx = ctx;
+    this.shownSheet = editor.activeSheetId;
+    this.shownGeneration = editor.generation;
     this.text = new TextOverlay(
       canvas.parentElement ?? document.body,
       editor,
@@ -101,6 +106,8 @@ export class CanvasView implements ToolHost {
       },
     );
     this.attach();
+    // Size the canvas and place the camera now, so the view is ready before anything reads it.
+    this.resize();
   }
 
   /** Measures label text in the current theme's note font; the index uses the same measure. */
@@ -108,7 +115,7 @@ export class CanvasView implements ToolHost {
     const font = getTheme(this.editor.displayDoc.settings.themeId).note.font;
     if (this.measureFor?.font !== font) {
       this.measureFor = { font, fn: createTextMeasure(font) };
-      this.editor.index.setTextMeasure(this.measureFor.fn);
+      this.editor.setTextMeasure(this.measureFor.fn);
     }
     return this.measureFor.fn;
   }
@@ -357,6 +364,13 @@ export class CanvasView implements ToolHost {
     this.setCamera(fitRect(target, { width: this.width, height: this.height }));
   }
 
+  /** The map point under a page position, or null if it is not over the map. */
+  clientToWorld(clientX: number, clientY: number): Vec | null {
+    const r = this.canvas.getBoundingClientRect();
+    if (clientX < r.left || clientX >= r.right || clientY < r.top || clientY >= r.bottom) return null;
+    return screenToWorld(this.camera, { x: clientX - r.left, y: clientY - r.top });
+  }
+
   zoomAtCentre(factor: number): void {
     this.setCamera(zoomAt(this.camera, { x: this.width / 2, y: this.height / 2 }, factor));
   }
@@ -450,6 +464,43 @@ export class CanvasView implements ToolHost {
     for (const l of this.listeners) l();
   }
 
+  /**
+   * Each sheet keeps its own camera for the session. A sheet shown for the
+   * first time is centred on its screen frame, or fitted to what is on it;
+   * a newly opened project is fitted to its content.
+   */
+  private followSheet(): void {
+    const { editor } = this;
+    if (editor.generation !== this.shownGeneration) {
+      this.shownGeneration = editor.generation;
+      this.cameras.clear();
+      this.shownSheet = editor.activeSheetId;
+      this.cancelGesture();
+      this.text.destroy();
+      if (this.width > 0) this.startCamera();
+      return;
+    }
+    if (editor.activeSheetId === this.shownSheet) return;
+    if (editor.displayDoc.sheets.some((s) => s.id === this.shownSheet)) this.cameras.set(this.shownSheet, this.camera);
+    this.shownSheet = editor.activeSheetId;
+    this.cancelGesture();
+    queueMicrotask(() => this.text.commit());
+    const saved = this.cameras.get(this.shownSheet);
+    if (saved) this.camera = saved;
+    else if (this.width > 0) this.startCamera();
+  }
+
+  /** The first view of a sheet: fitted to its content, or centred on its screen frame at 100%. */
+  private startCamera(): void {
+    const sheet = this.editor.activeSheet;
+    if (sheet.rooms.length || sheet.icons.length || sheet.notes.length || sheet.mapBounds) {
+      this.fitToContent();
+      return;
+    }
+    const frame = screenFrameRect(sheet, this.editor.displayDoc.settings.grid.cellSize);
+    this.camera = centreOn({ x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 }, { width: this.width, height: this.height }, 1);
+  }
+
   private resize(): void {
     const rect = this.canvas.getBoundingClientRect();
     this.dpr = window.devicePixelRatio || 1;
@@ -459,9 +510,7 @@ export class CanvasView implements ToolHost {
     this.canvas.height = Math.round(rect.height * this.dpr);
     if (!this.initialised && this.width > 0) {
       this.initialised = true;
-      const doc = this.editor.displayDoc;
-      const frame = screenFrameRect(this.editor.activeSheet, doc.settings.grid.cellSize);
-      this.camera = centreOn({ x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 }, { width: this.width, height: this.height }, 1);
+      this.startCamera();
     }
     this.render();
   }
@@ -483,7 +532,10 @@ export class CanvasView implements ToolHost {
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(c);
     this.cleanup.push(() => ro.disconnect());
-    const unsubEditor = this.editor.subscribe(() => this.requestRender());
+    const unsubEditor = this.editor.subscribe(() => {
+      this.followSheet();
+      this.requestRender();
+    });
     this.cleanup.push(unsubEditor);
     this.cleanup.push(this.prefs.subscribe(() => this.requestRender()));
 

@@ -9,6 +9,8 @@ import { addRegion, createRegion, deleteRegion, updateRegion } from '../../src/c
 import { addRooms, moveRooms, removeRooms, replaceRooms, setRoomProps } from '../../src/commands/rooms';
 import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
 import { Editor } from '../../src/editor/editor';
+import { addPresets, deletePreset, placePreset, renamePreset } from '../../src/editor/presets';
+import { addSheet, deleteSheet, duplicateSheet, moveSheet } from '../../src/commands/sheets';
 import { deepEqual } from '../../src/model/equal';
 import { createProject } from '../../src/model/project';
 import { createRoom } from '../../src/model/rooms';
@@ -30,7 +32,25 @@ function randomCommand(r: Rng, doc: Project): Command | null {
   const doors = doc.sheets[0]!.doors;
   const items = [...doc.sheets[0]!.icons, ...doc.sheets[0]!.notes];
   const someItems = () => items.filter(() => r.bool(0.4)).map((x) => x.id);
-  switch (r.int(0, 30)) {
+  switch (r.int(0, 35)) {
+    case 31:
+      return r.bool() ? addSheet(doc) : (moveSheet(doc, doc.sheets[r.int(0, doc.sheets.length - 1)]!.id, r.int(0, doc.sheets.length - 1)));
+    case 32:
+      return doc.sheets.length > 1 ? deleteSheet(doc, doc.sheets[r.int(1, doc.sheets.length - 1)]!.id) : null;
+    case 33:
+      return doc.sheets.length < 4 ? (duplicateSheet(doc, sheetId)?.command ?? null) : null;
+    case 34: {
+      const picked = rooms.filter(() => r.bool(0.4));
+      const ids = new Set(picked.map((x) => x.id));
+      const preset = { id: `p${r.int(0, 3)}`, name: r.pick(['A', 'B']), rooms: picked, groups: [], doors: doors.filter((d) => ids.has(d.roomId)), icons: [], notes: [], regions: [], requirements: [] };
+      if (r.bool()) return addPresets(doc, [preset]);
+      return placePreset(doc, sheetId, preset, r.int(-4, 4) * 32, r.int(-4, 4) * 32, layerId)?.command ?? null;
+    }
+    case 35: {
+      const p = doc.presets[r.int(0, doc.presets.length - 1)];
+      if (!p) return null;
+      return r.bool() ? renamePreset(doc, p.id, r.pick(['X', 'Y'])) : deletePreset(doc, p.id);
+    }
     case 26:
       return addIcons(doc, sheetId, [
         createIcon({ layerId: pickLayer(), kind: r.pick(['enemy', 'key', 'save'] as const), x: r.int(-20, 20) * 32 + 16, y: r.int(-20, 20) * 32 + 16, size: 32 }),

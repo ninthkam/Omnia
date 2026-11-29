@@ -4,6 +4,8 @@ import { DEFAULT_KEYMAP, shortcutLabel, type ActionId } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
 import type { CanvasView } from '../view/canvasView';
 import { useSubscribe } from './useSubscribe';
+import { FileMenu } from './FileMenu';
+import type { ProjectSession } from '../editor/projectSession';
 
 const key = (a: ActionId) => shortcutLabel(DEFAULT_KEYMAP, a, IS_MAC);
 
@@ -23,7 +25,7 @@ function Glyph(props: { d: string }) {
   );
 }
 
-export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs: PrefsStore; onWhatsNew: () => void }) {
+export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs: PrefsStore; session: ProjectSession; onWhatsNew: () => void }) {
   const { editor, view, prefs } = props;
   useSubscribe(editor);
   useSubscribe(view);
@@ -32,6 +34,8 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
   const current = view?.toolId ?? 'select';
   return (
     <nav class="toolbar" aria-label="Tools">
+      <FileMenu editor={editor} session={props.session} />
+      <div class="toolbar-sep" />
       {TOOLS.map((t) => (
         <button
           type="button"
