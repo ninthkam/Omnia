@@ -1,5 +1,6 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
-import type { Group, Room } from '../model/types';
+import { doorDefaults } from '../storage/migrate';
+import type { Door, Group, Room } from '../model/types';
 
 /**
  * What Omnia puts on the system clipboard: plain JSON text with its own
@@ -14,15 +15,17 @@ export interface ClipPayload {
   rooms: Room[];
   /** Groups copied whole, so pasting recreates them. */
   groups: Group[];
+  /** Doors on the copied rooms' walls. */
+  doors: Door[];
 }
 
-export function serializeClip(rooms: readonly Room[], groups: readonly Group[] = []): string {
-  const payload: ClipPayload = { format: CLIP_FORMAT, schemaVersion: CURRENT_SCHEMA_VERSION, rooms: [...rooms], groups: [...groups] };
+export function serializeClip(rooms: readonly Room[], groups: readonly Group[] = [], doors: readonly Door[] = []): string {
+  const payload: ClipPayload = { format: CLIP_FORMAT, schemaVersion: CURRENT_SCHEMA_VERSION, rooms: [...rooms], groups: [...groups], doors: [...doors] };
   return JSON.stringify(payload);
 }
 
-/** Returns the rooms (and whole groups) on the clipboard, or null if it holds something else. */
-export function parseClip(text: string): { rooms: Room[]; groups: Group[] } | null {
+/** Returns the rooms (with whole groups and their doors) on the clipboard, or null if it holds something else. */
+export function parseClip(text: string): { rooms: Room[]; groups: Group[]; doors: Door[] } | null {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -41,5 +44,10 @@ export function parseClip(text: string): { rooms: Room[]; groups: Group[] } | nu
   const groups = Array.isArray(d.groups)
     ? d.groups.filter((g): g is Group => !!g && typeof g === 'object' && typeof g.id === 'string')
     : [];
-  return rooms.length ? { rooms, groups } : null;
+  const doors = Array.isArray(d.doors)
+    ? d.doors
+        .filter((x): x is Door => !!x && typeof x === 'object' && typeof x.id === 'string' && typeof x.partId === 'string')
+        .map((x) => doorDefaults(x as unknown as Record<string, unknown>) as unknown as Door)
+    : [];
+  return rooms.length ? { rooms, groups, doors } : null;
 }

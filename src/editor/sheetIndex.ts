@@ -1,7 +1,8 @@
+import { doorSegment, onOuterWall, segmentRect, type DoorSegment } from '../geometry/doors';
 import { SpatialIndex } from '../geometry/spatialIndex';
 import { depthOf, regionColor, regionMap } from '../model/regions';
 import { partBounds, roomBounds, roomContainsPoint, roomOverlapAreas, unionRects } from '../model/rooms';
-import type { Layer, Part, Rect, Region, Room, Sheet } from '../model/types';
+import type { Door, Layer, Part, Rect, Region, Room, Sheet, Vec } from '../model/types';
 
 /**
  * Derived, read-only lookups over one sheet: a spatial index of rooms, each
@@ -31,6 +32,11 @@ export class SheetIndex {
   private layersArray: readonly Layer[] | null = null;
   private layerRank = new Map<string, number>();
   private layerById = new Map<string, Layer>();
+  readonly doors = new SpatialIndex(512);
+  private doorsArray: readonly Door[] | null = null;
+  private doorRoomsArray: readonly Room[] | null = null;
+  private doorEntries = new Map<string, DoorEntry>();
+  private doorOrder = new Map<string, number>();
 
   sync(sheet: Sheet): this {
     if (sheet.id !== this.sheetId) {
@@ -52,6 +58,7 @@ export class SheetIndex {
     }
     if (sheet.rooms === this.roomsArray) {
       if (layersChanged) this.computeOrder();
+      this.syncDoors(sheet);
       return this;
     }
     this.roomsArray = sheet.rooms;
@@ -85,8 +92,90 @@ export class SheetIndex {
     }
     for (const room of changed) this.findOverlaps(room);
     this.computeOrder();
+    this.syncDoors(sheet);
     return this;
   }
+
+  /** Re-places doors whose object or owning room changed. */
+  private syncDoors(sheet: Sheet): void {
+    if (sheet.doors === this.doorsArray && sheet.rooms === this.doorRoomsArray) return;
+    this.doorsArray = sheet.doors;
+    this.doorRoomsArray = sheet.rooms;
+    const seen = new Set<string>();
+    this.doorOrder.clear();
+    sheet.doors.forEach((door, i) => {
+      seen.add(door.id);
+      this.doorOrder.set(door.id, i);
+      const room = this.byId.get(door.roomId);
+      const old = this.doorEntries.get(door.id);
+      if (old && old.door === door && old.room === room) return;
+      const part = room?.parts.find((p) => p.id === door.partId);
+      const seg = part ? doorSegment(door, part) : null;
+      if (!room || !seg) {
+        this.doorEntries.delete(door.id);
+        this.doors.delete(door.id);
+        return;
+      }
+      this.doorEntries.set(door.id, { door, room, seg, onWall: onOuterWall(room, door.partId, door.side, seg.from, seg.to) });
+      this.doors.set(door.id, segmentRect(seg, 0.5));
+    });
+    for (const id of [...this.doorEntries.keys()]) {
+      if (!seen.has(id)) {
+        this.doorEntries.delete(id);
+        this.doors.delete(id);
+      }
+    }
+  }
+
+  /** A door with where it sits on the map, or undefined. */
+  door(id: string): DoorEntry | undefined {
+    return this.doorEntries.get(id);
+  }
+
+  isDoor(id: string): boolean {
+    return this.doorEntries.has(id);
+  }
+
+  /** Doors on shown layers whose room is shown, touching `rect`, in drawing order. */
+  doorsIn(rect: Rect): DoorEntry[] {
+    return this.doors
+      .query(rect)
+      .filter((id) => this.isVisible(id))
+      .map((id) => this.doorEntries.get(id)!)
+      .sort((a, b) => this.doorZ(a.door) - this.doorZ(b.door));
+  }
+
+  /** The topmost pickable door within `tolerance` of the point, or null. */
+  doorAt(p: Vec, tolerance: number): DoorEntry | null {
+    let best: DoorEntry | null = null;
+    for (const id of this.doors.query({ x: p.x - tolerance, y: p.y - tolerance, width: tolerance * 2, height: tolerance * 2 })) {
+      if (!this.isPickable(id)) continue;
+      const e = this.doorEntries.get(id)!;
+      const { seg } = e;
+      const along = seg.axis === 'x' ? p.x : p.y;
+      const across = seg.axis === 'x' ? p.y : p.x;
+      if (along < seg.from - tolerance || along > seg.to + tolerance || Math.abs(across - seg.line) > tolerance) continue;
+      if (!best || this.doorZ(e.door) > this.doorZ(best.door)) best = e;
+    }
+    return best;
+  }
+
+  /** Doors on a room's walls or leading into it. */
+  doorsOfRoom(roomId: string): DoorEntry[] {
+    const out: DoorEntry[] = [];
+    for (const e of this.doorEntries.values()) if (e.door.roomId === roomId || e.door.toRoomId === roomId) out.push(e);
+    return out;
+  }
+
+  /** Doors whose wall is no longer an outer wall of their room. */
+  offWallDoors(): DoorEntry[] {
+    return [...this.doorEntries.values()].filter((e) => !e.onWall);
+  }
+
+  private doorZ(door: Door): number {
+    return (this.layerRank.get(door.layerId) ?? 0) * 1e6 + (this.doorOrder.get(door.id) ?? 0);
+  }
+
 
   private computeOrder(): void {
     const rooms = this.roomsArray ?? [];
@@ -99,18 +188,33 @@ export class SheetIndex {
     return this.layerById.get(id);
   }
 
-  /** False when the room's layer is hidden. */
+  /** False when the room's layer is hidden (for a door: its layer, or its room's layer). */
   isVisible(id: string): boolean {
     const room = this.byId.get(id);
-    return room !== undefined && this.layerById.get(room.layerId)?.visible !== false;
+    if (room) return this.layerById.get(room.layerId)?.visible !== false;
+    const door = this.doorEntries.get(id);
+    return door !== undefined && this.layerById.get(door.door.layerId)?.visible !== false && this.isVisible(door.room.id);
   }
 
-  /** Whether the room can be clicked, boxed, selected or edited: it exists and its layer is shown and unlocked. */
+  /**
+   * Whether a room or door can be clicked, selected or edited: it exists and
+   * its layer is shown and unlocked (a door also needs its room to be shown).
+   */
   isPickable(id: string): boolean {
     const room = this.byId.get(id);
-    if (!room) return false;
-    const layer = this.layerById.get(room.layerId);
-    return !layer || (layer.visible && !layer.locked);
+    if (room) {
+      const layer = this.layerById.get(room.layerId);
+      return !layer || (layer.visible && !layer.locked);
+    }
+    const door = this.doorEntries.get(id);
+    if (!door) return false;
+    const layer = this.layerById.get(door.door.layerId);
+    return (!layer || (layer.visible && !layer.locked)) && this.isVisible(door.room.id);
+  }
+
+  /** Rooms (on any layer) whose bounds touch `rect`. */
+  allRoomsIn(rect: Rect): Room[] {
+    return this.rooms.query(rect).map((id) => this.byId.get(id)!);
   }
 
   /** Opacity of the room's layer (1 if unknown). */
@@ -270,11 +374,25 @@ export class SheetIndex {
     this.roomsArray = null;
     this.regionsArray = null;
     this.layersArray = null;
+    this.doors.clear();
+    this.doorEntries.clear();
+    this.doorOrder.clear();
+    this.doorsArray = null;
+    this.doorRoomsArray = null;
     this.regionInfo = null;
   }
 }
 
 const EMPTY: ReadonlySet<string> = new Set();
+
+export interface DoorEntry {
+  door: Door;
+  /** The room whose wall the door is on. */
+  room: Room;
+  seg: DoorSegment;
+  /** False when the door's wall is no longer an outer wall of its room (another part covers it). */
+  onWall: boolean;
+}
 
 /** Whether a part's rectangle touches `r` (sharing an edge counts). */
 function partTouches(part: Part, r: Rect): boolean {

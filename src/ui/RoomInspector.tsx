@@ -1,3 +1,4 @@
+import { doorLabel } from '../commands/doors';
 import { renameGroup } from '../commands/groups';
 import { setPartRect, removeParts } from '../commands/parts';
 import { addRegion, createRegion } from '../commands/regions';
@@ -193,6 +194,8 @@ export function RoomInspector(props: { editor: Editor }) {
         </Row>
       </Section>
 
+      {single && <ConnectionsSection editor={editor} roomId={single.id} />}
+
       <Section title="Actions">
         <div class="button-row">
           {single && (
@@ -293,5 +296,45 @@ function PartInspector(props: { editor: Editor }) {
         <p class="hint">Drag parts to move them, use the handles to resize. With the Room tool, drag to add a part. Esc when done.</p>
       </Section>
     </>
+  );
+}
+
+/** The doors on a room's walls and leading into it, each one a link that selects the door. */
+function ConnectionsSection(props: { editor: Editor; roomId: string }) {
+  const { editor, roomId } = props;
+  const index = editor.index;
+  const entries = index.doorsOfRoom(roomId);
+  const reqs = new Map(editor.doc.requirements.map((r) => [r.id, r]));
+  return (
+    <Section title={`Connections (${entries.length})`}>
+      {entries.length === 0 && <p class="hint">No doors yet. Use the Door tool (D) and click a wall.</p>}
+      <ul class="conn-list" data-testid="connections">
+        {entries.map(({ door, onWall }) => {
+          const other = door.roomId === roomId ? door.toRoomId : door.roomId;
+          const req = door.requirementId ? reqs.get(door.requirementId) : undefined;
+          return (
+            <li>
+              <button
+                type="button"
+                class="conn-row"
+                data-testid="connection"
+                onClick={() => {
+                  editor.resetContext();
+                  editor.setSelection([door.id]);
+                }}
+              >
+                <span>{other ? `to ${index.room(other)?.name ?? '?'}` : 'exit'}</span>
+                <span class="muted">
+                  {doorLabel(door)}
+                  {req ? ` · ${req.name}` : ''}
+                </span>
+                {req && <span class="swatch-sm" style={{ background: req.color }} />}
+                {!onWall && <span class="warn">⚠</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
   );
 }

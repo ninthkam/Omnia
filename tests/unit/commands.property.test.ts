@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compound, type Command } from '../../src/commands/command';
 import { groupRooms, ungroup } from '../../src/commands/groups';
 import { addLayer, deleteLayer, moveLayer, updateLayer } from '../../src/commands/layers';
+import { addDoors, createDoor, removeDoors, updateDoors } from '../../src/commands/doors';
 import { addPart, detachParts, mergeRooms } from '../../src/commands/parts';
 import { addRegion, createRegion, deleteRegion, updateRegion } from '../../src/commands/regions';
 import { addRooms, moveRooms, removeRooms, replaceRooms, setRoomProps } from '../../src/commands/rooms';
@@ -25,7 +26,21 @@ function randomCommand(r: Rng, doc: Project): Command | null {
   const regions = doc.sheets[0]!.regions;
   const groups = doc.sheets[0]!.groups;
   const pickRoom = () => (rooms.length ? rooms[r.int(0, rooms.length - 1)]! : null);
-  switch (r.int(0, 22)) {
+  const doors = doc.sheets[0]!.doors;
+  switch (r.int(0, 25)) {
+    case 23: {
+      const room = pickRoom();
+      if (!room) return null;
+      const part = room.parts[r.int(0, room.parts.length - 1)]!;
+      const side = r.pick(['n', 'e', 's', 'w'] as const);
+      return addDoors(doc, sheetId, [
+        createDoor({ layerId: pickLayer(), roomId: room.id, partId: part.id, side, offset: r.int(0, 3) * 16, width: r.pick([16, 32, 64]), type: r.pick(['open', 'locked', 'oneWay'] as const) }),
+      ]);
+    }
+    case 24:
+      return doors.length ? updateDoors(doc, sheetId, [doors[r.int(0, doors.length - 1)]!.id], { type: r.pick(['secret', 'gate'] as const), offset: r.int(0, 6) * 16 }, 'Door') : null;
+    case 25:
+      return doors.length ? removeDoors(doc, sheetId, [doors[0]!.id]) : null;
     case 19:
       return addLayer(doc, sheetId, undefined, r.int(0, layers.length));
     case 20:

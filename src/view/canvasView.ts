@@ -9,7 +9,9 @@ import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../inp
 import type { Rect, Vec } from '../model/types';
 import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type RenderResult } from '../render/renderer';
 import { getTheme } from '../themes';
+import { DoorTool } from '../tools/doorTool';
 import { RoomTool } from '../tools/roomTool';
+import type { DoorGhost } from '../render/doors';
 import { SelectTool } from '../tools/selectTool';
 import type { SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
 import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
@@ -35,9 +37,9 @@ export interface ViewInfo {
  */
 export class CanvasView implements ToolHost {
   camera: Camera = { x: 0, y: 0, zoom: 1 };
-  private tools: Record<'select' | 'room', Tool> = { select: new SelectTool(), room: new RoomTool() };
+  private tools: Record<'select' | 'room' | 'door', Tool> = { select: new SelectTool(), room: new RoomTool(), door: new DoorTool() };
   tool: Tool = this.tools.select;
-  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0, regionLabelsDrawn: 0, roomNamesDrawn: 0 };
+  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0, regionLabelsDrawn: 0, roomNamesDrawn: 0, doorsDrawn: 0 };
 
   private ctx: CanvasRenderingContext2D;
   private width = 0;
@@ -52,6 +54,7 @@ export class CanvasView implements ToolHost {
   private blocked: ReadonlySet<string> = new Set();
   private guides: { lines: Guide[]; gaps: Gap[] } | null = null;
   private marquee: Rect | null = null;
+  private doorGhost: DoorGhost | null = null;
   private targetCache: { exclude: SnapExclude; camera: Camera; rects: Rect[] } | null = null;
   private pan: { pointerId: number; last: Vec } | null = null;
   private toolPointerId: number | null = null;
@@ -164,6 +167,16 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
+  worldPerPixel(): number {
+    return 1 / this.camera.zoom;
+  }
+
+  setDoorGhost(g: DoorGhost | null): void {
+    if (g === null && this.doorGhost === null) return;
+    this.doorGhost = g;
+    this.requestRender();
+  }
+
   /** Parts of shown rooms around the view, minus what is being dragged. Cached for the gesture while the view is still. */
   private snapTargets(exclude: SnapExclude): Rect[] {
     const c = this.targetCache;
@@ -210,9 +223,10 @@ export class CanvasView implements ToolHost {
   }
 
   /** Switches tool, abandoning any gesture in progress. */
-  setTool(id: 'select' | 'room'): void {
+  setTool(id: 'select' | 'room' | 'door'): void {
     if (this.tool.id === id) return;
     this.cancelGesture();
+    this.tool.leave?.(this);
     this.tool = this.tools[id];
     this.updateCursor();
     this.requestRender();
@@ -350,6 +364,8 @@ export class CanvasView implements ToolHost {
       guides: this.guides,
       marquee: this.marquee,
       cellSize: grid.cellSize,
+      requirements: new Map(doc.requirements.map((r) => [r.id, r])),
+      doorGhost: this.doorGhost,
     });
     this.renderTimes[this.renderCount % STATS_SIZE] = performance.now() - t0;
     this.renderCount++;
@@ -400,6 +416,7 @@ export class CanvasView implements ToolHost {
       if (!this.pan && !this.tool.active) {
         this.pointerScreen = null;
         this.setFrameHot(false);
+        this.tool.leave?.(this);
         this.requestRender();
       }
     });

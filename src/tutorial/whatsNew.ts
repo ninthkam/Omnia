@@ -176,6 +176,68 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'step-5',
+    title: "What's new: doors, connections and requirements",
+    slides: [
+      {
+        title: 'Placing doors',
+        body: [
+          'Pick the Door tool ({tool.door}), hover near a room\'s wall, and click. The door snaps along the wall and faces the right way by itself.',
+          '- A door on a wall that two rooms share connects them. On any other wall it marks an exit.',
+          '- New doors are one cell wide and go on the Doors layer. Doors on the same wall cannot overlap.',
+        ],
+        image: '/whats-new/step-5/placing.png',
+        imageAlt: 'The Door tool hovering over a shared wall, showing where the door will go',
+      },
+      {
+        title: 'Six kinds of door',
+        body: [
+          'Each type has its own shape, so colour is never the only difference.',
+          '- Open, Locked (padlock), Breakable (a jagged line, called a wall, floor or ceiling by its side), One-way (an arrow), Secret (faint dots) and Ability gate (diamond).',
+          '- In the Door tool, keys [1] to [6] pick the type of the next door. With doors selected, they change those doors.',
+        ],
+        image: '/whats-new/step-5/types.png',
+        imageAlt: 'A room with one door of each type along its walls',
+      },
+      {
+        title: 'Keys and abilities',
+        body: [
+          'Locked doors ask for a key and ability gates ask for an ability. The door takes its colour.',
+          '- Pick one under Needs key or Needs ability in the door\'s inspector, or choose New key… to make one there. Rename it and pick its colour right below.',
+          '- All keys and abilities are listed under Keys and abilities in Map settings (click empty space). Deleting one leaves its doors needing nothing.',
+        ],
+        image: '/whats-new/step-5/requirements.png',
+        imageAlt: 'A locked door selected, with its key shown in the inspector',
+      },
+      {
+        title: 'Editing doors',
+        body: [
+          'With the Select tool ({tool.select}), click a door to select it.',
+          '- Drag it along its wall, or onto another wall. Arrow keys slide it.',
+          '- The inspector sets type, width and layer, and flips a one-way door. It shows what the door connects: click a room to select it.',
+        ],
+      },
+      {
+        title: 'Doors follow their room',
+        body: [
+          'Doors move, merge, copy and delete with their room.',
+          '- When a room is resized, its doors stay where they are on the map, unless the wall\'s end reaches them. To keep each door at the same place along its wall instead, set Doors → On resize to Keep proportion in Map settings.',
+          '- A door whose wall gets covered by another part is kept, drawn in red, and listed under Doors off their wall in the outliner.',
+        ],
+      },
+      {
+        title: 'Seeing connections',
+        body: [
+          'A selected room lists its doors under Connections in the inspector, for example "to Crypt · Locked · Red Key". Click one to select that door.',
+          '- In the outliner, rooms show a door count. Open a room to list its doors.',
+          '- Search finds door types and key or ability names, so "Red Key" lists every room with a door that needs it.',
+        ],
+        image: '/whats-new/step-5/connections.png',
+        imageAlt: 'A room selected with its connections listed, and the outliner showing its doors',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

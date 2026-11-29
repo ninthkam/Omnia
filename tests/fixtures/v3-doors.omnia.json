@@ -1,0 +1,207 @@
+{
+  "format": "omnia-project",
+  "schemaVersion": 3,
+  "id": "project-4",
+  "name": "v3 doors sample",
+  "settings": {
+    "themeId": "neon-draft",
+    "grid": {
+      "visible": true,
+      "cellSize": 32,
+      "majorEvery": 4,
+      "style": "lines",
+      "color": null,
+      "opacity": null,
+      "mode": "snap",
+      "snapDivision": 1
+    },
+    "scale": {
+      "gamePixelsPerCell": 16
+    },
+    "overlapPolicy": "flag",
+    "showRoomNames": true,
+    "doorResize": "stay"
+  },
+  "requirements": [
+    {
+      "id": "req-red-key",
+      "name": "Red Key",
+      "color": "#ff6b9e",
+      "kind": "key"
+    },
+    {
+      "id": "req-dash",
+      "name": "Dash",
+      "color": "#5ef0e0",
+      "kind": "ability"
+    }
+  ],
+  "presets": [],
+  "sheets": [
+    {
+      "id": "sheet-1",
+      "name": "World",
+      "mapBounds": null,
+      "screenFrame": {
+        "visible": true,
+        "x": 0,
+        "y": 0,
+        "widthCells": 16,
+        "heightCells": 9
+      },
+      "layers": [
+        {
+          "id": "layer-reference",
+          "name": "Reference",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-rooms",
+          "name": "Rooms",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-doors",
+          "name": "Doors",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-icons",
+          "name": "Icons",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-annotations",
+          "name": "Annotations",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "name": "Group 1"
+        }
+      ],
+      "regions": [
+        {
+          "id": "region-forest",
+          "name": "Forest",
+          "parentId": null,
+          "color": "#7cf29c"
+        },
+        {
+          "id": "region-upper",
+          "name": "Upper Forest",
+          "parentId": "region-forest",
+          "color": null
+        }
+      ],
+      "rooms": [
+        {
+          "id": "room-1",
+          "name": "Mantis Arena",
+          "layerId": "layer-rooms",
+          "regionId": "region-upper",
+          "groupId": "group-1",
+          "color": null,
+          "tags": [
+            "boss",
+            "save"
+          ],
+          "notes": "Arena with a save bench nearby.",
+          "parts": [
+            {
+              "id": "part-1",
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "width": 256,
+              "height": 128
+            },
+            {
+              "id": "part-2",
+              "type": "rect",
+              "x": 192,
+              "y": 128,
+              "width": 64,
+              "height": 96
+            }
+          ]
+        },
+        {
+          "id": "room-2",
+          "name": "Corridor",
+          "layerId": "layer-rooms",
+          "regionId": "region-forest",
+          "groupId": "group-1",
+          "color": "#ffd166",
+          "tags": [],
+          "notes": "",
+          "parts": [
+            {
+              "id": "part-3",
+              "type": "rect",
+              "x": 256,
+              "y": 32,
+              "width": 192,
+              "height": 64
+            }
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "id": "door-exit",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "n",
+          "offset": 32,
+          "width": 32,
+          "type": "locked",
+          "requirementId": "req-red-key",
+          "direction": "out",
+          "toRoomId": null
+        },
+        {
+          "id": "door-gate",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "w",
+          "offset": 0,
+          "width": 32,
+          "type": "gate",
+          "requirementId": "req-dash",
+          "direction": "out",
+          "toRoomId": null
+        },
+        {
+          "id": "door-link",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "e",
+          "offset": 48,
+          "width": 32,
+          "type": "open",
+          "requirementId": null,
+          "direction": "out",
+          "toRoomId": "room-2"
+        }
+      ],
+      "icons": [],
+      "notes": []
+    }
+  ]
+}

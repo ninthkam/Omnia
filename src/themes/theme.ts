@@ -41,6 +41,13 @@ export interface Theme {
   partEdit: { color: string; dimOthers: number };
   /** Smart guides and distance labels while dragging. */
   guides: { color: string; text: string };
+  /**
+   * Doors: bars set into the wall. Each type also has its own shape (colour
+   * is never the only difference): locked doors carry a padlock mark, gates a
+   * diamond, one-way doors an arrow, breakable surfaces a jagged line, secret
+   * passages a faint dotted line.
+   */
+  door: { color: string; thickness: number; glyph: number; secretOpacity: number };
   /** The selection box (marquee). */
   marquee: { stroke: string; fill: string };
 }

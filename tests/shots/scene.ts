@@ -17,7 +17,21 @@ export interface SceneRoom {
   /** Layer name (default "Rooms"). */
   layer?: string;
 }
+export interface SceneDoor {
+  room: string;
+  /** Part index in the room (default 0). */
+  part?: number;
+  side: 'n' | 'e' | 's' | 'w';
+  /** Cells from the start of the side. */
+  offset: number;
+  width?: number;
+  type?: 'open' | 'locked' | 'breakable' | 'oneWay' | 'secret' | 'gate';
+  requirement?: string;
+  direction?: 'out' | 'in';
+}
 export interface Scene {
+  requirements?: { name: string; color: string; kind: 'key' | 'ability' }[];
+  doors?: SceneDoor[];
   /** Extra layers, added on top of the default ones. */
   layers?: { name: string; opacity?: number; visible?: boolean; locked?: boolean }[];
   regions?: { name: string; color: string | null; parent?: string }[];
@@ -29,8 +43,8 @@ export const W = 640;
 export const H = 360;
 
 /** Loads a scene; returns room ids by name and region ids by name. */
-export async function load(page: Page, scene: Scene): Promise<{ rooms: Record<string, string>; regions: Record<string, string> }> {
-  return page.evaluate((scene) => {
+export async function load(page: Page, scene: Scene): Promise<{ rooms: Record<string, string>; regions: Record<string, string>; doors: string[] }> {
+  return page.evaluate(async (scene) => {
     const o = (window as any).__omnia;
     const cell = 32;
     const id = () => crypto.randomUUID();
@@ -68,8 +82,36 @@ export async function load(page: Page, scene: Scene): Promise<{ rooms: Record<st
     }));
     const groups = (scene.groups ?? []).map((g) => ({ id: groupIds[g], name: g }));
     // Scenes sit away from the origin so the screen frame stays out of the picture.
-    o.editor.replaceDocument({ ...doc, sheets: [{ ...sheet, screenFrame: { ...sheet.screenFrame, x: -4000, y: -4000 }, layers, rooms, regions, groups }] });
-    return { rooms: roomIds, regions: regionIds };
+    const reqIds: Record<string, string> = {};
+    const requirements = (scene.requirements ?? []).map((r) => ({ id: (reqIds[r.name] = id()), ...r }));
+    o.editor.replaceDocument({
+      ...doc,
+      requirements,
+      sheets: [{ ...sheet, screenFrame: { ...sheet.screenFrame, x: -4000, y: -4000 }, layers, rooms, regions, groups }],
+    });
+    // Doors go in through the editor, so their connections are worked out.
+    if (scene.doors?.length) {
+      const path = '/src/commands/doors.ts'; // served by the dev server
+      const { addDoors, createDoor } = await import(/* @vite-ignore */ path);
+      const doorsLayer = layers.find((l: any) => l.name === 'Doors').id;
+      const made = scene.doors.map((d) => {
+        const room = rooms.find((r) => r.name === d.room)!;
+        return createDoor({
+          layerId: doorsLayer,
+          roomId: room.id,
+          partId: room.parts[d.part ?? 0]!.id,
+          side: d.side,
+          offset: d.offset * cell,
+          width: (d.width ?? 1) * cell,
+          type: d.type ?? 'open',
+          requirementId: d.requirement ? reqIds[d.requirement] : null,
+          direction: d.direction ?? 'out',
+        });
+      });
+      o.editor.dispatch(addDoors(o.editor.doc, o.editor.activeSheetId, made));
+      return { rooms: roomIds, regions: regionIds, doors: made.map((d: { id: string }) => d.id) };
+    }
+    return { rooms: roomIds, regions: regionIds, doors: [] as string[] };
   }, scene);
 }
 

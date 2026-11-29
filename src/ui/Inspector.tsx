@@ -1,4 +1,4 @@
-import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps, setShowRoomNames } from '../commands/settings';
+import { setDoorResize, setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps, setShowRoomNames } from '../commands/settings';
 import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { snapPoint } from '../geometry/snap';
@@ -8,7 +8,9 @@ import type { GridSettings, GridStyle, SnapDivision } from '../model/types';
 import { getTheme } from '../themes';
 import type { CanvasView } from '../view/canvasView';
 import { ColorField, NumberField, Row, Section, Segmented, SliderField, Toggle } from './fields';
+import { DoorInspector } from './DoorInspector';
 import { RegionInspector } from './RegionInspector';
+import { RequirementsSection } from './RequirementsSection';
 import { RoomInspector } from './RoomInspector';
 import { useSubscribe } from './useSubscribe';
 
@@ -39,6 +41,14 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
   const previewGrid = (patch: Partial<GridSettings>) => editor.setPreview(setGrid(editor.doc, patch));
   const mod = IS_MAC ? '⌘' : 'Ctrl';
 
+  const onlyDoors = editor.selection.size > 0 && [...editor.selection].every((id) => editor.index.isDoor(id));
+  if (onlyDoors && editor.context.kind !== 'parts') {
+    return (
+      <aside class="inspector" aria-label="Inspector">
+        <DoorInspector editor={editor} />
+      </aside>
+    );
+  }
   if (editor.selection.size > 0 || editor.context.kind === 'parts') {
     return (
       <aside class="inspector" aria-label="Inspector">
@@ -165,6 +175,22 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
           />
         </Row>
       </Section>
+
+      <Section title="Doors">
+        <Row label="On resize" hint="Where a door goes when its room is resized">
+          <Segmented
+            testId="door-resize"
+            value={doc.settings.doorResize}
+            options={[
+              { value: 'stay', label: 'Stay put', hint: 'Doors stay where they are on the map, moving only when the wall end reaches them' },
+              { value: 'scale', label: 'Keep proportion', hint: 'Doors keep the same place as a fraction of the wall' },
+            ]}
+            onChange={(v) => editor.dispatch(setDoorResize(editor.doc, v))}
+          />
+        </Row>
+      </Section>
+
+      <RequirementsSection editor={editor} />
 
       <Section title="Scale">
         <Row label="1 cell =" hint="Optional: how many game pixels one cell stands for. Leave empty for an abstract grid.">

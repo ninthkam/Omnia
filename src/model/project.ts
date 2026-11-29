@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   scale: DEFAULT_SCALE,
   overlapPolicy: 'flag',
   showRoomNames: true,
+  doorResize: 'stay',
 };
 
 export const DEFAULT_SCREEN_FRAME: ScreenFrame = {

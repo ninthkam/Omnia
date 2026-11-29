@@ -2,7 +2,7 @@ import { deepFreeze } from '../model/freeze';
 import { DEFAULT_SCREEN_FRAME, DEFAULT_SETTINGS, createSheet } from '../model/project';
 import { FILE_FORMAT } from '../model/schema';
 import type { Project } from '../model/types';
-import { migrate, ProjectFileError, type RawProject } from './migrate';
+import { doorDefaults, migrate, ProjectFileError, type RawProject } from './migrate';
 
 /** Writes a project as human-readable JSON. */
 export function serializeProject(doc: Project): string {
@@ -41,6 +41,7 @@ function normalize(raw: RawProject): Project {
     sheet.rooms = (sheet.rooms as unknown[]).map((r) =>
       isObject(r) ? { ...r, tags: Array.isArray(r.tags) ? r.tags : [], notes: typeof r.notes === 'string' ? r.notes : '' } : r,
     );
+    sheet.doors = (sheet.doors as unknown[]).map((d) => (isObject(d) ? doorDefaults(d) : d));
     if (typeof sheet.id !== 'string') sheet.id = base.id;
     if (typeof sheet.name !== 'string') sheet.name = base.name;
     if (!('mapBounds' in sheet)) sheet.mapBounds = null;
@@ -55,7 +56,9 @@ function normalize(raw: RawProject): Project {
     id: typeof raw.id === 'string' ? raw.id : crypto.randomUUID(),
     name: typeof raw.name === 'string' ? raw.name : 'Untitled world',
     settings,
-    requirements: Array.isArray(raw.requirements) ? raw.requirements : [],
+    requirements: Array.isArray(raw.requirements)
+      ? raw.requirements.map((r) => (isObject(r) ? { ...r, kind: r.kind === 'key' ? 'key' : 'ability' } : r))
+      : [],
     presets: Array.isArray(raw.presets) ? raw.presets : [],
     sheets,
   } as unknown as Project;

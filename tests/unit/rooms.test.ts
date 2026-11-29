@@ -116,7 +116,7 @@ describe('clipboard', () => {
   it('round-trips rooms and ignores other text', () => {
     const { editor } = setup([[0, 0, 2, 2]]);
     const rooms = editor.activeSheet.rooms;
-    expect(parseClip(serializeClip(rooms))).toEqual({ rooms, groups: [] });
+    expect(parseClip(serializeClip(rooms))).toEqual({ rooms, groups: [], doors: [] });
     expect(parseClip('hello')).toBeNull();
     expect(parseClip('{"format":"something"}')).toBeNull();
     expect(parseClip(JSON.stringify({ format: 'omnia-clipboard', schemaVersion: 999, rooms }))).toBeNull();

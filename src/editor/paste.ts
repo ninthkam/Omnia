@@ -1,7 +1,7 @@
 import { rectsIntersect } from '../geometry/rect';
 import { snapPoint } from '../geometry/snap';
 import { roomBounds, unionRects } from '../model/rooms';
-import type { Group, Rect, Room } from '../model/types';
+import type { Door, Group, Rect, Room } from '../model/types';
 import { addCopies, makeCopies } from './copies';
 import type { Editor } from './editor';
 
@@ -20,6 +20,7 @@ export function placeCopies(
   view: Rect | null,
   label: string,
   groups: readonly Group[] = [],
+  doors: readonly Door[] = [],
 ): boolean {
   const bounds = unionRects(source.map(roomBounds).filter((b): b is Rect => b !== null));
   if (!bounds) return false;
@@ -36,7 +37,7 @@ export function placeCopies(
     dx = centre.x - bounds.x;
     dy = centre.y - bounds.y;
   }
-  const copies = makeCopies(editor.activeSheet, source, groups, dx, dy, editor.activeLayerId);
+  const copies = makeCopies(editor.activeSheet, source, groups, dx, dy, editor.activeLayerId, doors);
   const ids = copies.rooms.map((r) => r.id);
   // Pasting always happens on the map, outside any group or part editing.
   editor.resetContext();

@@ -25,6 +25,13 @@ export const REPEATING_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
 export type ActionId =
   | 'tool.select'
   | 'tool.room'
+  | 'tool.door'
+  | 'door.type1'
+  | 'door.type2'
+  | 'door.type3'
+  | 'door.type4'
+  | 'door.type5'
+  | 'door.type6'
   | 'edit.delete'
   | 'edit.selectAll'
   | 'edit.duplicate'
@@ -58,6 +65,15 @@ export type Keymap = KeyBinding[];
 export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.select', keys: ['V'] },
   { action: 'tool.room', keys: ['R'] },
+  { action: 'tool.door', keys: ['D'] },
+  // Door types, in the order open, locked, breakable, one-way, secret, gate.
+  // In the Door tool they pick the type of the next door; otherwise they change the selected doors.
+  { action: 'door.type1', keys: ['1'] },
+  { action: 'door.type2', keys: ['2'] },
+  { action: 'door.type3', keys: ['3'] },
+  { action: 'door.type4', keys: ['4'] },
+  { action: 'door.type5', keys: ['5'] },
+  { action: 'door.type6', keys: ['6'] },
   { action: 'edit.delete', keys: ['Delete', 'Backspace'] },
   { action: 'edit.selectAll', keys: ['Mod+A'] },
   { action: 'edit.duplicate', keys: ['Mod+D'] },

@@ -234,7 +234,8 @@ export function TagsField(props: { tags: string[]; testId?: string; onCommit: (t
 
 /**
  * Colour with the theme's palette as swatches, a picker for any colour and a
- * hex box. `inheritedLabel` names what an unset colour falls back to.
+ * hex box. `inheritedLabel` names what an unset colour falls back to; leave
+ * it empty for a colour that is always set (no "use ..." link).
  */
 export function PaletteColorField(props: {
   value: string | null;
@@ -281,7 +282,7 @@ export function PaletteColorField(props: {
             else el.value = props.shown;
           }}
         />
-        {props.value === null ? (
+        {!props.inheritedLabel ? null : props.value === null ? (
           <span class="muted">{props.inheritedLabel}</span>
         ) : (
           <button type="button" class="link" onClick={() => props.onCommit(null)}>

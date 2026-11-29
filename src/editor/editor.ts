@@ -1,9 +1,12 @@
-import type { Command } from '../commands/command';
+import { compound, type Command } from '../commands/command';
+import { patchCommand } from '../commands/patch';
+import { sheetLens } from '../commands/settings';
+import { syncDoors } from '../geometry/doors';
 import { History } from '../commands/history';
 import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
 import { roomOverlapAreas } from '../model/rooms';
-import type { Project, Room, Sheet } from '../model/types';
+import type { Door, DoorType, Project, Rect, Room, Sheet } from '../model/types';
 import { SheetIndex } from './sheetIndex';
 
 type Listener = () => void;
@@ -54,6 +57,7 @@ export class Editor {
   private _notice: { text: string; at: number } | null = null;
   private _region: string | null = null;
   private _activeLayerId: string;
+  private _doorType: DoorType = 'open';
 
   activeSheetId: string;
 
@@ -61,6 +65,17 @@ export class Editor {
     this.committed = deepFreeze(doc);
     this.activeSheetId = doc.sheets[0]!.id;
     this._activeLayerId = defaultLayerId(doc.sheets[0]!);
+  }
+
+  /** The type the Door tool places (session state). */
+  get doorType(): DoorType {
+    return this._doorType;
+  }
+
+  set doorType(t: DoorType) {
+    if (t === this._doorType) return;
+    this._doorType = t;
+    this.emit();
   }
 
   /** The layer new rooms go on. Falls back to a default if that layer was deleted. */
@@ -118,7 +133,12 @@ export class Editor {
    * (no command, or the edit was blocked because it would overlap rooms).
    */
   dispatch(command: Command | null, opts: DispatchOptions = {}): boolean {
-    const next = !command ? null : command === this.preview ? this.previewDoc! : command.apply(this.committed);
+    let next: Project | null = null;
+    if (command && command === this.preview) {
+      next = this.previewDoc!;
+    } else if (command) {
+      ({ command, next } = this.withDoors(command));
+    }
     this.clearPreview();
     if (!command || !next || next === this.committed) {
       this.emit();
@@ -139,9 +159,42 @@ export class Editor {
 
   /** Shows a command live without recording it. Pass null to clear. */
   setPreview(command: Command | null): void {
-    this.preview = command;
-    this.previewDoc = command ? deepFreeze(command.apply(this.committed)) : null;
+    if (command) {
+      const wrapped = this.withDoors(command);
+      this.preview = wrapped.command;
+      this.previewDoc = deepFreeze(wrapped.next);
+    } else {
+      this.preview = null;
+      this.previewDoc = null;
+    }
     this.emit();
+  }
+
+  /**
+   * Runs a command and, in the same undo step, keeps doors in step with the
+   * rooms: doors follow their part, are refitted on resize, are deleted with
+   * their room, and have their connection worked out again.
+   */
+  private withDoors(command: Command): { command: Command; next: Project } {
+    const base = this.committed;
+    let next = command.apply(base);
+    const fixes: Command[] = [];
+    for (const sheet of next.sheets) {
+      const before = base.sheets.find((s) => s.id === sheet.id) ?? null;
+      if (before && before.rooms === sheet.rooms && before.doors === sheet.doors) continue;
+      // On the active sheet, use the shared spatial index (it updates incrementally).
+      const active = sheet.id === this.activeSheetId;
+      const nearby = active ? (r: Rect) => this._index.sync(sheet).allRoomsIn(r) : undefined;
+      // Doors on unchanged rooms are where they were, so the index finds exits near the rooms that changed.
+      const doorsNear = active ? (r: Rect) => this._index.sync(sheet).doors.query(r) : undefined;
+      const doors: Door[] | null = syncDoors(before, sheet, next.settings.doorResize, nearby, doorsNear);
+      if (!doors) continue;
+      const fix = patchCommand(command.label, sheetLens(sheet.id), next, { doors });
+      if (!fix) continue;
+      fixes.push(fix);
+      next = fix.apply(next);
+    }
+    return fixes.length ? { command: compound(command.label, [command, ...fixes]), next } : { command, next };
   }
 
   /** Records the current preview as one undo step. */

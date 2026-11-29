@@ -1,11 +1,13 @@
 import { groupRooms, ungroup } from '../commands/groups';
 import { detachParts, mergeRooms, moveParts, removeParts } from '../commands/parts';
+import { DOOR_TYPES, removeDoors, updateDoors } from '../commands/doors';
 import { moveRooms, removeRooms } from '../commands/rooms';
+import { compound } from '../commands/command';
 import { setGrid } from '../commands/settings';
 import { snapStep } from '../geometry/snap';
 import type { ActionId } from '../input/keymap';
 import type { CanvasView } from '../view/canvasView';
-import { wholeGroups } from './copies';
+import { doorsOfRooms, wholeGroups } from './copies';
 import type { Editor } from './editor';
 import { placeCopies } from './paste';
 
@@ -33,6 +35,22 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'tool.room':
       view?.setTool('room');
       return;
+    case 'tool.door':
+      view?.setTool('door');
+      return;
+    case 'door.type1':
+    case 'door.type2':
+    case 'door.type3':
+    case 'door.type4':
+    case 'door.type5':
+    case 'door.type6': {
+      const type = DOOR_TYPES[Number(id.slice(-1)) - 1]!;
+      // In the Door tool: the type of the next door. Otherwise: the type of the selected doors.
+      const doors = selected.filter((x) => editor.index.isDoor(x));
+      if (view?.toolId === 'door') editor.doorType = type;
+      else if (doors.length > 0) editor.dispatch(updateDoors(editor.doc, sheetId, doors, { type }, 'Change door type'));
+      return;
+    }
     case 'edit.undo':
       view?.cancelGesture();
       editor.undo();
@@ -44,7 +62,13 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'edit.delete':
       if (busy) return;
       if (ctx.kind === 'parts') editor.dispatch(removeParts(editor.doc, sheetId, ctx.roomId, editor.partSelection));
-      else editor.dispatch(removeRooms(editor.doc, sheetId, selected));
+      else {
+        // Rooms take their doors with them; selected doors elsewhere go too.
+        const doors = removeDoors(editor.doc, sheetId, selected.filter((x) => editor.index.isDoor(x)));
+        const rooms = removeRooms(doors ? doors.apply(editor.doc) : editor.doc, sheetId, selected);
+        const parts = [doors, rooms].filter((c) => c !== null);
+        if (parts.length) editor.dispatch(parts.length === 1 ? parts[0]! : compound('Delete', parts));
+      }
       return;
     case 'edit.selectAll':
       if (ctx.kind === 'parts') editor.setPartSelection(editor.index.room(ctx.roomId)?.parts.map((p) => p.id) ?? []);
@@ -54,7 +78,15 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'edit.duplicate': {
       if (busy || selected.length === 0) return;
       const rooms = editor.selectedRooms;
-      placeCopies(editor, rooms, 1, view?.visibleRect() ?? null, 'Duplicate', wholeGroups(editor.activeSheet, selected));
+      placeCopies(
+        editor,
+        rooms,
+        1,
+        view?.visibleRect() ?? null,
+        'Duplicate',
+        wholeGroups(editor.activeSheet, selected),
+        doorsOfRooms(editor.activeSheet, rooms.map((r) => r.id)),
+      );
       return;
     }
     case 'edit.merge':
@@ -113,6 +145,18 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       return;
     }
     if (selected.length === 0) return;
+    // Only doors selected: slide them along their walls (kept on the wall by the editor).
+    if (selected.every((x) => editor.index.isDoor(x))) {
+      const cmd = updateDoors(
+        editor.doc,
+        sheetId,
+        selected,
+        (d) => ({ offset: d.offset + ((d.side === 'n' || d.side === 's' ? ux : uy) * step) }),
+        'Nudge door',
+      );
+      editor.dispatch(cmd, { merge: repeat });
+      return;
+    }
     editor.dispatch(moveRooms(editor.doc, sheetId, selected, ux * step, uy * step, 'Nudge'), {
       touched: selected,
       merge: repeat,

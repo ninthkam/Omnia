@@ -23,7 +23,30 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       })),
     })),
   }),
+  /**
+   * 2 -> 3 (step 5): requirements gain a kind (ability or key); doors gain
+   * their wall attachment, type and connection. Files before step 5 had no
+   * way to place doors, so door lists are empty and only defaults are added.
+   */
+  2: (data) => ({
+    ...data,
+    requirements: mapArray(data.requirements, (req) => ({ ...req, kind: req.kind === 'key' ? 'key' : 'ability' })),
+    sheets: mapArray(data.sheets, (sheet) => ({ ...sheet, doors: mapArray(sheet.doors, doorDefaults) })),
+  }),
 };
+
+/** Missing door fields get defaults; anything present is kept. */
+export function doorDefaults(door: RawProject): RawProject {
+  return {
+    type: 'open',
+    requirementId: null,
+    direction: 'out',
+    toRoomId: null,
+    offset: 0,
+    width: 32,
+    ...door,
+  };
+}
 
 /** Maps an array of objects, leaving anything that is not an array of objects untouched. */
 function mapArray(value: unknown, fn: (item: RawProject) => RawProject): unknown {

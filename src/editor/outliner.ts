@@ -1,5 +1,6 @@
+import { doorLabel } from '../commands/doors';
 import { regionMap, regionTree } from '../model/regions';
-import type { Region, Room, Sheet } from '../model/types';
+import type { Door, Region, Requirement, Room, Sheet } from '../model/types';
 
 /**
  * The outliner's rows, worked out from the sheet. Pure: the panel only draws
@@ -7,20 +8,36 @@ import type { Region, Room, Sheet } from '../model/types';
  *
  * Layout: the region tree, each region followed by its subregions and then
  * its own rooms; a "No region" group for unassigned rooms; then the list of
- * overlapping pairs.
+ * overlapping pairs and of doors whose wall is no longer an outer wall. A
+ * room with doors can be opened to list them.
  *
- * Search matches room names, tags and notes, and region names (a matching
- * region shows all its rooms). "#tag" matches that tag exactly. While
- * searching, only matching rooms and the regions above them are listed, all
- * open.
+ * Search matches room names, tags and notes, region names (a matching region
+ * shows all its rooms), and door types and requirement names (the room is
+ * listed with the matching doors open below it). "#tag" matches that tag
+ * exactly. While searching, only matches and the regions above them are
+ * listed, all open.
  */
 
 export const NO_REGION = '__none__';
 export const OVERLAPS = '__overlaps__';
+export const OFF_WALL = '__offwall__';
 
 export type OutlinerRow =
   | { kind: 'region'; id: string; depth: number; name: string; count: number; open: boolean; empty: boolean }
-  | { kind: 'room'; id: string; depth: number; name: string; tags: readonly string[]; grouped: boolean; regionId: string | null }
+  | {
+      kind: 'room';
+      id: string;
+      depth: number;
+      name: string;
+      tags: readonly string[];
+      grouped: boolean;
+      regionId: string | null;
+      /** Number of doors on the room's walls, and whether they are listed below it. */
+      doors: number;
+      doorsOpen: boolean;
+    }
+  | { kind: 'door'; id: string; depth: number; label: string; to: string; color: string | null }
+  | { kind: 'offWallHead'; count: number; open: boolean }
   | { kind: 'none'; count: number; open: boolean }
   | { kind: 'overlapsHead'; count: number; open: boolean }
   | { kind: 'overlap'; a: string; b: string; aName: string; bName: string };
@@ -29,9 +46,14 @@ export interface OutlinerInput {
   sheet: Sheet;
   /** Overlapping pairs of room ids (each pair once). */
   overlaps: readonly (readonly [string, string])[];
-  /** Ids of regions (or NO_REGION, OVERLAPS) the person has closed. */
+  /** Ids of regions (or NO_REGION, OVERLAPS, OFF_WALL) the person has closed. */
   closed: ReadonlySet<string>;
   query: string;
+  requirements?: readonly Requirement[];
+  /** Rooms whose doors are listed (closed by default). */
+  openRooms?: ReadonlySet<string>;
+  /** Doors whose wall is no longer an outer wall. */
+  offWall?: readonly string[];
 }
 
 export interface Outliner {
@@ -75,9 +97,32 @@ export function buildOutliner(input: OutlinerInput): Outliner {
     );
   };
 
+  // Doors, by the room whose wall they are on.
+  const reqs = new Map((input.requirements ?? []).map((r) => [r.id, r]));
+  const roomNames = new Map(sheet.rooms.map((r) => [r.id, r.name]));
+  const doorsByRoom = new Map<string, Door[]>();
+  for (const d of sheet.doors) {
+    const list = doorsByRoom.get(d.roomId);
+    if (list) list.push(d);
+    else doorsByRoom.set(d.roomId, [d]);
+  }
+  const doorText = (d: Door) => `${doorLabel(d)} ${d.requirementId ? (reqs.get(d.requirementId)?.name ?? '') : ''}`.toLowerCase();
+  const doorMatches = (d: Door) => searching && !query.startsWith('#') && doorText(d).includes(query);
+  const doorRow = (d: Door, depth: number): OutlinerRow => {
+    const req = d.requirementId ? reqs.get(d.requirementId) : undefined;
+    return {
+      kind: 'door',
+      id: d.id,
+      depth,
+      label: req ? `${doorLabel(d)} · ${req.name}` : doorLabel(d),
+      to: d.toRoomId ? `to ${roomNames.get(d.toRoomId) ?? '?'}` : 'exit',
+      color: req?.color ?? null,
+    };
+  };
+
   const byRegion = new Map<string | null, Room[]>();
   for (const room of sheet.rooms) {
-    if (!roomMatches(room)) continue;
+    if (!roomMatches(room) && !(doorsByRoom.get(room.id) ?? []).some(doorMatches)) continue;
     const key = room.regionId && regions.has(room.regionId) ? room.regionId : null;
     const list = byRegion.get(key);
     if (list) list.push(room);
@@ -98,8 +143,21 @@ export function buildOutliner(input: OutlinerInput): Outliner {
   const matches: string[] = [];
   const pushRooms = (list: Room[] | undefined, depth: number) => {
     for (const room of list ?? []) {
-      rows.push({ kind: 'room', id: room.id, depth, name: room.name, tags: room.tags, grouped: room.groupId !== null, regionId: room.regionId });
+      const doors = doorsByRoom.get(room.id) ?? [];
+      const shownDoors = searching ? doors.filter(doorMatches) : input.openRooms?.has(room.id) ? doors : [];
+      rows.push({
+        kind: 'room',
+        id: room.id,
+        depth,
+        name: room.name,
+        tags: room.tags,
+        grouped: room.groupId !== null,
+        regionId: room.regionId,
+        doors: doors.length,
+        doorsOpen: shownDoors.length > 0,
+      });
       if (searching) matches.push(room.id);
+      for (const d of shownDoors) rows.push(doorRow(d, depth + 1));
     }
   };
 
@@ -150,6 +208,18 @@ export function buildOutliner(input: OutlinerInput): Outliner {
       });
       pairs.sort((p, q) => collator.compare(p.aName, q.aName) || collator.compare(p.bName, q.bName));
       for (const p of pairs) rows.push({ kind: 'overlap', ...p });
+    }
+  }
+  const offWall = input.offWall ?? [];
+  if (!searching && offWall.length > 0) {
+    const open = !closed.has(OFF_WALL);
+    rows.push({ kind: 'offWallHead', count: offWall.length, open });
+    if (open) {
+      const byId = new Map(sheet.doors.map((d) => [d.id, d]));
+      for (const id of offWall) {
+        const d = byId.get(id);
+        if (d) rows.push({ ...doorRow(d, 1), to: `on ${roomNames.get(d.roomId) ?? '?'}` } as OutlinerRow);
+      }
     }
   }
   return { rows, matches };

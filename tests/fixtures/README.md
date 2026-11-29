@@ -7,6 +7,11 @@ each one stands for files people already have on disk.
 - `v1-rooms.omnia.json`: version 1 with three rooms (one with two parts) and one overlap (step 2).
 - `v2-baseline.omnia.json`: schema version 2 (step 3): nested regions, a group,
   a two-part room, tags and notes.
+- `v2-requirements.omnia.json`: version 2 with two requirements (name and colour,
+  no kind yet), saved before step 5 changed requirements and doors.
+- `v3-doors.omnia.json`: schema version 3 (step 5): requirements with a kind, and
+  three doors on one room: a locked exit needing a key, an ability gate, and an
+  open door into the Corridor next to it.
 - `v1-unknown-fields.omnia.json`: version 1 with extra fields at every level,
   including a part of a shape type this build does not know. All of them must
   survive opening, editing and saving.

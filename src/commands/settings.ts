@@ -66,6 +66,10 @@ export function setOverlapPolicy(doc: Project, overlapPolicy: ProjectSettings['o
   );
 }
 
+export function setDoorResize(doc: Project, doorResize: ProjectSettings['doorResize']): Command | null {
+  return patchCommand('Change how doors follow resizes', settingsLens, doc, { doorResize });
+}
+
 export function setShowRoomNames(doc: Project, showRoomNames: boolean): Command | null {
   return patchCommand('Show or hide room names', settingsLens, doc, { showRoomNames });
 }

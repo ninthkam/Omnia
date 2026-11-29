@@ -1,6 +1,8 @@
+import { onOuterWall, sideLine } from '../geometry/doors';
 import { newId } from '../model/ids';
 import { createProject } from '../model/project';
-import type { Part, Project, Region, Room } from '../model/types';
+import { partBounds } from '../model/rooms';
+import type { Door, DoorType, Part, Project, Region, Requirement, Room, Side } from '../model/types';
 import { rng } from './rng';
 
 /**
@@ -11,7 +13,8 @@ import { rng } from './rng';
  * rectangle plus extra rectangles attached to it (drawn as separate parts
  * Rooms come in 5 top-level regions (one per band of rows), each split into
  * 5 coloured subregions, and a few rooms are pushed into a neighbour to
- * create overlaps.
+ * create overlaps. Each room gets one door (mixed types; locked doors and
+ * gates need one of six keys and abilities) on an outer wall.
  */
 export interface StressOptions {
   seed?: number;
@@ -19,12 +22,13 @@ export interface StressOptions {
   rows?: number;
   partsPerRoom?: number;
   overlaps?: number;
+  doorsPerRoom?: number;
 }
 
 const PALETTE = ['#5ad1ff', '#7cf29c', '#ffd166', '#ff8fab', '#c39bff', '#5ef0e0', '#ffa45c', '#9fb7ff', '#e8f27c', '#ff6b9e'];
 
 export function generateStressMap(opts: StressOptions = {}): Project {
-  const { seed = 1, cols = 50, rows = 40, partsPerRoom = 4, overlaps = 20 } = opts;
+  const { seed = 1, cols = 50, rows = 40, partsPerRoom = 4, overlaps = 20, doorsPerRoom = 1 } = opts;
   const r = rng(seed);
   const project = createProject('Stress test map');
   const sheet = project.sheets[0]!;
@@ -88,7 +92,45 @@ export function generateStressMap(opts: StressOptions = {}): Project {
     rooms[idx] = { ...room, parts: room.parts.map((p) => ({ ...p, x: p.x + shift })) };
   }
 
-  return { ...project, sheets: [{ ...sheet, rooms, regions }] };
+  const requirements: Requirement[] = [
+    ...['Red Key', 'Blue Key', 'City Crest'].map((name, i) => ({ id: newId(), name, color: PALETTE[(i * 3) % PALETTE.length]!, kind: 'key' as const })),
+    ...['Dash', 'Double Jump', 'Wall Climb'].map((name, i) => ({ id: newId(), name, color: PALETTE[(i * 3 + 1) % PALETTE.length]!, kind: 'ability' as const })),
+  ];
+  const doorsLayer = sheet.layers.find((l) => l.name === 'Doors')!.id;
+  const types: DoorType[] = ['open', 'open', 'open', 'locked', 'breakable', 'oneWay', 'secret', 'gate'];
+  const sides: Side[] = ['n', 'e', 's', 'w'];
+  const doors: Door[] = [];
+  for (const room of rooms) {
+    const part = room.parts[0]!;
+    for (let k = 0; k < doorsPerRoom; k++) {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const side = sides[r.int(0, 3)]!;
+        const line = sideLine(partBounds(part)!, side);
+        const cells = Math.floor(line.length / cell);
+        if (cells < 1) continue;
+        const offset = r.int(0, cells - 1) * cell;
+        if (!onOuterWall(room, part.id, side, line.start + offset, line.start + offset + cell)) continue;
+        const type = types[r.int(0, types.length - 1)]!;
+        const req = type === 'locked' ? requirements[r.int(0, 2)]! : type === 'gate' ? requirements[r.int(3, 5)]! : null;
+        doors.push({
+          id: newId(),
+          layerId: doorsLayer,
+          roomId: room.id,
+          partId: part.id,
+          side,
+          offset,
+          width: cell,
+          type,
+          requirementId: req?.id ?? null,
+          direction: r.bool() ? 'out' : 'in',
+          toRoomId: null,
+        });
+        break;
+      }
+    }
+  }
+
+  return { ...project, requirements, sheets: [{ ...sheet, rooms, regions, doors }] };
 }
 
 function rect(x: number, y: number, w: number, h: number, cell: number): Part {

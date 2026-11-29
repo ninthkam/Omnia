@@ -9,7 +9,7 @@ const key = (a: ActionId) => shortcutLabel(DEFAULT_KEYMAP, a, IS_MAC);
 const TOOLS = [
   { id: 'select', label: 'Select', glyph: 'M5 3l14 8-6 1.5L10 19z', key: 'V', step: 0 },
   { id: 'room', label: 'Room', glyph: 'M4 6h16v12H4z', key: 'R', step: 0 },
-  { id: 'door', label: 'Door', glyph: 'M4 4h10v16H4zM18 8v8', key: 'D', step: 5 },
+  { id: 'door', label: 'Door', glyph: 'M4 4h10v16H4zM18 8v8', key: 'D', step: 0 },
   { id: 'icon', label: 'Icon', glyph: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z', key: 'I', step: 6 },
   { id: 'text', label: 'Text', glyph: 'M5 5h14M12 5v14', key: 'T', step: 3 },
 ] as const;
@@ -37,7 +37,7 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; onWhat
           disabled={t.step > 0}
           aria-pressed={t.id === current}
           onClick={() => {
-            if (t.id === 'select' || t.id === 'room') view?.setTool(t.id);
+            if (t.id === 'select' || t.id === 'room' || t.id === 'door') view?.setTool(t.id);
           }}
           title={t.step > 0 ? `${t.label} (${t.key}) — arrives in build step ${t.step}` : `${t.label} (${t.key})`}
           aria-label={t.label}

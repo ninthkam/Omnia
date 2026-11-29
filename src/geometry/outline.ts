@@ -1,4 +1,4 @@
-import type { Rect, Vec } from '../model/types';
+import type { Rect, Side, Vec } from '../model/types';
 
 /**
  * Fuses a room's rectangle parts into outline loops.
@@ -19,7 +19,7 @@ import type { Rect, Vec } from '../model/types';
  * piece to replace with a general polygon union.
  */
 
-export type Side = 'n' | 'e' | 's' | 'w';
+export type { Side };
 
 export interface OutlineSource {
   partId: string;

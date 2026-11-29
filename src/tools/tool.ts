@@ -1,5 +1,6 @@
 import type { Editor } from '../editor/editor';
 import type { Probes } from '../geometry/smartSnap';
+import type { DoorGhost } from '../render/doors';
 import type { Rect, Vec } from '../model/types';
 
 /** What a gesture must not snap to: the rooms or parts being moved. */
@@ -45,6 +46,9 @@ export interface ToolHost {
   showGuides(r: Rect, probes: Probes, exclude: SnapExclude, gaps?: boolean): void;
   clearGuides(): void;
   setMarquee(r: Rect | null): void;
+  /** Map units per screen pixel at the current zoom. */
+  worldPerPixel(): number;
+  setDoorGhost(g: DoorGhost | null): void;
 }
 
 /**
@@ -60,5 +64,7 @@ export interface Tool {
   cancel(host: ToolHost): void;
   /** CSS cursor while hovering (no gesture in progress). */
   hoverCursor(p: ToolPointer, host: ToolHost): string;
+  /** The pointer left the canvas (clear any hover preview). */
+  leave?(host: ToolHost): void;
   readonly active: boolean;
 }

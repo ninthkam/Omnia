@@ -1,11 +1,13 @@
 import { moveParts, setPartRect } from '../commands/parts';
 import { moveRooms } from '../commands/rooms';
 import { setScreenFrame } from '../commands/settings';
-import { addCopies, makeCopies, wholeGroups, type Copies } from '../editor/copies';
+import { addCopies, doorsOfRooms, makeCopies, wholeGroups, type Copies } from '../editor/copies';
 import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeRect, type HandleId } from '../geometry/handles';
 import { ALL_PROBES, handleProbes } from '../geometry/smartSnap';
 import { partBounds, roomBounds, translateRoom, unionRects } from '../model/rooms';
 import type { Part, Rect, Room, Vec } from '../model/types';
+import { updateDoors } from '../commands/doors';
+import { placementAt, WALL_PICK_PX } from './doorPlacement';
 import type { SnapExclude, Tool, ToolHost, ToolPointer } from './tool';
 
 /** Pointer travel (screen px) before a press becomes a drag. */
@@ -32,6 +34,8 @@ type State =
   | { kind: 'idle' }
   | Press
   | Blank
+  | { kind: 'pressDoor'; doorId: string; startScreen: Vec; wasSelected: boolean }
+  | { kind: 'moveDoor'; doorId: string }
   | { kind: 'marquee'; startWorld: Vec; base: ReadonlySet<string>; parts: boolean }
   | { kind: 'move'; ids: string[]; startWorld: Vec; anchor: Vec; bounds: Rect; copies: Copies | null; exclude: SnapExclude }
   | { kind: 'moveParts'; roomId: string; partIds: string[]; startWorld: Vec; anchor: Vec; bounds: Rect; exclude: SnapExclude }
@@ -90,6 +94,26 @@ export class SelectTool implements Tool {
     const frameHit = host.hitFrame(p.screen);
     if (frameHit === 'tab') return this.startFrame(p, host);
 
+    // Doors sit on walls, in front of rooms: they are picked first.
+    if (editor.context.kind !== 'parts') {
+      const door = editor.index.doorAt(p.world, (WALL_PICK_PX / 2) * host.worldPerPixel());
+      if (door) {
+        this.lastClick = null;
+        const id = door.door.id;
+        const selected = editor.selection.has(id);
+        if (p.shift) {
+          editor.setSelection(toggle(editor.selection, [id]));
+          return false;
+        }
+        if (!selected) {
+          editor.resetContext();
+          editor.setSelection([id]);
+        }
+        this.state = { kind: 'pressDoor', doorId: id, startScreen: p.screen, wasSelected: selected };
+        return true;
+      }
+    }
+
     // Editing parts: pick a part of that room, or leave part editing.
     const ctx = editor.context;
     if (ctx.kind === 'parts') {
@@ -141,6 +165,19 @@ export class SelectTool implements Tool {
   move(p: ToolPointer, host: ToolHost): void {
     const { editor } = host;
     const s = this.state;
+    if (s.kind === 'pressDoor') {
+      if (Math.hypot(p.screen.x - s.startScreen.x, p.screen.y - s.startScreen.y) < DRAG_THRESHOLD) return;
+      this.state = { kind: 'moveDoor', doorId: s.doorId };
+    }
+    if (this.state.kind === 'moveDoor') {
+      // Slide the door along its wall, or onto another wall; keep the last good spot if it would overlap a door.
+      const id = this.state.doorId;
+      const door = editor.index.door(id)?.door ?? editor.doc.sheets.find((x) => x.id === editor.activeSheetId)?.doors.find((d) => d.id === id);
+      if (!door) return;
+      const place = placementAt(host, p.world, door.width, p.mod, id);
+      if (place?.ok) editor.setPreview(updateDoors(editor.doc, editor.activeSheetId, [id], place.attach, 'Move door'));
+      return;
+    }
     if (s.kind === 'press' || s.kind === 'blank') {
       if (Math.hypot(p.screen.x - s.startScreen.x, p.screen.y - s.startScreen.y) < DRAG_THRESHOLD) return;
       this.lastClick = null;
@@ -157,7 +194,7 @@ export class SelectTool implements Tool {
       const { dx, dy } = this.snappedDelta(t.anchor, t.startWorld, t.bounds, t.exclude, p, host);
       const sheetId = editor.activeSheetId;
       if (t.copies) {
-        const moved = { rooms: t.copies.rooms.map((r) => translateRoom(r, dx, dy)), groups: t.copies.groups };
+        const moved = { ...t.copies, rooms: t.copies.rooms.map((r) => translateRoom(r, dx, dy)) };
         editor.setPreview(addCopies(editor.doc, sheetId, moved, 'Duplicate'));
       } else {
         editor.setPreview(moveRooms(editor.doc, sheetId, t.ids, dx, dy));
@@ -196,6 +233,12 @@ export class SelectTool implements Tool {
     host.clearGuides();
     host.setMarquee(null);
     switch (s.kind) {
+      case 'pressDoor':
+        if (s.wasSelected && editor.selection.size > 1) editor.setSelection([s.doorId]);
+        return;
+      case 'moveDoor':
+        if (editor.hasPreview) editor.commitPreview();
+        return;
       case 'blank':
         // A click on empty space: leave part editing or the group, and clear the selection.
         if (editor.context.kind !== 'map') editor.resetContext();
@@ -256,6 +299,10 @@ export class SelectTool implements Tool {
         return HANDLE_CURSORS[handle];
       }
     }
+    if (host.editor.context.kind !== 'parts' && host.editor.index.doorAt(p.world, (WALL_PICK_PX / 2) * host.worldPerPixel())) {
+      host.setFrameHot(false);
+      return 'pointer';
+    }
     const frameHit = host.hitFrame(p.screen);
     const overRoom = frameHit !== 'tab' && host.editor.index.roomAt(p.world.x, p.world.y) !== null;
     const frameHot = frameHit === 'tab' || (frameHit === 'border' && !overRoom);
@@ -310,7 +357,7 @@ export class SelectTool implements Tool {
     if (!b || !bounds || rooms.length === 0) return null;
     const sheet = editor.activeSheet;
     const copies = s.alt
-      ? makeCopies(sheet, rooms, wholeGroups(sheet, rooms.map((r) => r.id)), 0, 0, editor.activeLayerId)
+      ? makeCopies(sheet, rooms, wholeGroups(sheet, rooms.map((r) => r.id)), 0, 0, editor.activeLayerId, doorsOfRooms(sheet, rooms.map((r) => r.id)))
       : null;
     const ids = rooms.map((r) => r.id);
     const exclude: SnapExclude = { rooms: new Set([...ids, ...(copies?.rooms.map((r) => r.id) ?? [])]) };

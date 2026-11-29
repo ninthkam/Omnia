@@ -106,6 +106,25 @@ describe('fixtures from earlier builds', () => {
     expect(raw.sheets[0].rooms[0].tags).toBeUndefined(); // the input is not changed
   });
 
+  it('v2 requirements gain a kind when upgraded to v3, and nothing else changes', () => {
+    const raw = JSON.parse(fixture('v2-requirements.omnia.json'));
+    const doc = parseProject(fixture('v2-requirements.omnia.json'));
+    expect(doc.requirements).toEqual(raw.requirements.map((r: object) => ({ ...r, kind: 'ability' })));
+    expect(doc.settings.doorResize).toBe('stay');
+    expect(doc.sheets[0]!.rooms).toEqual(raw.sheets[0].rooms);
+  });
+
+  it('v3 doors read back attached to their walls, with their connection', () => {
+    const editor = new Editor(parseProject(fixture('v3-doors.omnia.json')));
+    const index = editor.index;
+    const link = index.door('door-link')!;
+    expect(link.door.toRoomId).toBe('room-2');
+    expect(link.seg).toMatchObject({ axis: 'y', line: 256, from: 48, to: 80 });
+    expect(link.onWall).toBe(true);
+    expect(index.door('door-exit')!.door).toMatchObject({ type: 'locked', requirementId: 'req-red-key', toRoomId: null });
+    expect(editor.doc.requirements.map((r) => r.kind)).toEqual(['key', 'ability']);
+  });
+
   it('v2 baseline keeps regions, groups, multi-part rooms, tags and notes', () => {
     const doc = parseProject(fixture('v2-baseline.omnia.json'));
     const sheet = doc.sheets[0]!;

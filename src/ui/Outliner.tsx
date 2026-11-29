@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addRegion, createRegion, updateRegion } from '../commands/regions';
 import { setRoomProps } from '../commands/rooms';
 import type { Editor } from '../editor/editor';
-import { buildOutliner, NO_REGION, OVERLAPS, type OutlinerRow } from '../editor/outliner';
+import { buildOutliner, NO_REGION, OFF_WALL, OVERLAPS, type OutlinerRow } from '../editor/outliner';
 import { DEFAULT_KEYMAP, shortcutLabel } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
 import { nextPaletteColor, nextRegionName } from '../model/regions';
@@ -32,6 +32,7 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
   useSubscribe(editor);
   const [query, setQuery] = useState('');
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [openRooms, setOpenRooms] = useState<ReadonlySet<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
@@ -45,8 +46,16 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
   // Built from the committed document, so dragging on the map does not rebuild the list every frame.
   const { rows, matches } = useMemo(() => {
     const sheet = doc.sheets.find((s) => s.id === sheetId)!;
-    return buildOutliner({ sheet, overlaps: editor.index.overlapPairList(), closed, query });
-  }, [doc, sheetId, closed, query]);
+    return buildOutliner({
+      sheet,
+      overlaps: editor.index.overlapPairList(),
+      closed,
+      query,
+      requirements: doc.requirements,
+      openRooms,
+      offWall: editor.index.offWallDoors().map((e) => e.door.id),
+    });
+  }, [doc, sheetId, closed, openRooms, query]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -71,6 +80,13 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setClosed(next);
+  };
+
+  const toggleRoomDoors = (id: string) => {
+    const next = new Set(openRooms);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setOpenRooms(next);
   };
 
   const roomRows = rows.filter((r): r is Extract<OutlinerRow, { kind: 'room' }> => r.kind === 'room');
@@ -193,7 +209,11 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
               if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
             }}
           >
-            <span class="chev-space" />
+            {row.doors > 0 && !query.trim() ? (
+              <Chevron open={row.doorsOpen} onClick={() => toggleRoomDoors(row.id)} />
+            ) : (
+              <span class="chev-space" />
+            )}
             <span class="swatch-sm" style={{ background: room ? editor.index.roomColor(room, theme.room.color) : theme.room.color }} />
             <InlineName
               name={row.name}
@@ -205,6 +225,14 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
                 if (name) editor.dispatch(setRoomProps(editor.doc, sheetId, [row.id], { name }, 'Rename room'));
               }}
             />
+            {row.doors > 0 && (
+              <span class="ol-flag ol-doors" title={`${row.doors} door${row.doors === 1 ? '' : 's'}`} data-testid="room-door-count">
+                <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+                  <path d="M2.5 11V1.5h7V11M1 11h10M7.5 6.5v.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                </svg>
+                {row.doors}
+              </span>
+            )}
             {row.grouped && (
               <span class="ol-flag" title="In a group">
                 ⧉
@@ -244,6 +272,46 @@ export function Outliner(props: { editor: Editor; view: CanvasView | null }) {
             <Chevron open={row.open} onClick={() => toggleOpen(NO_REGION)} />
             <span class="muted ol-italic">No region</span>
             <span class="muted count">{row.count || ''}</span>
+          </div>
+        );
+      case 'door': {
+        const selected = editor.selection.has(row.id);
+        return (
+          <div
+            key={`d:${row.id}`}
+            class={`ol-row ol-room ${selected ? 'on' : ''}`}
+            style={{ ...top, ...pad(row.depth) }}
+            data-testid="door-row"
+            onClick={() => {
+              if (!editor.index.isPickable(row.id)) {
+                editor.say('That door is on a hidden or locked layer');
+                editor.dispatch(null);
+                return;
+              }
+              editor.resetContext();
+              editor.setSelection([row.id]);
+            }}
+          >
+            <span class="chev-space" />
+            <span class="ol-door-mark" style={{ background: row.color ?? theme.door.color }} />
+            <span class="inline-name">{row.label}</span>
+            <span class="muted ol-door-to">{row.to}</span>
+            <ZoomButton
+              title="Zoom to door"
+              onClick={() => {
+                const e = editor.index.door(row.id);
+                if (e) zoomTo([{ x: Math.min(e.seg.a.x, e.seg.b.x) - 64, y: Math.min(e.seg.a.y, e.seg.b.y) - 64, width: Math.abs(e.seg.b.x - e.seg.a.x) + 128, height: Math.abs(e.seg.b.y - e.seg.a.y) + 128 }]);
+              }}
+            />
+          </div>
+        );
+      }
+      case 'offWallHead':
+        return (
+          <div key="owh" class="ol-row ol-head warn" style={{ ...top, ...pad(0) }} data-testid="offwall-head" onClick={() => toggleOpen(OFF_WALL)}>
+            <Chevron open={row.open} onClick={() => toggleOpen(OFF_WALL)} />
+            <span>⚠ Doors off their wall</span>
+            <span class="count">{row.count}</span>
           </div>
         );
       case 'overlapsHead':

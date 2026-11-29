@@ -54,6 +54,13 @@ export interface ScaleSettings {
 
 export type OverlapPolicy = 'flag' | 'block';
 
+/**
+ * Where a door goes when its room is resized: 'stay' keeps it where it is on
+ * the map (it moves only when the wall's end reaches it); 'scale' keeps it at
+ * the same fraction along its wall.
+ */
+export type DoorResize = 'stay' | 'scale';
+
 export interface ProjectSettings {
   themeId: string;
   grid: GridSettings;
@@ -61,6 +68,7 @@ export interface ProjectSettings {
   overlapPolicy: OverlapPolicy;
   /** Draw room names inside rooms when they fit on screen. */
   showRoomNames: boolean;
+  doorResize: DoorResize;
 }
 
 // ------------------------------------------------------------------- parts --
@@ -115,9 +123,36 @@ export interface Group {
   name: string;
 }
 
+/** A side of a rectangle part: north (top), east (right), south (bottom), west (left). */
+export type Side = 'n' | 'e' | 's' | 'w';
+
+export type DoorType = 'open' | 'locked' | 'breakable' | 'oneWay' | 'secret' | 'gate';
+
+/**
+ * A threshold set into a room's wall. It is attached by stable reference to
+ * one side of one part (`partId` + `side`), so it follows the room through
+ * moves, merges, detaches and copies. `offset` and `width` are measured
+ * along that side in map units, from its start (the left end of a top or
+ * bottom side, the top end of a left or right side).
+ *
+ * `roomId` (the room owning the part) and `toRoomId` (the room on the other
+ * side of the wall, null for an exit) are kept up to date by every edit, so
+ * the file records how the map connects.
+ */
 export interface Door {
   id: Id;
   layerId: Id;
+  roomId: Id;
+  partId: Id;
+  side: Side;
+  offset: number;
+  width: number;
+  type: DoorType;
+  /** For locked doors and gates: the key or ability needed. */
+  requirementId: Id | null;
+  /** For one-way doors: 'out' passes from `roomId` out through the wall, 'in' passes into it. */
+  direction: 'out' | 'in';
+  toRoomId: Id | null;
 }
 
 export interface Icon {
@@ -130,10 +165,12 @@ export interface Note {
   layerId: Id;
 }
 
+/** A named ability (Double Jump) or key (Red Key) that a locked door or gate asks for. */
 export interface Requirement {
   id: Id;
   name: string;
   color: string;
+  kind: 'ability' | 'key';
 }
 
 export interface Preset {

@@ -1,7 +1,8 @@
 import type { EditContext } from '../editor/editor';
 import type { SheetIndex } from '../editor/sheetIndex';
 import type { Gap, Guide } from '../geometry/smartSnap';
-import type { GridSettings, Rect, Sheet, Vec } from '../model/types';
+import type { GridSettings, Rect, Requirement, Sheet, Vec } from '../model/types';
+import { drawDoorGhost, drawDoors, type DoorGhost } from './doors';
 import type { Theme } from '../themes/theme';
 import { visibleWorldRect, worldToScreen, type Camera } from '../view/camera';
 import { gridLevels, lineRange, MIN_DOT_PX, MIN_LINE_PX, type GridLevel } from './gridLevels';
@@ -49,6 +50,9 @@ export interface Scene {
   marquee: Rect | null;
   /** Map units per cell, for distance labels. */
   cellSize: number;
+  requirements: ReadonlyMap<string, Requirement>;
+  /** The Door tool's preview, if the pointer is over a wall. */
+  doorGhost: DoorGhost | null;
 }
 
 /** Counts from the last frame, for tests and the status bar. */
@@ -57,6 +61,7 @@ export interface RenderResult {
   overlapAreasDrawn: number;
   regionLabelsDrawn: number;
   roomNamesDrawn: number;
+  doorsDrawn: number;
 }
 
 export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResult {
@@ -89,6 +94,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
   const visible = drawRooms(ctx, layer);
   const overlapAreasDrawn = drawOverlaps(ctx, layer, visible);
   drawBlocked(ctx, layer);
+  const doorsDrawn = drawDoors(ctx, { index: s.index, view, camera: s.camera, theme: s.theme, requirements: s.requirements, selection: s.selection });
   const roomNamesDrawn = drawRoomNames(ctx, layer, visible);
   const regionLabelsDrawn = drawRegionLabels(ctx, layer);
 
@@ -96,11 +102,12 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
   if (s.sheet.screenFrame.visible) drawScreenFrame(ctx, s);
   drawPartEditing(ctx, layer);
   drawSelection(ctx, layer);
+  if (s.doorGhost) drawDoorGhost(ctx, s.doorGhost, s.camera, s.theme);
   if (s.guides) drawGuides(ctx, s, s.guides.lines, s.guides.gaps);
   if (s.marquee) drawMarquee(ctx, s, s.marquee);
   if (s.measure) drawMeasure(ctx, s.measure.rect, s.measure.text, layer);
   if (s.snapMarker) drawSnapMarker(ctx, s, s.snapMarker);
-  return { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn };
+  return { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn, doorsDrawn };
 }
 
 // -------------------------------------------------------------------- grid --

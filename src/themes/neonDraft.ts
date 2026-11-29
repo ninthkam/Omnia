@@ -24,5 +24,6 @@ export const NEON_DRAFT: Theme = {
   },
   partEdit: { color: '#ffffff', dimOthers: 0.35 },
   guides: { color: '#ff5ad1', text: '#ffffff' },
+  door: { color: '#ffffff', thickness: 5, glyph: 8, secretOpacity: 0.6 },
   marquee: { stroke: '#5ad1ff', fill: 'rgba(90, 209, 255, 0.08)' },
 };

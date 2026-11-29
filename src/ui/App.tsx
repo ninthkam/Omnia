@@ -7,6 +7,7 @@ import { Inspector } from './Inspector';
 import { LayersPanel } from './LayersPanel';
 import { Outliner } from './Outliner';
 import { StatusBar } from './StatusBar';
+import { DoorToolBar } from './DoorToolBar';
 import { Toolbar } from './Toolbar';
 import { useSubscribe } from './useSubscribe';
 import { WhatsNew } from './WhatsNew';
@@ -45,6 +46,7 @@ export function App(props: { editor: Editor; prefs: PrefsStore; onView: (v: Canv
       )}
       <main class="stage">
         <canvas ref={canvasRef} class="map-canvas" tabIndex={0} aria-label="Map canvas" data-testid="canvas" />
+        <DoorToolBar editor={props.editor} view={view} />
         <button
           type="button"
           class="panel-toggle left"
