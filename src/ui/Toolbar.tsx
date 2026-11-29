@@ -22,7 +22,7 @@ function Glyph(props: { d: string }) {
   );
 }
 
-export function Toolbar(props: { editor: Editor; view: CanvasView | null }) {
+export function Toolbar(props: { editor: Editor; view: CanvasView | null; onWhatsNew: () => void }) {
   const { editor, view } = props;
   useSubscribe(editor);
   useSubscribe(view);
@@ -76,6 +76,9 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null }) {
       </button>
       <button type="button" class="tool" title={`Fit map to window (${key('view.fit')})`} onClick={() => view?.fitToContent()} aria-label="Fit">
         <Glyph d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      </button>
+      <button type="button" class="tool" data-testid="whats-new-open" title="What's new" onClick={props.onWhatsNew} aria-label="What's new">
+        <Glyph d="M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 17h.01" />
       </button>
     </nav>
   );

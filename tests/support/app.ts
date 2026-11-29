@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { LATEST_WHATS_NEW } from '../../src/tutorial/whatsNew';
 
 /** Shape of the development-only test hook exposed in src/main.tsx. */
 export interface OmniaHook {
@@ -20,13 +21,21 @@ export interface OmniaHook {
   };
 }
 
-export async function openApp(page: Page): Promise<string[]> {
+/**
+ * Opens the app with fresh storage. The "What's new" popup is marked as seen
+ * unless `whatsNew` is true, so it does not cover the map.
+ */
+export async function openApp(page: Page, opts: { whatsNew?: boolean } = {}): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.addInitScript(() => localStorage.clear());
+  const seen = opts.whatsNew ? null : LATEST_WHATS_NEW.id;
+  await page.addInitScript((seen) => {
+    localStorage.clear();
+    if (seen) localStorage.setItem('omnia.prefs.v1', JSON.stringify({ whatsNewSeen: seen }));
+  }, seen);
   await page.goto('/');
   await expect(page.getByTestId('canvas')).toBeVisible();
   await page.waitForFunction(() => (window as any).__omnia?.view);

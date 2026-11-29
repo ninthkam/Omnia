@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --project=e2e",
     "test:perf": "playwright test --project=perf",
-    "test:all": "npm run typecheck && npm test && playwright test"
+    "test:all": "npm run typecheck && npm test && playwright test --project=e2e --project=perf",
+    "shots": "playwright test --project=shots"
   },
   "dependencies": {
     "preact": "^11.2.0"

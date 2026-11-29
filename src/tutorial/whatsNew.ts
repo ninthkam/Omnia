@@ -1,0 +1,119 @@
+/**
+ * "What's new" slides: a short guide to the features of each build step.
+ * Content is data. The popup opens once for each new entry and can be
+ * reopened from the toolbar.
+ *
+ * Text markup:
+ *   {edit.merge}  the current shortcut for a keymap action, shown as a key
+ *   [Shift]       a literal key or gesture, shown as a key
+ *
+ * Images live in public/whats-new/ and are made by `npm run shots`.
+ */
+
+export interface Slide {
+  title: string;
+  /** Paragraphs; a line starting with "- " is a bullet. */
+  body: string[];
+  image?: string;
+  imageAlt?: string;
+}
+
+export interface WhatsNewEntry {
+  id: string;
+  title: string;
+  slides: Slide[];
+}
+
+export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  {
+    id: 'step-3',
+    title: "What's new: parts, regions and groups",
+    slides: [
+      {
+        title: 'Rooms made of several parts',
+        body: [
+          'A room can now be any shape built from rectangles. Its parts join into one outline.',
+          '- Select a room, then switch to the Room tool ({tool.room}).',
+          '- Hold [Shift] and drag from the room to add a part to it.',
+        ],
+        image: '/whats-new/step-3/parts.png',
+        imageAlt: 'An L-shaped room made of two parts, drawn as one outline',
+      },
+      {
+        title: 'Merge rooms',
+        body: [
+          'Turn separate rooms into one room.',
+          '- Select two or more rooms and press {edit.merge}, or use Merge into one room in the inspector.',
+          '- The room drawn first keeps its name, region and colour.',
+        ],
+        image: '/whats-new/step-3/merge.png',
+        imageAlt: 'Two rooms selected, ready to merge',
+      },
+      {
+        title: 'Edit the parts of a room',
+        body: [
+          'Double-click a room (or press Edit parts) to work on its parts. Everything else dims.',
+          '- Click a part to select it. Drag it, resize it with the handles, nudge it with the arrow keys, or delete it.',
+          '- Detach into new room pulls the selected parts out into a room of their own.',
+          '- Press [Esc] or Done when you have finished.',
+        ],
+        image: '/whats-new/step-3/edit-parts.png',
+        imageAlt: 'Part editing: one part selected with handles, other rooms dimmed',
+      },
+      {
+        title: 'Regions',
+        body: [
+          'Regions name and colour areas of the world, and can sit inside each other.',
+          '- Use + in the Regions panel on the left, or select rooms and press New region from selection.',
+          '- Click a region in the panel to rename it, recolour it, place it inside another region, add a subregion, add the selected rooms to it, or select its rooms.',
+          '- A subregion uses its parent\'s colour until you give it one. Rooms use their region\'s colour unless you set their own.',
+          '- Titles appear on the map: top-level regions when zoomed out, subregions as you zoom in.',
+        ],
+        image: '/whats-new/step-3/regions.png',
+        imageAlt: 'A map with coloured regions, their titles, and the Regions panel',
+      },
+      {
+        title: 'Room details',
+        body: [
+          'The inspector now holds each room\'s name, region, colour, tags and notes.',
+          '- Colour: pick a swatch, use the picker or type a hex code. Use region colour goes back to the inherited colour.',
+          '- Tags: type a tag and press [Return]. With several rooms selected, only their shared tags show, and changes apply to every room.',
+          '- Room names show on the map when they fit. Turn them off under Rooms in map settings (click empty space).',
+        ],
+        image: '/whats-new/step-3/details.png',
+        imageAlt: 'The room inspector with name, region, colour, tags and notes',
+      },
+      {
+        title: 'Groups',
+        body: [
+          'Groups keep rooms together while you edit. They don\'t change how the map looks.',
+          '- Select rooms and press {edit.group}. Press {edit.ungroup} to ungroup.',
+          '- Clicking any room in a group selects the whole group.',
+          '- Double-click to work on one room inside the group; [Esc] steps back out.',
+          '- Copying a whole group pastes it as a new group.',
+        ],
+        image: '/whats-new/step-3/groups.png',
+        imageAlt: 'A selected group of rooms with a dashed box around it',
+      },
+    ],
+  },
+];
+
+export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;
+
+export type Token = { kind: 'text'; text: string } | { kind: 'action'; action: string } | { kind: 'key'; text: string };
+
+/** Splits slide text into plain text, keymap actions and literal keys. */
+export function tokenize(text: string): Token[] {
+  const out: Token[] = [];
+  const re = /\{([a-zA-Z.]+)\}|\[([^\]]+)\]/g;
+  let last = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) out.push({ kind: 'text', text: text.slice(last, m.index) });
+    if (m[1]) out.push({ kind: 'action', action: m[1] });
+    else out.push({ kind: 'key', text: m[2]! });
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push({ kind: 'text', text: text.slice(last) });
+  return out;
+}

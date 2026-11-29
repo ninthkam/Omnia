@@ -110,6 +110,11 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-11-29 | The stress map now has 5 top-level areas each split into 5 coloured zones; rooms inherit their zone's colour | Claude Code, step 3 |
 | 2026-11-29 | Merge is Mod+E instead of the design's Mod+M, because Cmd+M minimises the Chrome window on macOS (checked by the project owner) | Project owner, step 3 review |
 | 2026-11-29 | A list of the rooms in each region is not added now: the step 4 outliner lists regions with their rooms nested under them, expandable | Claude Code, step 3 review |
+| 2026-11-29 | From now on, every build step ends with a "What's new" popup: a short slideshow of that step's features and how to use them. Requested by the project owner; the full onboarding slideshow tutorial stays in the Parking Lot | Claude Code, step 3 review |
+| 2026-11-29 | The newest "What's new" entry opens by itself once per browser (remembered in app preferences, not in the project file) and reopens from a ? button at the bottom of the toolbar | Claude Code, step 3 review |
+| 2026-11-29 | "What's new" slides are data in src/tutorial/whatsNew.ts. Shortcuts in the text are named by keymap action, so the slides show the current key and stay right if the keymap changes | Claude Code, step 3 review |
+| 2026-11-29 | "What's new" pictures are made by scripted Playwright scenes (npm run shots) and stored as PNGs in public/whats-new, so they can be remade when the look changes | Claude Code, step 3 review |
+| 2026-11-29 | While a popup is open, map shortcuts, cut and paste are ignored so keys cannot change the map behind it | Claude Code, step 3 review |
 
 ## Open questions
 

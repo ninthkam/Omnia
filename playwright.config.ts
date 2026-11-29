@@ -13,6 +13,8 @@ export default defineConfig({
   projects: [
     { name: 'e2e', testDir: 'tests/e2e' },
     { name: 'perf', testDir: 'tests/perf' },
+    // Pictures for the "What's new" popup: `npm run shots`.
+    { name: 'shots', testDir: 'tests/shots' },
   ],
   // Tests get their own dev server (port 5174) so a reload in the server you
   // are working with never interrupts a test. Vite normally allows one dev

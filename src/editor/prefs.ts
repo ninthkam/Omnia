@@ -6,10 +6,12 @@ import type { WheelMode } from '../input/wheel';
  */
 export interface Prefs {
   wheelMode: WheelMode;
+  /** Id of the newest "What's new" entry this person has already seen. */
+  whatsNewSeen: string | null;
 }
 
 const STORAGE_KEY = 'omnia.prefs.v1';
-const DEFAULTS: Prefs = { wheelMode: 'auto' };
+const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null };
 
 export class PrefsStore {
   private value: Prefs;

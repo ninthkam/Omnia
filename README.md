@@ -30,7 +30,16 @@ npm test             # unit tests (Vitest): undo/redo, save/reopen, migration, g
 npm run test:e2e     # browser tests (Playwright, installed Chrome, own server on port 5174)
 npm run test:perf    # frame-time tests in Chrome
 npm run test:all     # type check + all of the above
+npm run shots        # remake the pictures for the "What's new" popup (public/whats-new)
 ```
+
+## What's new popup
+
+After each build step, `src/tutorial/whatsNew.ts` gets a new entry: a few
+slides on the new features and how to use them. The newest entry opens by
+itself once (remembered in this browser) and can be reopened from the **?**
+button at the bottom of the toolbar. Its pictures are made by scripted scenes
+in `tests/shots`.
 
 ## Layout
 
@@ -47,5 +56,6 @@ npm run test:all     # type check + all of the above
 | `src/dev` | Development-only helpers: the seeded stress-map generator. |
 | `src/input` | Keymap data, wheel/trackpad handling, platform helpers. |
 | `src/themes` | Themes as data (Neon Draft). |
-| `src/ui` | Preact panels: toolbar, regions panel, inspector, status bar. |
+| `src/ui` | Preact panels: toolbar, regions panel, inspector, status bar, What's new popup. |
+| `src/tutorial` | What's new slides for each build step (content as data). |
 | `tests/fixtures` | Frozen project files from each schema version. Never edit them. |

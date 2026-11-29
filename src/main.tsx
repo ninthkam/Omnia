@@ -25,6 +25,7 @@ const prefs = new PrefsStore();
 let view: CanvasView | null = null;
 
 window.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return; // a popup has the keyboard
   if (isTypingTarget(e.target)) {
     if (e.key === 'Escape') (e.target as HTMLElement).blur();
     return;
@@ -39,6 +40,7 @@ window.addEventListener('keydown', (e) => {
 // Copy, cut and paste use the browser's clipboard events, so the system
 // clipboard works (including between tabs) without a permission prompt.
 let pasteStep = 1;
+const popupOpen = () => document.querySelector('dialog[open]') !== null;
 const copySelection = () => serializeClip(editor.selectedRooms, wholeGroups(editor.activeSheet, editor.selection));
 document.addEventListener('copy', (e) => {
   if (isTypingTarget(e.target) || editor.selection.size === 0 || !e.clipboardData) return;
@@ -47,7 +49,7 @@ document.addEventListener('copy', (e) => {
   pasteStep = 1;
 });
 document.addEventListener('cut', (e) => {
-  if (isTypingTarget(e.target) || editor.selection.size === 0 || !e.clipboardData || view?.tool.active) return;
+  if (isTypingTarget(e.target) || popupOpen() || editor.selection.size === 0 || !e.clipboardData || view?.tool.active) return;
   e.clipboardData.setData('text/plain', copySelection());
   e.preventDefault();
   editor.resetContext();
@@ -55,7 +57,7 @@ document.addEventListener('cut', (e) => {
   pasteStep = 0; // the first paste after a cut goes back in place
 });
 document.addEventListener('paste', (e) => {
-  if (isTypingTarget(e.target) || !e.clipboardData || view?.tool.active) return;
+  if (isTypingTarget(e.target) || popupOpen() || !e.clipboardData || view?.tool.active) return;
   const clip = parseClip(e.clipboardData.getData('text/plain'));
   if (!clip) return;
   e.preventDefault();
