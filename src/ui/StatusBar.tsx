@@ -1,3 +1,4 @@
+import { useEffect, useReducer } from 'preact/hooks';
 import type { Editor } from '../editor/editor';
 import { IS_MAC } from '../input/platform';
 import type { CanvasView } from '../view/canvasView';
@@ -12,7 +13,17 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
   const { editor, view } = props;
   useSubscribe(editor);
   useSubscribe(view);
+  // Re-render once a notice has expired so it disappears.
+  const [, tick] = useReducer((n: number) => n + 1, 0);
+  const notice = editor.notice;
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => tick(undefined), 4100);
+    return () => clearTimeout(t);
+  }, [notice]);
   if (!view) return <footer class="statusbar" />;
+  const overlaps = editor.index.overlapPairCount;
+  const selected = editor.selection.size;
 
   const { camera, pointer, snapActive } = view.info;
   const { grid, scale } = editor.displayDoc.settings;
@@ -35,8 +46,20 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
         {snapActive ? `Snap: ${division}` : 'Guide only'}
         {flipped ? ` (${mod} held)` : ''}
       </span>
+      {selected > 0 && <span data-testid="selected">{selected === 1 ? '1 room selected' : `${selected} rooms selected`}</span>}
+      {overlaps > 0 && (
+        <span class="warn" data-testid="overlaps">
+          ⚠ {overlaps === 1 ? '1 overlap' : `${overlaps} overlaps`}
+        </span>
+      )}
       <span class="grow" />
-      <span class="muted">{editor.undoLabel ? `Undo: ${editor.undoLabel}` : 'No edits yet'}</span>
+      {notice ? (
+        <span class="warn" data-testid="notice">
+          {notice}
+        </span>
+      ) : (
+        <span class="muted">{editor.undoLabel ? `Undo: ${editor.undoLabel}` : 'No edits yet'}</span>
+      )}
     </footer>
   );
 }

@@ -1,5 +1,7 @@
 # Project Omnia — Design Document
 
+> Source of truth for building Omnia. File name: PJTOMNIA_DESIGN.md. Exported from the master design document; diagrams are included as text.
+
 Nov 28, 2026 · @Kam
 
 ## Vision & design principles
@@ -45,7 +47,26 @@ v1 delivers a complete world-map sketching tool built on rectangle-based rooms, 
 
 All geometry lives in parts, so adding a new shape type later never touches rooms, doors or the file layout.
 
-&#91;embedded content: data model · project down to part\]
+**Diagram (data model, text version):**
+
+```
+Project (one .omnia.json file)
+├── Settings            theme, grid, scale
+├── Requirements        named abilities and keys
+├── Preset library      saved rooms and groups
+└── Map sheet (one or more per project)
+    ├── Layer           every item sits on exactly one
+    ├── Group           editing only, no map meaning
+    ├── Region          name and colour; regions nest
+    │   └── Room        name, tags, notes          (region contains room)
+    │       └── Part    rectangle in v1            (room is made of parts)
+    │                   later shapes plug in here
+    └── Placed on the map
+        ├── Door        links two rooms (refers to rooms)
+        ├── Link        dashed long-distance (parking lot, not in v1)
+        ├── Icon        enemies, items, saves
+        └── Note        labels, sticky notes
+```
 
 In v1 every part is a rectangle. Parts of one room fuse into a single outline, and the outline's wall segments have stable ids so doors can attach to them and follow when a room is resized. A door stores the two rooms it links and where along the wall it sits.
 
@@ -215,7 +236,16 @@ Every image export can cover the whole map, the current selection or the current
 
 Omnia is a TypeScript web app that draws to a canvas and keeps all map data in one model that only commands may change.
 
-&#91;embedded content: architecture · 7 components, one-way edits\]
+**Diagram (architecture, text version):**
+
+```
+Interface -> Tools -> Commands -> Document model
+                                   |-> Renderer  (canvas drawing, reads model + theme)
+                                   |-> Storage   (autosave, file I/O, version migration)
+                                   '-> Export    (PNG and SVG)
+```
+
+Interface: toolbar, panels, inspector, minimap. Tools: select, room, door, icon, text. Commands: every edit is one undoable command. Document model: all map data, no drawing code. Tools issue commands, commands change the model, and everything else only reads it.
 
 The split keeps the three hard requirements cheap to meet: undo and redo (every edit is a command), reliable saving (storage reads the model and nothing else), and later shape types (only the model and renderer learn about a new part type).
 
@@ -232,7 +262,18 @@ The split keeps the three hard requirements cheap to meet: undo and redo (every 
 
 v1 is the only committed version; everything else sits in the parking lot until it is scheduled.
 
-&#91;embedded content: roadmap · v1 committed, rest parked\]
+**Diagram (roadmap, text version):**
+
+```
+v1 Foundation  --[gate: core tools solid; big map stays smooth]-->  Parking lot (not scheduled)
+
+v1 Foundation: rooms, grid, doors, icons, layers, undo, presets, saving, PNG and SVG export
+
+Parking lot: diagonal/curved/jagged edges; corridor, split and notch tools;
+custom door types and icons; dashed long-distance links; global presets, legend;
+reference image, callouts; variants and version history; PDF export;
+reachability check, random maps; other map types, engine export
+```
 
 The gate is a proposal and nothing is dated. The dashed box holds the parking-lot ideas, including those once planned as v1.1, v1.2 and v2.
 

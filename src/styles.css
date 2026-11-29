@@ -148,6 +148,12 @@ body,
 .accent {
   color: var(--accent);
 }
+.warn {
+  color: #ff5a5f;
+}
+.readonly {
+  color: var(--muted);
+}
 .times {
   color: var(--muted);
 }

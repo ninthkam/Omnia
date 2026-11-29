@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { compound, type Command } from '../../src/commands/command';
-import { setGrid, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
+import { addRooms, moveRooms, removeRooms, replaceRooms } from '../../src/commands/rooms';
+import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
 import { Editor } from '../../src/editor/editor';
 import { deepEqual } from '../../src/model/equal';
 import { createProject } from '../../src/model/project';
+import { createRoom } from '../../src/model/rooms';
 import type { Project } from '../../src/model/types';
 import { serializeProject } from '../../src/storage/serialize';
 import { rng, type Rng } from './helpers/rng';
@@ -11,7 +13,29 @@ import { rng, type Rng } from './helpers/rng';
 /** A random edit valid for `doc`, or null when it happens to be a no-op. */
 function randomCommand(r: Rng, doc: Project): Command | null {
   const sheetId = doc.sheets[0]!.id;
-  switch (r.int(0, 5)) {
+  const rooms = doc.sheets[0]!.rooms;
+  const layerId = doc.sheets[0]!.layers[1]!.id;
+  const someRooms = () => rooms.filter(() => r.bool(0.3)).map((x) => x.id);
+  switch (r.int(0, 10)) {
+    case 6:
+      return addRooms(
+        sheetId,
+        Array.from({ length: r.int(1, 3) }, () =>
+          createRoom({ x: r.int(-20, 20) * 32, y: r.int(-20, 20) * 32, width: r.int(1, 6) * 32, height: r.int(1, 6) * 32 }, layerId, 'R'),
+        ),
+      );
+    case 7:
+      return removeRooms(doc, sheetId, someRooms());
+    case 8:
+      return moveRooms(doc, sheetId, someRooms(), r.int(-4, 4) * 16, r.int(-4, 4) * 16);
+    case 9: {
+      if (rooms.length === 0) return null;
+      const room = rooms[r.int(0, rooms.length - 1)]!;
+      const part = room.parts[0]!;
+      return replaceRooms(doc, sheetId, [{ ...room, parts: [{ ...part, width: r.int(1, 8) * 32 }] }], 'Resize room');
+    }
+    case 10:
+      return setOverlapPolicy(doc, r.pick(['flag', 'block'] as const));
     case 0:
       return setGrid(doc, {
         ...(r.bool() && { cellSize: r.pick([8, 16, 24, 32, 48, 64]) }),

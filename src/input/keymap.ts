@@ -2,10 +2,40 @@
  * Keyboard shortcuts as data. Keys follow the design document's proposals and
  * can be changed here (or, later, from user settings) without touching code.
  * "Mod" means Cmd on Mac and Ctrl elsewhere.
+ *
+ * Copy, cut and paste (Mod+C, Mod+X, Mod+V) are not listed here: they use the
+ * browser's own clipboard events so Omnia can read and write the system
+ * clipboard without asking for permission (see src/main.tsx).
  */
+
+/** Actions that keep repeating while their key is held down. */
+export const REPEATING_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
+  'edit.undo',
+  'edit.redo',
+  'nudge.left',
+  'nudge.right',
+  'nudge.up',
+  'nudge.down',
+  'nudgeCell.left',
+  'nudgeCell.right',
+  'nudgeCell.up',
+  'nudgeCell.down',
+]);
 
 export type ActionId =
   | 'tool.select'
+  | 'tool.room'
+  | 'edit.delete'
+  | 'edit.selectAll'
+  | 'edit.duplicate'
+  | 'nudge.left'
+  | 'nudge.right'
+  | 'nudge.up'
+  | 'nudge.down'
+  | 'nudgeCell.left'
+  | 'nudgeCell.right'
+  | 'nudgeCell.up'
+  | 'nudgeCell.down'
   | 'edit.undo'
   | 'edit.redo'
   | 'grid.toggleVisible'
@@ -22,6 +52,18 @@ export type Keymap = KeyBinding[];
 
 export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.select', keys: ['V'] },
+  { action: 'tool.room', keys: ['R'] },
+  { action: 'edit.delete', keys: ['Delete', 'Backspace'] },
+  { action: 'edit.selectAll', keys: ['Mod+A'] },
+  { action: 'edit.duplicate', keys: ['Mod+D'] },
+  { action: 'nudge.left', keys: ['ArrowLeft'] },
+  { action: 'nudge.right', keys: ['ArrowRight'] },
+  { action: 'nudge.up', keys: ['ArrowUp'] },
+  { action: 'nudge.down', keys: ['ArrowDown'] },
+  { action: 'nudgeCell.left', keys: ['Shift+ArrowLeft'] },
+  { action: 'nudgeCell.right', keys: ['Shift+ArrowRight'] },
+  { action: 'nudgeCell.up', keys: ['Shift+ArrowUp'] },
+  { action: 'nudgeCell.down', keys: ['Shift+ArrowDown'] },
   { action: 'edit.undo', keys: ['Mod+Z'] },
   { action: 'edit.redo', keys: ['Mod+Shift+Z', 'Mod+Y'] },
   { action: 'grid.toggleVisible', keys: ['G'] },

@@ -48,6 +48,37 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-11-28 | Default grid confirmed: 32-unit cells, a major line every 4 cells, snap on at full cells | User (answered Claude Code question, step 1) |
 | 2026-11-28 | Cmd+scroll zoom on Mac is kept | User (answered Claude Code question, step 1) |
 | 2026-11-28 | Parking lot: a slideshow tutorial | User, step 1 review |
+| 2026-11-28 | The Room tool stays active after drawing so rooms can be drawn one after another; V or Esc returns to Select | User (answered Claude Code question, step 2) |
+| 2026-11-28 | Step 2 flags overlapping rooms on the map and adds the "block overlaps" setting; listing overlaps in the outliner comes with the outliner in step 4 | User (answered Claude Code question, step 2) |
+| 2026-11-28 | Snapping to other rooms' edges and corners, smart guides and distances move to step 4 with the selection tools; step 2 snaps to the grid only | User (answered Claude Code question, step 2) |
+| 2026-11-29 | In step 2 every room is drawn as one rectangle part; adding parts to a room comes in step 3 | Claude Code, step 2 |
+| 2026-11-29 | Resize handles appear only when exactly one single-part room is selected; resizing several rooms at once or multi-part rooms is left for step 3 (the design document does not say how) | Claude Code, step 2 |
+| 2026-11-29 | New rooms are named Room 1, Room 2, ... (renaming arrives in step 3) and go on the layer named Rooms; the active layer is session state until layers arrive in step 4 | Claude Code, step 2 |
+| 2026-11-29 | Rooms with no colour of their own use the theme's room colour (#5ad1ff in Neon Draft) until region colours arrive in step 3 | Claude Code, step 2 |
+| 2026-11-29 | Drawing order is the order of the sheet's room list (later rooms on top); deleting and undoing puts rooms back in their original order | Claude Code, step 2 |
+| 2026-11-29 | Selection is session state: not saved and not undoable; undo and redo drop selected rooms that no longer exist, and drawn, pasted or duplicated rooms become the selection | Claude Code, step 2 |
+| 2026-11-29 | Selection basics in step 2: click, Shift+click to add or remove, Mod+A, Esc or clicking empty space to clear; marquee selection waits for step 4 | Claude Code, step 2 |
+| 2026-11-29 | What the Select tool picks up is checked in this order: resize handles, the screen frame's label, rooms, the screen frame's border, so rooms are never hidden behind the frame | Claude Code, step 2 |
+| 2026-11-29 | A press on a room becomes a move only after the pointer travels 3 screen pixels, so clicks never nudge rooms by accident | Claude Code, step 2 |
+| 2026-11-29 | Moving snaps the grabbed room's top-left corner to the grid and moves the rest of the selection by the same amount | Claude Code, step 2 |
+| 2026-11-29 | Resizing snaps the dragged edges to the grid; edges cannot cross, and the smallest room (drawn or resized) is one snap step | Claude Code, step 2 |
+| 2026-11-29 | Arrow keys nudge by one snap step (one map unit in guide-only mode); Shift+Arrow nudges by one cell; holding an arrow key is one undo step | Claude Code, step 2 |
+| 2026-11-29 | Copy, cut and paste use the browser's clipboard events (no permission prompt) and put plain-text JSON on the system clipboard, marked omnia-clipboard with a schema version, so rooms paste between tabs and projects; clipboard data from a newer schema is ignored | Claude Code, step 2 |
+| 2026-11-29 | Pasted and duplicated rooms always get new ids; pastes cascade one cell down and right each time, the first paste after a cut goes back in place, and if that spot is off screen the paste lands in the middle of the view | Claude Code, step 2 |
+| 2026-11-29 | When pasting, layer, region and group references that do not exist on this sheet are replaced (active layer, no region, no group) | Claude Code, step 2 |
+| 2026-11-29 | Mod+D duplicates one cell down and right without touching the clipboard; Alt+drag moves a copy and leaves the original | Claude Code, step 2 |
+| 2026-11-29 | An overlap is shared area between parts of two different rooms; rooms that only share a wall do not overlap, and parts of the same room never count | Claude Code, step 2 |
+| 2026-11-29 | Overlaps show as a red area with a warning marker, dashed red outlines on both rooms, and a count in the status bar | Claude Code, step 2 |
+| 2026-11-29 | Block overlaps refuses an edit that makes a touched room overlap a room it did not overlap before; existing overlaps never block, so a room can always be moved out of one; while dragging, a refused result is tinted red and the room snaps back on release with a status-bar message | Claude Code, step 2 |
+| 2026-11-29 | Changing the overlap setting (Flag or Block) is an undoable project setting | Claude Code, step 2 |
+| 2026-11-29 | Spatial index: a hand-written uniform grid with 512-unit buckets, updated only for rooms whose data changed (unchanged rooms are the same object between versions); very large queries scan everything instead | Claude Code, step 2 |
+| 2026-11-29 | Rooms are drawn in batches of consecutive same-colour rooms with 3 px rounded corners; parts smaller than 3 screen pixels are drawn as plain fills; glow waits for the themes step | Claude Code, step 2 |
+| 2026-11-29 | With rooms selected the inspector shows the selection (name read-only until step 3, position and size in cells, a Delete button) instead of map settings | Claude Code, step 2 |
+| 2026-11-29 | Shift+1 fits the fixed map size if set, otherwise all rooms, otherwise the screen frame | Claude Code, step 2 |
+| 2026-11-29 | Esc steps back one level: cancel the gesture, then leave the Room tool, then clear the selection | Claude Code, step 2 |
+| 2026-11-29 | Stress map (development and tests only, opened with ?stress): 2,000 rooms of 4 parts each (8,000 parts) in a 50 × 40 grid of slots, 8 colours in blocks, 20 rooms pushed into a neighbour to make overlaps | Claude Code, step 2 |
+| 2026-11-29 | Frame-time tests now count input handling (pointer and wheel events) as well as drawing, against the 16.7 ms budget | Claude Code, step 2 |
+| 2026-11-29 | Playwright starts its own dev server on port 5174, so a reload in the server you are working with never interrupts a test | Claude Code, step 2 |
 
 ## Open questions
 

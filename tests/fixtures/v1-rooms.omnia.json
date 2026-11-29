@@ -1,0 +1,51 @@
+{
+  "format": "omnia-project",
+  "schemaVersion": 1,
+  "id": "project-3",
+  "name": "Rooms fixture",
+  "settings": {
+    "themeId": "neon-draft",
+    "grid": { "visible": true, "cellSize": 32, "majorEvery": 4, "style": "lines", "color": null, "opacity": null, "mode": "snap", "snapDivision": 1 },
+    "scale": { "gamePixelsPerCell": null },
+    "overlapPolicy": "flag"
+  },
+  "requirements": [],
+  "presets": [],
+  "sheets": [
+    {
+      "id": "sheet-1",
+      "name": "World",
+      "mapBounds": null,
+      "screenFrame": { "visible": true, "x": 0, "y": 0, "widthCells": 16, "heightCells": 9 },
+      "layers": [
+        { "id": "layer-reference", "name": "Reference", "visible": true, "locked": false, "opacity": 1 },
+        { "id": "layer-rooms", "name": "Rooms", "visible": true, "locked": false, "opacity": 1 },
+        { "id": "layer-doors", "name": "Doors", "visible": true, "locked": false, "opacity": 1 },
+        { "id": "layer-icons", "name": "Icons", "visible": true, "locked": false, "opacity": 1 },
+        { "id": "layer-annotations", "name": "Annotations", "visible": true, "locked": false, "opacity": 1 }
+      ],
+      "groups": [],
+      "regions": [],
+      "rooms": [
+        {
+          "id": "room-1", "name": "Room 1", "layerId": "layer-rooms", "regionId": null, "groupId": null, "color": null,
+          "parts": [{ "id": "part-1", "type": "rect", "x": 0, "y": 0, "width": 192, "height": 128 }]
+        },
+        {
+          "id": "room-2", "name": "Room 2", "layerId": "layer-rooms", "regionId": null, "groupId": null, "color": "#ffd166",
+          "parts": [{ "id": "part-2", "type": "rect", "x": 192, "y": 32, "width": 128, "height": 64 }]
+        },
+        {
+          "id": "room-3", "name": "Room 3", "layerId": "layer-rooms", "regionId": null, "groupId": null, "color": null,
+          "parts": [
+            { "id": "part-3", "type": "rect", "x": 288, "y": 64, "width": 96, "height": 96 },
+            { "id": "part-4", "type": "rect", "x": 352, "y": 128, "width": 96, "height": 64 }
+          ]
+        }
+      ],
+      "doors": [],
+      "icons": [],
+      "notes": []
+    }
+  ]
+}

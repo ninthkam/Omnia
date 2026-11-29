@@ -2,7 +2,10 @@ import { render } from 'preact';
 import { runAction } from './editor/actions';
 import { Editor } from './editor/editor';
 import { PrefsStore } from './editor/prefs';
-import { DEFAULT_KEYMAP, matchAction } from './input/keymap';
+import { removeRooms } from './commands/rooms';
+import { parseClip, serializeClip } from './editor/clipboard';
+import { placeCopies } from './editor/paste';
+import { DEFAULT_KEYMAP, matchAction, REPEATING_ACTIONS } from './input/keymap';
 import { IS_MAC, isTypingTarget } from './input/platform';
 import { createProject } from './model/project';
 import { App } from './ui/App';
@@ -11,6 +14,12 @@ import './styles.css';
 
 // Autosave and Save/Open arrive in build step 7; for now each load starts a new project.
 const editor = new Editor(createProject());
+
+// Development only: open with ?stress to load the seeded stress-test map.
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('stress')) {
+  const { generateStressMap } = await import('./dev/stressMap');
+  editor.replaceDocument(generateStressMap());
+}
 const prefs = new PrefsStore();
 let view: CanvasView | null = null;
 
@@ -22,9 +31,32 @@ window.addEventListener('keydown', (e) => {
   const action = matchAction(e, DEFAULT_KEYMAP, IS_MAC);
   if (!action) return;
   e.preventDefault();
-  // Holding a key repeats only undo and redo.
-  if (e.repeat && action !== 'edit.undo' && action !== 'edit.redo') return;
-  runAction(action, editor, view);
+  if (e.repeat && !REPEATING_ACTIONS.has(action)) return;
+  runAction(action, editor, view, e.repeat);
+});
+
+// Copy, cut and paste use the browser's clipboard events, so the system
+// clipboard works (including between tabs) without a permission prompt.
+let pasteStep = 1;
+document.addEventListener('copy', (e) => {
+  if (isTypingTarget(e.target) || editor.selection.size === 0 || !e.clipboardData) return;
+  e.clipboardData.setData('text/plain', serializeClip(editor.selectedRooms));
+  e.preventDefault();
+  pasteStep = 1;
+});
+document.addEventListener('cut', (e) => {
+  if (isTypingTarget(e.target) || editor.selection.size === 0 || !e.clipboardData || view?.tool.active) return;
+  e.clipboardData.setData('text/plain', serializeClip(editor.selectedRooms));
+  e.preventDefault();
+  editor.dispatch(removeRooms(editor.doc, editor.activeSheetId, editor.selection, 'Cut'));
+  pasteStep = 0; // the first paste after a cut goes back in place
+});
+document.addEventListener('paste', (e) => {
+  if (isTypingTarget(e.target) || !e.clipboardData || view?.tool.active) return;
+  const rooms = parseClip(e.clipboardData.getData('text/plain'));
+  if (!rooms) return;
+  e.preventDefault();
+  if (placeCopies(editor, rooms, pasteStep, view?.visibleRect() ?? null, 'Paste')) pasteStep++;
 });
 
 render(

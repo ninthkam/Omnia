@@ -16,4 +16,14 @@ export interface Theme {
   mapBounds: { outside: string; border: string };
   screenFrame: { color: string; labelColor: string; fill: string };
   cursor: { color: string };
+  room: {
+    /** Colour of rooms with no colour of their own (regions arrive in step 3). */
+    color: string;
+    fillOpacity: number;
+    outlineWidth: number;
+    cornerRadius: number;
+  };
+  selection: { color: string; handleFill: string };
+  overlap: { color: string; fillOpacity: number };
+  measure: { background: string; text: string };
 }

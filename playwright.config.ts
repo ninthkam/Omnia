@@ -5,7 +5,7 @@ export default defineConfig({
   timeout: 60_000,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:5174',
     channel: 'chrome',
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 2,
@@ -14,10 +14,12 @@ export default defineConfig({
     { name: 'e2e', testDir: 'tests/e2e' },
     { name: 'perf', testDir: 'tests/perf' },
   ],
-  // Vite allows one dev server per project, so an already running one is reused.
+  // Tests get their own dev server (port 5174) so a reload in the server you
+  // are working with never interrupts a test. Vite normally allows one dev
+  // server per project, hence --bypass-lock.
   webServer: {
-    command: 'npx vite --port 5173 --strictPort',
-    url: 'http://localhost:5173',
-    reuseExistingServer: true,
+    command: 'npx vite --port 5174 --strictPort --bypass-lock',
+    url: 'http://localhost:5174',
+    reuseExistingServer: false,
   },
 });

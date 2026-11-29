@@ -1,4 +1,4 @@
-import { setGrid, setScale, setScreenFrame, setSheetProps } from '../commands/settings';
+import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps } from '../commands/settings';
 import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { snapPoint } from '../geometry/snap';
@@ -8,6 +8,7 @@ import type { GridSettings, GridStyle, SnapDivision } from '../model/types';
 import { getTheme } from '../themes';
 import type { CanvasView } from '../view/canvasView';
 import { ColorField, NumberField, Row, Section, Segmented, SliderField, Toggle } from './fields';
+import { RoomInspector } from './RoomInspector';
 import { useSubscribe } from './useSubscribe';
 
 const DEFAULT_MAP_CELLS = { width: 128, height: 72 };
@@ -36,6 +37,14 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
   const commitGrid = (patch: Partial<GridSettings>) => editor.dispatch(setGrid(editor.doc, patch));
   const previewGrid = (patch: Partial<GridSettings>) => editor.setPreview(setGrid(editor.doc, patch));
   const mod = IS_MAC ? '⌘' : 'Ctrl';
+
+  if (editor.selection.size > 0) {
+    return (
+      <aside class="inspector" aria-label="Inspector">
+        <RoomInspector editor={editor} />
+      </aside>
+    );
+  }
 
   return (
     <aside class="inspector" aria-label="Inspector">
@@ -126,6 +135,20 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
           />
         </Row>
         <p class="hint">Hold {mod} while dragging to flip snapping.</p>
+      </Section>
+
+      <Section title="Rooms">
+        <Row label="Overlaps" hint="Flag: overlapping rooms are marked on the map. Block: edits that would make rooms overlap are refused.">
+          <Segmented
+            testId="overlap-policy"
+            value={doc.settings.overlapPolicy}
+            options={[
+              { value: 'flag', label: 'Flag' },
+              { value: 'block', label: 'Block' },
+            ]}
+            onChange={(v) => editor.dispatch(setOverlapPolicy(editor.doc, v))}
+          />
+        </Row>
       </Section>
 
       <Section title="Scale">

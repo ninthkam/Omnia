@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { moveRooms, removeRooms } from '../../src/commands/rooms';
 import { setGrid, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
 import { Editor } from '../../src/editor/editor';
 import { createProject } from '../../src/model/project';
@@ -70,6 +71,22 @@ describe('fixtures from earlier builds', () => {
       expect(parseProject(serializeProject(editor.doc)).settings.grid.cellSize).toBe(40);
     });
   }
+
+  it('v1 rooms fixture reads back rooms, parts and the overlap between rooms 2 and 3', () => {
+    const doc = parseProject(fixture('v1-rooms.omnia.json'));
+    const sheet = doc.sheets[0]!;
+    expect(sheet.rooms.map((r) => r.parts.length)).toEqual([1, 1, 2]);
+    const editor = new Editor(doc);
+    expect(editor.index.overlapPairCount).toBe(1);
+    expect(editor.index.roomAt(10, 10)?.id).toBe('room-1');
+  });
+
+  it('a project with rooms edited through commands round-trips exactly', () => {
+    const editor = new Editor(parseProject(fixture('v1-rooms.omnia.json')));
+    editor.dispatch(moveRooms(editor.doc, editor.activeSheetId, ['room-3'], 64, 0));
+    editor.dispatch(removeRooms(editor.doc, editor.activeSheetId, ['room-1']));
+    expect(parseProject(serializeProject(editor.doc))).toEqual(editor.doc);
+  });
 
   it('v1 baseline reads back the stored values', () => {
     const doc = parseProject(fixture('v1-baseline.omnia.json'));

@@ -1,7 +1,9 @@
+import type { SheetIndex } from '../editor/sheetIndex';
 import type { GridSettings, Rect, Sheet, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import { visibleWorldRect, worldToScreen, type Camera } from '../view/camera';
 import { gridLevels, lineRange, MIN_DOT_PX, MIN_LINE_PX, type GridLevel } from './gridLevels';
+import { drawBlocked, drawMeasure, drawOverlaps, drawRooms, drawSelection, type RoomLayer } from './rooms';
 
 /**
  * Everything the renderer needs. The renderer only reads: it never changes
@@ -19,9 +21,22 @@ export interface Scene {
   /** Snapped pointer position to mark, if snapping is active and the pointer is over the canvas. */
   snapMarker: Vec | null;
   frameHot: boolean;
+  index: SheetIndex;
+  selection: ReadonlySet<string>;
+  blocked: ReadonlySet<string>;
+  /** Bounds to draw resize handles around (one resizable room selected). */
+  handles: Rect | null;
+  /** Size label during a draw or resize. */
+  measure: { rect: Rect; text: string } | null;
 }
 
-export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): void {
+/** Counts from the last frame, for tests and the status bar. */
+export interface RenderResult {
+  roomsDrawn: number;
+  overlapAreasDrawn: number;
+}
+
+export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResult {
   ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = s.theme.canvas.background;
@@ -32,9 +47,27 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): void {
   const gridArea = bounds ? intersect(view, bounds) : view;
 
   if (s.grid.visible && gridArea) drawGrid(ctx, s, gridArea);
+
+  const layer: RoomLayer = {
+    index: s.index,
+    view,
+    camera: s.camera,
+    dpr: s.dpr,
+    theme: s.theme,
+    selection: s.selection,
+    blocked: s.blocked,
+    handles: s.handles,
+  };
+  const visible = drawRooms(ctx, layer);
+  const overlapAreasDrawn = drawOverlaps(ctx, layer, visible);
+  drawBlocked(ctx, layer);
+
   if (bounds) drawMapBounds(ctx, s, bounds);
   if (s.sheet.screenFrame.visible) drawScreenFrame(ctx, s);
+  drawSelection(ctx, layer);
+  if (s.measure) drawMeasure(ctx, s.measure.rect, s.measure.text, layer);
   if (s.snapMarker) drawSnapMarker(ctx, s, s.snapMarker);
+  return { roomsDrawn: visible.length, overlapAreasDrawn };
 }
 
 // -------------------------------------------------------------------- grid --

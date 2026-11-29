@@ -2,9 +2,23 @@ import type { Command } from '../commands/command';
 import { History } from '../commands/history';
 import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
-import type { Project, Sheet } from '../model/types';
+import { roomOverlapAreas } from '../model/rooms';
+import type { Project, Room, Sheet } from '../model/types';
+import { SheetIndex } from './sheetIndex';
 
 type Listener = () => void;
+
+export interface DispatchOptions {
+  /** Join the previous undo step (a held key repeating). */
+  merge?: boolean;
+  /**
+   * Rooms this edit creates or changes. When the project blocks overlaps and
+   * the edit would make any of them newly overlap another room, it is refused.
+   */
+  touched?: Iterable<string>;
+  /** Selection to set if the edit is applied. */
+  select?: Iterable<string>;
+}
 
 /**
  * The one place the document changes. Tools and UI call `dispatch` (or the
@@ -13,6 +27,9 @@ type Listener = () => void;
  *
  * A preview is a command shown live during a gesture (a drag, a slider
  * movement) but not yet recorded. `commitPreview` records it as one undo step.
+ *
+ * Session state that is not saved and not undoable also lives here: the
+ * active sheet, the active layer for new rooms, and the selection.
  */
 export class Editor {
   private committed: Project;
@@ -20,13 +37,20 @@ export class Editor {
   private preview: Command | null = null;
   private previewDoc: Project | null = null;
   private listeners = new Set<Listener>();
-  /** Session state, not saved: which sheet is being edited. */
+  private _selection: ReadonlySet<string> = new Set();
+  private _index = new SheetIndex();
+  private _notice: { text: string; at: number } | null = null;
+
   activeSheetId: string;
+  activeLayerId: string;
 
   constructor(doc: Project) {
     this.committed = deepFreeze(doc);
     this.activeSheetId = doc.sheets[0]!.id;
+    this.activeLayerId = defaultLayerId(doc.sheets[0]!);
   }
+
+  // ----------------------------------------------------------- reading --
 
   /** The last committed document (what undo and saving work from). */
   get doc(): Project {
@@ -42,14 +66,49 @@ export class Editor {
     return findSheet(this.displayDoc, this.activeSheetId);
   }
 
+  /** Spatial index and overlaps for the displayed sheet. */
+  get index(): SheetIndex {
+    return this._index.sync(this.activeSheet);
+  }
+
   get hasPreview(): boolean {
     return this.preview !== null;
   }
 
-  dispatch(command: Command | null): void {
+  get selection(): ReadonlySet<string> {
+    return this._selection;
+  }
+
+  /** Short message for the status bar (for example an edit that was blocked). */
+  get notice(): string | null {
+    if (this._notice && performance.now() - this._notice.at < 4000) return this._notice.text;
+    return null;
+  }
+
+  // ----------------------------------------------------------- editing --
+
+  /**
+   * Applies and records a command. Returns false if nothing was recorded
+   * (no command, or the edit was blocked because it would overlap rooms).
+   */
+  dispatch(command: Command | null, opts: DispatchOptions = {}): boolean {
+    const next = !command ? null : command === this.preview ? this.previewDoc! : command.apply(this.committed);
     this.clearPreview();
-    if (command) this.committed = deepFreeze(this.history.execute(this.committed, command));
+    if (!command || !next || next === this.committed) {
+      this.emit();
+      return false;
+    }
+    if (opts.touched && this.blockedByOverlap(this.committed, next, opts.touched)) {
+      this.say('Blocked: rooms would overlap (overlaps are set to Block)');
+      this.emit();
+      return false;
+    }
+    this.history.record(command, opts.merge);
+    this.committed = deepFreeze(next);
+    if (opts.select) this._selection = new Set(opts.select);
+    this.pruneSelection();
     this.emit();
+    return true;
   }
 
   /** Shows a command live without recording it. Pass null to clear. */
@@ -60,9 +119,8 @@ export class Editor {
   }
 
   /** Records the current preview as one undo step. */
-  commitPreview(): void {
-    const command = this.preview;
-    this.dispatch(command);
+  commitPreview(opts: DispatchOptions = {}): boolean {
+    return this.dispatch(this.preview, opts);
   }
 
   cancelPreview(): void {
@@ -71,15 +129,22 @@ export class Editor {
     this.emit();
   }
 
+  /** Whether applying the current preview would be refused for overlapping. */
+  previewBlocked(touched: Iterable<string>): boolean {
+    return this.previewDoc !== null && this.blockedByOverlap(this.committed, this.previewDoc, touched);
+  }
+
   undo(): void {
     this.clearPreview();
     this.committed = deepFreeze(this.history.undo(this.committed));
+    this.pruneSelection();
     this.emit();
   }
 
   redo(): void {
     this.clearPreview();
     this.committed = deepFreeze(this.history.redo(this.committed));
+    this.pruneSelection();
     this.emit();
   }
 
@@ -109,12 +174,63 @@ export class Editor {
     this.history.clear();
     this.committed = deepFreeze(doc);
     this.activeSheetId = doc.sheets[0]!.id;
+    this.activeLayerId = defaultLayerId(doc.sheets[0]!);
+    this._selection = new Set();
     this.emit();
+  }
+
+  // --------------------------------------------------------- selection --
+
+  setSelection(ids: Iterable<string>): void {
+    const next = new Set(ids);
+    if (sameSet(next, this._selection)) return;
+    this._selection = next;
+    this.emit();
+  }
+
+  /** Selected rooms that exist on the active sheet, in drawing order. */
+  get selectedRooms() {
+    const sheet = findSheet(this.committed, this.activeSheetId);
+    return sheet.rooms.filter((r) => this._selection.has(r.id));
+  }
+
+  say(text: string): void {
+    this._notice = { text, at: performance.now() };
   }
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  // ----------------------------------------------------------- private --
+
+  /**
+   * With overlaps set to Block, refuses an edit that makes a touched room
+   * overlap a room it did not overlap before. Existing overlaps never block,
+   * so a room can always be moved out of one.
+   */
+  private blockedByOverlap(before: Project, after: Project, touched: Iterable<string>): boolean {
+    if (after.settings.overlapPolicy !== 'block') return false;
+    // The shared index updates incrementally, so syncing it to `after` is cheap.
+    const index = this._index.sync(findSheet(after, this.activeSheetId));
+    let beforeById: Map<string, Room> | null = null;
+    for (const id of touched) {
+      for (const otherId of index.overlapsOf(id)) {
+        beforeById ??= new Map(findSheet(before, this.activeSheetId).rooms.map((r) => [r.id, r]));
+        const a = beforeById.get(id);
+        const b = beforeById.get(otherId);
+        if (!a || !b || roomOverlapAreas(a, b).length === 0) return true;
+      }
+    }
+    return false;
+  }
+
+  private pruneSelection(): void {
+    if (this._selection.size === 0) return;
+    const index = this.index;
+    const kept = [...this._selection].filter((id) => index.room(id));
+    if (kept.length !== this._selection.size) this._selection = new Set(kept);
   }
 
   private clearPreview(): void {
@@ -125,4 +241,15 @@ export class Editor {
   private emit(): void {
     for (const l of this.listeners) l();
   }
+}
+
+/** New rooms go on the layer named "Rooms", or the first layer. */
+function defaultLayerId(sheet: Sheet): string {
+  return (sheet.layers.find((l) => l.name === 'Rooms') ?? sheet.layers[0])!.id;
+}
+
+function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
 }

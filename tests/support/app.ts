@@ -63,3 +63,33 @@ export async function wheel(page: Page, init: Record<string, number | boolean>):
     c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init }));
   }, init);
 }
+
+/** Rooms on the active sheet as [x, y, width, height] in cells (committed document). */
+export async function roomRects(page: Page): Promise<number[][]> {
+  return page.evaluate(() => {
+    const o = (window as any).__omnia;
+    const cell = o.editor.doc.settings.grid.cellSize;
+    return o.editor.doc.sheets[0].rooms.map((r: any) => {
+      const p = r.parts[0];
+      return [p.x / cell, p.y / cell, p.width / cell, p.height / cell];
+    });
+  });
+}
+
+/** Page position of a map point given in cells (plus a small offset so it is not on a line). */
+export async function cellToPage(page: Page, cx: number, cy: number, nudge = 0): Promise<{ x: number; y: number }> {
+  return mapToPage(page, cx * 32 + nudge, cy * 32 + nudge);
+}
+
+export async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 8): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps });
+  await page.mouse.up();
+}
+
+/** Draws a room with the Room tool between two cell corners. */
+export async function drawRoom(page: Page, x0: number, y0: number, x1: number, y1: number): Promise<void> {
+  await page.keyboard.press('r');
+  await drag(page, await cellToPage(page, x0, y0, 3), await cellToPage(page, x1, y1, 3));
+}

@@ -1,5 +1,5 @@
 import { findSheet } from '../model/project';
-import type { GridSettings, Project, ScaleSettings, ScreenFrame, Sheet } from '../model/types';
+import type { GridSettings, Project, ProjectSettings, ScaleSettings, ScreenFrame, Sheet } from '../model/types';
 import type { Command, Lens } from './command';
 import { patchCommand } from './patch';
 
@@ -8,6 +8,11 @@ import { patchCommand } from './patch';
 export const gridLens: Lens<GridSettings> = {
   get: (d) => d.settings.grid,
   set: (d, grid) => ({ ...d, settings: { ...d.settings, grid } }),
+};
+
+export const settingsLens: Lens<ProjectSettings> = {
+  get: (d) => d.settings,
+  set: (d, settings) => ({ ...d, settings }),
 };
 
 export const scaleLens: Lens<ScaleSettings> = {
@@ -50,6 +55,15 @@ function labelFor<T>(labels: Partial<Record<keyof T, string>>, patch: Partial<T>
 
 export function setGrid(doc: Project, patch: Partial<GridSettings>): Command | null {
   return patchCommand(labelFor(GRID_LABELS, patch, 'Change grid settings'), gridLens, doc, patch);
+}
+
+export function setOverlapPolicy(doc: Project, overlapPolicy: ProjectSettings['overlapPolicy']): Command | null {
+  return patchCommand(
+    overlapPolicy === 'block' ? 'Block overlaps' : 'Flag overlaps',
+    settingsLens,
+    doc,
+    { overlapPolicy },
+  );
 }
 
 export function setScale(doc: Project, patch: Partial<ScaleSettings>): Command | null {

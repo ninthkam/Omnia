@@ -1,5 +1,5 @@
 import type { Editor } from '../editor/editor';
-import type { Vec } from '../model/types';
+import type { Rect, Vec } from '../model/types';
 
 export type ToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
 
@@ -16,8 +16,18 @@ export interface ToolPointer {
 export interface ToolHost {
   editor: Editor;
   snap(world: Vec, mod: boolean): Vec;
-  hitScreenFrame(screen: Vec): boolean;
+  /** Current snap step in map units (also the smallest room size). */
+  snapStep(): number;
+  /** Which part of the screen frame is under a screen point. */
+  hitFrame(screen: Vec): 'tab' | 'border' | null;
   setFrameHot(hot: boolean): void;
+  /** Map rectangle to screen rectangle. */
+  toScreenRect(r: Rect): Rect;
+  /** The selected room that shows resize handles, if any. */
+  handleTarget(): { roomId: string; bounds: Rect } | null;
+  setMeasure(m: { rect: Rect; text: string } | null): void;
+  setBlocked(ids: Iterable<string>): void;
+  sizeLabel(r: Rect): string;
 }
 
 /**

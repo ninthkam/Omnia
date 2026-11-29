@@ -1,15 +1,17 @@
 import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { inflateRect, rectContains } from '../geometry/rect';
-import { isSnapActive, snapPoint } from '../geometry/snap';
+import { isSnapActive, snapPoint, snapStep } from '../geometry/snap';
+import { isSingleRect, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
 import type { Rect, Vec } from '../model/types';
-import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect } from '../render/renderer';
+import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type RenderResult } from '../render/renderer';
 import { getTheme } from '../themes';
+import { RoomTool } from '../tools/roomTool';
 import { SelectTool } from '../tools/selectTool';
-import type { Tool, ToolHost, ToolPointer } from '../tools/tool';
-import { centreOn, fitRect, panBy, screenToWorld, worldToScreen, zoomAt, type Camera } from './camera';
+import type { Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
+import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
 
 const FRAME_GRAB_PX = 6;
 const WHEEL_GESTURE_MS = 220;
@@ -20,6 +22,7 @@ export interface ViewInfo {
   /** Pointer position in map units (snapped when snapping is active), or null when off-canvas. */
   pointer: Vec | null;
   snapActive: boolean;
+  tool: ToolId;
 }
 
 /**
@@ -29,7 +32,9 @@ export interface ViewInfo {
  */
 export class CanvasView implements ToolHost {
   camera: Camera = { x: 0, y: 0, zoom: 1 };
-  tool: Tool = new SelectTool();
+  private tools: Record<'select' | 'room', Tool> = { select: new SelectTool(), room: new RoomTool() };
+  tool: Tool = this.tools.select;
+  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0 };
 
   private ctx: CanvasRenderingContext2D;
   private width = 0;
@@ -40,6 +45,8 @@ export class CanvasView implements ToolHost {
   private modHeld = false;
   private spaceHeld = false;
   private frameHot = false;
+  private measure: { rect: Rect; text: string } | null = null;
+  private blocked: ReadonlySet<string> = new Set();
   private pan: { pointerId: number; last: Vec } | null = null;
   private toolPointerId: number | null = null;
   private lastWheel: { time: number; action: WheelAction } | null = null;
@@ -49,6 +56,8 @@ export class CanvasView implements ToolHost {
 
   private renderTimes = new Float64Array(STATS_SIZE);
   private renderCount = 0;
+  private inputTimes = new Float64Array(STATS_SIZE);
+  private inputCount = 0;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -67,16 +76,55 @@ export class CanvasView implements ToolHost {
     return snapPoint(world, this.editor.displayDoc.settings.grid, mod);
   }
 
-  hitScreenFrame(screen: Vec): boolean {
+  snapStep(): number {
+    return snapStep(this.editor.displayDoc.settings.grid);
+  }
+
+  hitFrame(screen: Vec): 'tab' | 'border' | null {
     const sheet = this.editor.activeSheet;
-    if (!sheet.screenFrame.visible) return false;
+    if (!sheet.screenFrame.visible) return null;
     const { cellSize } = this.editor.displayDoc.settings.grid;
     const r = this.toScreenRect(screenFrameRect(sheet, cellSize));
     const label = screenFrameLabel(sheet, this.editor.displayDoc.settings.scale.gamePixelsPerCell);
-    if (rectContains(frameTabRect(this.ctx, r, label), screen)) return true;
+    if (rectContains(frameTabRect(this.ctx, r, label), screen)) return 'tab';
     const outer = inflateRect(r, FRAME_GRAB_PX);
     const inner = inflateRect(r, -FRAME_GRAB_PX);
-    return rectContains(outer, screen) && !(inner.width > 0 && inner.height > 0 && rectContains(inner, screen));
+    const onBorder = rectContains(outer, screen) && !(inner.width > 0 && inner.height > 0 && rectContains(inner, screen));
+    return onBorder ? 'border' : null;
+  }
+
+  handleTarget(): { roomId: string; bounds: Rect } | null {
+    const sel = this.editor.selection;
+    if (sel.size !== 1) return null;
+    const id = sel.values().next().value as string;
+    const room = this.editor.index.room(id);
+    if (!room || !isSingleRect(room)) return null;
+    return { roomId: id, bounds: roomBounds(room)! };
+  }
+
+  setMeasure(m: { rect: Rect; text: string } | null): void {
+    this.measure = m;
+    this.requestRender();
+  }
+
+  setBlocked(ids: Iterable<string>): void {
+    this.blocked = new Set(ids);
+    this.requestRender();
+  }
+
+  sizeLabel(r: Rect): string {
+    const { grid, scale } = this.editor.displayDoc.settings;
+    const fmt = (v: number) => String(Math.round(v * 100) / 100);
+    const w = r.width / grid.cellSize;
+    const h = r.height / grid.cellSize;
+    let text = `${fmt(w)} × ${fmt(h)} cells`;
+    if (scale.gamePixelsPerCell) text += ` · ${fmt(w * scale.gamePixelsPerCell)} × ${fmt(h * scale.gamePixelsPerCell)} px`;
+    return text;
+  }
+
+  toScreenRect(r: Rect): Rect {
+    const p = worldToScreen(this.camera, r);
+    return { x: p.x, y: p.y, width: r.width * this.camera.zoom, height: r.height * this.camera.zoom };
   }
 
   setFrameHot(hot: boolean): void {
@@ -93,7 +141,25 @@ export class CanvasView implements ToolHost {
     const snapActive = isSnapActive(grid, this.modHeld);
     let pointer: Vec | null = null;
     if (this.pointerScreen) pointer = this.snap(screenToWorld(this.camera, this.pointerScreen), this.modHeld);
-    return { camera: this.camera, pointer, snapActive };
+    return { camera: this.camera, pointer, snapActive, tool: this.tool.id };
+  }
+
+  get toolId(): ToolId {
+    return this.tool.id;
+  }
+
+  /** Switches tool, abandoning any gesture in progress. */
+  setTool(id: 'select' | 'room'): void {
+    if (this.tool.id === id) return;
+    this.cancelGesture();
+    this.tool = this.tools[id];
+    this.updateCursor();
+    this.requestRender();
+  }
+
+  /** The map rectangle currently on screen. */
+  visibleRect(): Rect {
+    return visibleWorldRect(this.camera, { width: this.width, height: this.height });
   }
 
   subscribe(l: () => void): () => void {
@@ -106,11 +172,12 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
-  /** Fits the map to the window: the fixed map size if set, otherwise the screen frame. */
+  /** Fits the map to the window: the fixed map size if set, otherwise all rooms, otherwise the screen frame. */
   fitToContent(): void {
     const doc = this.editor.displayDoc;
     const sheet = this.editor.activeSheet;
-    const target: Rect = sheet.mapBounds ?? screenFrameRect(sheet, doc.settings.grid.cellSize);
+    const roomsBox = unionRects(sheet.rooms.map(roomBounds).filter((b): b is Rect => b !== null));
+    const target: Rect = sheet.mapBounds ?? roomsBox ?? screenFrameRect(sheet, doc.settings.grid.cellSize);
     this.setCamera(fitRect(target, { width: this.width, height: this.height }));
   }
 
@@ -126,16 +193,19 @@ export class CanvasView implements ToolHost {
     this.updateCursor();
   }
 
-  /** Render timings in ms for the last frames (used by performance tests). */
+  /** Drawing time per frame in ms over the last frames (used by performance tests). */
   renderStats(): { frames: number; p50: number; p95: number; max: number } {
-    const n = Math.min(this.renderCount, STATS_SIZE);
-    const times = Array.from(this.renderTimes.subarray(0, n)).sort((a, b) => a - b);
-    const at = (q: number) => (n ? times[Math.min(n - 1, Math.floor(q * n))]! : 0);
-    return { frames: this.renderCount, p50: at(0.5), p95: at(0.95), max: n ? times[n - 1]! : 0 };
+    return summarise(this.renderTimes, this.renderCount);
+  }
+
+  /** Time spent handling each pointer-move or wheel event, in ms (tool previews, index updates). */
+  inputStats(): { frames: number; p50: number; p95: number; max: number } {
+    return summarise(this.inputTimes, this.inputCount);
   }
 
   resetRenderStats(): void {
     this.renderCount = 0;
+    this.inputCount = 0;
   }
 
   requestRender(): void {
@@ -161,7 +231,7 @@ export class CanvasView implements ToolHost {
     const grid = doc.settings.grid;
     const showMarker =
       this.pointerScreen !== null && isSnapActive(grid, this.modHeld) && !this.pan && !this.spaceHeld;
-    renderScene(this.ctx, {
+    this.lastRender = renderScene(this.ctx, {
       sheet: this.editor.activeSheet,
       grid,
       gamePixelsPerCell: doc.settings.scale.gamePixelsPerCell,
@@ -172,6 +242,11 @@ export class CanvasView implements ToolHost {
       dpr: this.dpr,
       snapMarker: showMarker ? this.snap(screenToWorld(this.camera, this.pointerScreen!), this.modHeld) : null,
       frameHot: this.frameHot,
+      index: this.editor.index,
+      selection: this.editor.selection,
+      blocked: this.blocked,
+      handles: this.tool.id === 'select' ? (this.handleTarget()?.bounds ?? null) : null,
+      measure: this.measure,
     });
     this.renderTimes[this.renderCount % STATS_SIZE] = performance.now() - t0;
     this.renderCount++;
@@ -278,6 +353,17 @@ export class CanvasView implements ToolHost {
   }
 
   private onPointerMove(e: PointerEvent): void {
+    const t0 = performance.now();
+    this.handlePointerMove(e);
+    this.recordInput(t0);
+  }
+
+  private recordInput(t0: number): void {
+    this.inputTimes[this.inputCount % STATS_SIZE] = performance.now() - t0;
+    this.inputCount++;
+  }
+
+  private handlePointerMove(e: PointerEvent): void {
     const screen = this.localPoint(e);
     this.pointerScreen = screen;
     this.modHeld = isModKey(e);
@@ -305,6 +391,12 @@ export class CanvasView implements ToolHost {
   }
 
   private onWheel(e: WheelEvent): void {
+    const t0 = performance.now();
+    this.handleWheel(e);
+    this.recordInput(t0);
+  }
+
+  private handleWheel(e: WheelEvent): void {
     e.preventDefault(); // stops browser page zoom on pinch
     const now = performance.now();
     let action: WheelAction;
@@ -365,8 +457,11 @@ export class CanvasView implements ToolHost {
     this.canvas.style.cursor = cursor;
   }
 
-  private toScreenRect(r: Rect): Rect {
-    const p = worldToScreen(this.camera, r);
-    return { x: p.x, y: p.y, width: r.width * this.camera.zoom, height: r.height * this.camera.zoom };
-  }
+}
+
+function summarise(buf: Float64Array, count: number): { frames: number; p50: number; p95: number; max: number } {
+  const n = Math.min(count, STATS_SIZE);
+  const times = Array.from(buf.subarray(0, n)).sort((a, b) => a - b);
+  const at = (q: number) => (n ? times[Math.min(n - 1, Math.floor(q * n))]! : 0);
+  return { frames: count, p50: at(0.5), p95: at(0.95), max: n ? times[n - 1]! : 0 };
 }
