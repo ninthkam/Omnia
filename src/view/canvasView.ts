@@ -2,7 +2,7 @@ import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { inflateRect, rectContains } from '../geometry/rect';
 import { isSnapActive, snapPoint, snapStep } from '../geometry/snap';
-import { isSingleRect, roomBounds, unionRects } from '../model/rooms';
+import { isSingleRect, partBounds, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
 import type { Rect, Vec } from '../model/types';
@@ -34,7 +34,7 @@ export class CanvasView implements ToolHost {
   camera: Camera = { x: 0, y: 0, zoom: 1 };
   private tools: Record<'select' | 'room', Tool> = { select: new SelectTool(), room: new RoomTool() };
   tool: Tool = this.tools.select;
-  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0 };
+  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0, regionLabelsDrawn: 0, roomNamesDrawn: 0 };
 
   private ctx: CanvasRenderingContext2D;
   private width = 0;
@@ -93,13 +93,23 @@ export class CanvasView implements ToolHost {
     return onBorder ? 'border' : null;
   }
 
-  handleTarget(): { roomId: string; bounds: Rect } | null {
-    const sel = this.editor.selection;
+  handleTarget(): { roomId: string; partId: string; bounds: Rect } | null {
+    const { editor } = this;
+    const ctx = editor.context;
+    if (ctx.kind === 'parts') {
+      if (editor.partSelection.size !== 1) return null;
+      const room = editor.index.room(ctx.roomId);
+      const partId = editor.partSelection.values().next().value as string;
+      const part = room?.parts.find((p) => p.id === partId);
+      const b = part && partBounds(part);
+      return b ? { roomId: ctx.roomId, partId, bounds: b } : null;
+    }
+    const sel = editor.selection;
     if (sel.size !== 1) return null;
     const id = sel.values().next().value as string;
-    const room = this.editor.index.room(id);
+    const room = editor.index.room(id);
     if (!room || !isSingleRect(room)) return null;
-    return { roomId: id, bounds: roomBounds(room)! };
+    return { roomId: id, partId: room.parts[0]!.id, bounds: roomBounds(room)! };
   }
 
   setMeasure(m: { rect: Rect; text: string } | null): void {
@@ -244,6 +254,9 @@ export class CanvasView implements ToolHost {
       frameHot: this.frameHot,
       index: this.editor.index,
       selection: this.editor.selection,
+      partSelection: this.editor.partSelection,
+      context: this.editor.context,
+      showRoomNames: doc.settings.showRoomNames,
       blocked: this.blocked,
       handles: this.tool.id === 'select' ? (this.handleTarget()?.bounds ?? null) : null,
       measure: this.measure,

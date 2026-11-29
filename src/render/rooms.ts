@@ -1,11 +1,14 @@
+import type { EditContext } from '../editor/editor';
 import type { SheetIndex } from '../editor/sheetIndex';
 import { HANDLE_SIZE, handlePoints } from '../geometry/handles';
-import { partBounds, roomBounds, roomOverlapAreas } from '../model/rooms';
-import type { Rect, Room } from '../model/types';
+import type { Outline } from '../geometry/outline';
+import { roomOutline } from '../geometry/roomOutline';
+import { partBounds, roomBounds, roomOverlapAreas, unionRects } from '../model/rooms';
+import type { Rect, Room, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
 
-/** Parts smaller than this on screen (both sides) are drawn as plain fills. */
+/** Rooms smaller than this on screen (both sides) are drawn as plain fills. */
 const TINY_PX = 3;
 
 export interface RoomLayer {
@@ -14,74 +17,109 @@ export interface RoomLayer {
   view: Rect;
   camera: Camera;
   dpr: number;
+  width: number;
+  height: number;
   theme: Theme;
   selection: ReadonlySet<string>;
+  partSelection: ReadonlySet<string>;
+  context: EditContext;
   /** Rooms in a gesture that would be refused (overlaps set to Block). */
   blocked: ReadonlySet<string>;
   /** Bounds (map units) to draw resize handles around, or null. */
   handles: Rect | null;
+  showRoomNames: boolean;
+}
+
+function px(v: number, dpr: number): number {
+  return Math.round(v * dpr) / dpr;
 }
 
 function toScreen(cam: Camera, r: Rect, dpr: number): Rect {
   // Snap edges to device pixels so outlines stay crisp.
-  const x0 = Math.round((r.x - cam.x) * cam.zoom * dpr) / dpr;
-  const y0 = Math.round((r.y - cam.y) * cam.zoom * dpr) / dpr;
-  const x1 = Math.round((r.x + r.width - cam.x) * cam.zoom * dpr) / dpr;
-  const y1 = Math.round((r.y + r.height - cam.y) * cam.zoom * dpr) / dpr;
+  const x0 = px((r.x - cam.x) * cam.zoom, dpr);
+  const y0 = px((r.y - cam.y) * cam.zoom, dpr);
+  const x1 = px((r.x + r.width - cam.x) * cam.zoom, dpr);
+  const y1 = px((r.y + r.height - cam.y) * cam.zoom, dpr);
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-export function roomColor(room: Room, theme: Theme): string {
-  return room.color ?? theme.room.color;
+/** Adds a room's outline loops to a path, with rounded corners. */
+function addOutline(path: Path2D, outline: Outline, cam: Camera, dpr: number, radius: number): void {
+  for (const loop of outline.loops) {
+    const pts: Vec[] = loop.points.map((p) => ({ x: px((p.x - cam.x) * cam.zoom, dpr), y: px((p.y - cam.y) * cam.zoom, dpr) }));
+    const n = pts.length;
+    if (n < 3) continue;
+    if (radius < 0.75) {
+      path.moveTo(pts[0]!.x, pts[0]!.y);
+      for (let i = 1; i < n; i++) path.lineTo(pts[i]!.x, pts[i]!.y);
+      path.closePath();
+      continue;
+    }
+    const last = pts[n - 1]!;
+    const first = pts[0]!;
+    path.moveTo((last.x + first.x) / 2, (last.y + first.y) / 2);
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i + n - 1) % n]!;
+      const cur = pts[i]!;
+      const next = pts[(i + 1) % n]!;
+      const r = Math.min(radius, Math.hypot(cur.x - prev.x, cur.y - prev.y) / 2, Math.hypot(next.x - cur.x, next.y - cur.y) / 2);
+      path.arcTo(cur.x, cur.y, next.x, next.y, r);
+    }
+    path.closePath();
+  }
+}
+
+function roomColor(L: RoomLayer, room: Room): string {
+  return L.index.roomColor(room, L.theme.room.color);
 }
 
 /** Draws visible rooms in order, batching consecutive rooms of one colour into one path. */
 export function drawRooms(ctx: CanvasRenderingContext2D, L: RoomLayer): Room[] {
   const rooms = L.index.roomsIn(L.view);
-  const { theme, camera, dpr } = L;
-  const radius = theme.room.cornerRadius;
+  drawRoomList(ctx, L, rooms);
+  return rooms;
+}
+
+function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]): void {
+  const { theme, camera, dpr, index } = L;
   let i = 0;
   while (i < rooms.length) {
-    const color = roomColor(rooms[i]!, theme);
-    let j = i;
-    const outline = new Path2D();
+    const color = roomColor(L, rooms[i]!);
+    const shapes = new Path2D();
     const tiny = new Path2D();
-    let hasOutline = false;
+    let hasShapes = false;
     let hasTiny = false;
-    while (j < rooms.length && roomColor(rooms[j]!, theme) === color) {
-      for (const part of rooms[j]!.parts) {
-        const b = partBounds(part);
-        if (!b) continue;
-        const s = toScreen(camera, b, dpr);
-        if (s.width < TINY_PX && s.height < TINY_PX) {
-          tiny.rect(s.x, s.y, Math.max(s.width, 1 / dpr), Math.max(s.height, 1 / dpr));
-          hasTiny = true;
-        } else {
-          const r = Math.min(radius, s.width / 4, s.height / 4);
-          if (r >= 1) outline.roundRect(s.x, s.y, s.width, s.height, r);
-          else outline.rect(s.x, s.y, s.width, s.height);
-          hasOutline = true;
-        }
+    while (i < rooms.length && roomColor(L, rooms[i]!) === color) {
+      const room = rooms[i]!;
+      const b = index.rooms.boundsOf(room.id) ?? roomBounds(room);
+      i++;
+      if (!b) continue;
+      const s = toScreen(camera, b, dpr);
+      if (s.width < TINY_PX && s.height < TINY_PX) {
+        tiny.rect(s.x, s.y, Math.max(s.width, 1 / dpr), Math.max(s.height, 1 / dpr));
+        hasTiny = true;
+      } else {
+        const r = Math.min(theme.room.cornerRadius, Math.min(s.width, s.height) / 4);
+        addOutline(shapes, roomOutline(room), camera, dpr, r);
+        hasShapes = true;
       }
-      j++;
     }
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
-    if (hasOutline) {
+    if (hasShapes) {
       ctx.globalAlpha = theme.room.fillOpacity;
-      ctx.fill(outline);
+      ctx.fill(shapes, 'evenodd');
       ctx.globalAlpha = 1;
       ctx.lineWidth = theme.room.outlineWidth;
-      ctx.stroke(outline);
+      ctx.lineJoin = 'round';
+      ctx.stroke(shapes);
     }
     if (hasTiny) {
       ctx.globalAlpha = Math.min(1, theme.room.fillOpacity * 2.5);
       ctx.fill(tiny);
       ctx.globalAlpha = 1;
     }
-    i = j;
   }
-  return rooms;
 }
 
 /**
@@ -98,13 +136,7 @@ export function drawOverlaps(ctx: CanvasRenderingContext2D, L: RoomLayer, visibl
   for (const room of visible) {
     const others = index.overlapsOf(room.id);
     if (others.size === 0) continue;
-    for (const part of room.parts) {
-      const b = partBounds(part);
-      if (b) {
-        const s = toScreen(camera, b, dpr);
-        outlines.rect(s.x, s.y, s.width, s.height);
-      }
-    }
+    addOutline(outlines, roomOutline(room), camera, dpr, 0);
     for (const otherId of others) {
       // Each pair once: draw it from the room that comes first in drawing order.
       if (index.zOf(otherId) < index.zOf(room.id)) continue;
@@ -151,32 +183,56 @@ export function drawBlocked(ctx: CanvasRenderingContext2D, L: RoomLayer): void {
   const p = new Path2D();
   for (const id of L.blocked) {
     const room = L.index.room(id);
-    if (!room) continue;
-    for (const part of room.parts) {
-      const b = partBounds(part);
-      if (b) {
-        const s = toScreen(L.camera, b, L.dpr);
-        p.rect(s.x, s.y, s.width, s.height);
-      }
-    }
+    if (room) addOutline(p, roomOutline(room), L.camera, L.dpr, 0);
   }
   ctx.fillStyle = L.theme.overlap.color;
   ctx.globalAlpha = 0.3;
-  ctx.fill(p);
+  ctx.fill(p, 'evenodd');
   ctx.globalAlpha = 1;
   ctx.strokeStyle = L.theme.overlap.color;
   ctx.lineWidth = 2.5;
   ctx.stroke(p);
 }
 
+/**
+ * Part editing: everything else is dimmed, the room is drawn again on top,
+ * and each part's own rectangle is shown dashed (selected parts solid).
+ */
+export function drawPartEditing(ctx: CanvasRenderingContext2D, L: RoomLayer): void {
+  if (L.context.kind !== 'parts') return;
+  const room = L.index.room(L.context.roomId);
+  if (!room) return;
+  ctx.globalAlpha = L.theme.partEdit.dimOthers;
+  ctx.fillStyle = L.theme.canvas.background;
+  ctx.fillRect(0, 0, L.width, L.height);
+  ctx.globalAlpha = 1;
+  drawRoomList(ctx, L, [room]);
+  const dashed = new Path2D();
+  const solid = new Path2D();
+  for (const part of room.parts) {
+    const b = partBounds(part);
+    if (!b) continue;
+    const s = toScreen(L.camera, b, L.dpr);
+    (L.partSelection.has(part.id) ? solid : dashed).rect(s.x + 0.5, s.y + 0.5, s.width - 1, s.height - 1);
+  }
+  ctx.strokeStyle = L.theme.partEdit.color;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 3]);
+  ctx.stroke(dashed);
+  ctx.setLineDash([]);
+  ctx.lineWidth = 1.5;
+  ctx.stroke(solid);
+}
+
 export function drawSelection(ctx: CanvasRenderingContext2D, L: RoomLayer): void {
-  const { theme, camera, dpr } = L;
-  if (L.selection.size > 0) {
+  const { theme, camera, dpr, index, context } = L;
+  if (context.kind !== 'parts' && L.selection.size > 0) {
     const p = new Path2D();
+    const boxes: Rect[] = [];
     for (const id of L.selection) {
-      const room = L.index.room(id);
-      const b = room && roomBounds(room);
+      const b = index.rooms.boundsOf(id);
       if (!b) continue;
+      boxes.push(b);
       const s = toScreen(camera, b, dpr);
       // Offset by half a pixel so a 1px line sits on device pixels.
       p.rect(s.x - 2.5, s.y - 2.5, s.width + 5, s.height + 5);
@@ -184,6 +240,20 @@ export function drawSelection(ctx: CanvasRenderingContext2D, L: RoomLayer): void
     ctx.strokeStyle = theme.selection.color;
     ctx.lineWidth = 1;
     ctx.stroke(p);
+    // A selected group gets a dashed box around all of it.
+    const first = index.room(L.selection.values().next().value as string);
+    const groupId = first?.groupId;
+    if (context.kind === 'map' && groupId && index.groupMembers(groupId).length === L.selection.size) {
+      drawDashedBox(ctx, L, unionRects(boxes)!, 6);
+    }
+  }
+  if (context.kind === 'group') {
+    const boxes = index
+      .groupMembers(context.groupId)
+      .map((id) => index.rooms.boundsOf(id))
+      .filter((b): b is Rect => b !== undefined);
+    const u = unionRects(boxes);
+    if (u) drawDashedBox(ctx, L, u, 10);
   }
   if (L.handles) {
     const s = toScreen(camera, L.handles, dpr);
@@ -196,6 +266,111 @@ export function drawSelection(ctx: CanvasRenderingContext2D, L: RoomLayer): void
       ctx.strokeRect(h.x - half, h.y - half, HANDLE_SIZE, HANDLE_SIZE);
     }
   }
+}
+
+function drawDashedBox(ctx: CanvasRenderingContext2D, L: RoomLayer, r: Rect, pad: number): void {
+  const s = toScreen(L.camera, r, L.dpr);
+  ctx.strokeStyle = L.theme.selection.color;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(s.x - pad + 0.5, s.y - pad + 0.5, s.width + pad * 2, s.height + pad * 2);
+  ctx.setLineDash([]);
+}
+
+// ------------------------------------------------------------------ labels --
+
+/** A region whose subregions are labelled hands its title over to them at this share of the view width. */
+const HANDOVER = 0.9;
+
+/**
+ * Titles show one level at a time. A region's title shows when it is wide
+ * enough for its text and at least 8% of the view, and its parent (if any)
+ * already fills more than 90% of the view. A region whose subregions have
+ * rooms hands over to them at 90% of the view; a region without subregions
+ * keeps its title up to 1.6 views wide. Zoomed out you see the main regions;
+ * zoomed in, their subregions, never both on top of each other.
+ */
+export function regionLabelVisible(
+  screenWidth: number,
+  textWidth: number,
+  viewWidth: number,
+  hasLabelledChildren = false,
+  parentScreenWidth: number | null = null,
+): boolean {
+  if (parentScreenWidth !== null && parentScreenWidth <= viewWidth * HANDOVER) return false;
+  const max = viewWidth * (hasLabelledChildren ? HANDOVER : 1.6);
+  return screenWidth >= textWidth + 24 && screenWidth >= viewWidth * 0.08 && screenWidth <= max;
+}
+
+export function drawRegionLabels(ctx: CanvasRenderingContext2D, L: RoomLayer): number {
+  const { index, theme, camera, dpr } = L;
+  const sizes = theme.labels.regionSizes;
+  let drawn = 0;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const layout = index.regionLayout();
+  const parentsWithChildren = new Set<string>();
+  for (const id of layout.keys()) {
+    const parent = index.region(id)?.parentId;
+    if (parent && layout.has(parent)) parentsWithChildren.add(parent);
+  }
+  for (const [id, info] of layout) {
+    const s = toScreen(camera, info.bounds, dpr);
+    if (s.x > L.width || s.y > L.height || s.x + s.width < 0 || s.y + s.height < 0) continue;
+    const region = index.region(id);
+    if (!region) continue;
+    const size = sizes[Math.min(info.depth, sizes.length - 1)]!;
+    const text = region.name.toUpperCase();
+    ctx.font = theme.labels.regionFont.replace('{size}', String(size));
+    ctx.letterSpacing = '0.08em';
+    const w = ctx.measureText(text).width;
+    const parentInfo = region.parentId ? layout.get(region.parentId) : undefined;
+    const parentWidth = parentInfo ? parentInfo.bounds.width * camera.zoom : null;
+    if (!regionLabelVisible(s.width, w, L.width, parentsWithChildren.has(id), parentWidth)) continue;
+    const x = s.x + s.width / 2;
+    const y = s.y + s.height / 2;
+    ctx.strokeStyle = theme.labels.regionHalo;
+    ctx.lineWidth = 5;
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = index.regionColor(id, theme.room.color);
+    ctx.fillText(text, x, y);
+    drawn++;
+  }
+  ctx.letterSpacing = '0px';
+  ctx.textAlign = 'start';
+  return drawn;
+}
+
+/** Room names sit in the middle of the room's largest part, when they fit. */
+export function drawRoomNames(ctx: CanvasRenderingContext2D, L: RoomLayer, visible: Room[]): number {
+  if (!L.showRoomNames) return 0;
+  const { theme, camera, dpr, index } = L;
+  const size = theme.labels.roomSize;
+  ctx.font = theme.labels.roomFont.replace('{size}', String(size));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = theme.labels.roomColor;
+  let drawn = 0;
+  for (const room of visible) {
+    if (!room.name) continue;
+    const b = index.rooms.boundsOf(room.id);
+    if (!b || b.width * camera.zoom < room.name.length * size * 0.45 + 10 || b.height * camera.zoom < size + 8) continue;
+    let best: Rect | null = null;
+    for (const part of room.parts) {
+      const pb = partBounds(part);
+      if (pb && (!best || pb.width * pb.height > best.width * best.height)) best = pb;
+    }
+    if (!best) continue;
+    const s = toScreen(camera, best, dpr);
+    if (s.height < size + 8) continue;
+    const w = ctx.measureText(room.name).width;
+    if (w + 10 > s.width) continue;
+    ctx.fillText(room.name, s.x + s.width / 2, s.y + s.height / 2);
+    drawn++;
+  }
+  ctx.textAlign = 'start';
+  return drawn;
 }
 
 /** Size label shown while drawing or resizing, e.g. "6 × 4 cells". */

@@ -1,6 +1,7 @@
-import type { Project, Room, Sheet } from '../model/types';
+import type { Group, Project, Region, Room, Sheet } from '../model/types';
 import { translateRoom } from '../model/rooms';
-import type { Command } from './command';
+import { compound, type Command } from './command';
+import { patchCommand } from './patch';
 import { sheetLens } from './settings';
 
 /**
@@ -23,6 +24,7 @@ export function addRooms(sheetId: string, rooms: Room[], label = rooms.length ==
   };
 }
 
+/** Removes rooms; any group left with no rooms is removed too, in the same undo step. */
 export function removeRooms(doc: Project, sheetId: string, ids: Iterable<string>, label = 'Delete'): Command | null {
   const idSet = new Set(ids);
   const sheet = sheetLens(sheetId).get(doc);
@@ -31,7 +33,7 @@ export function removeRooms(doc: Project, sheetId: string, ids: Iterable<string>
     if (idSet.has(room.id)) removed.push({ index, room });
   });
   if (removed.length === 0) return null;
-  return {
+  const core: Command = {
     label,
     apply: (d) => updateSheet(d, sheetId, (s) => ({ ...s, rooms: s.rooms.filter((r) => !idSet.has(r.id)) })),
     revert: (d) =>
@@ -41,6 +43,44 @@ export function removeRooms(doc: Project, sheetId: string, ids: Iterable<string>
         return { ...s, rooms };
       }),
   };
+  const touchedGroups = new Set(removed.map((r) => r.room.groupId).filter((g): g is string => g !== null));
+  const emptied = [...touchedGroups].filter((g) => !sheet.rooms.some((r) => r.groupId === g && !idSet.has(r.id)));
+  if (emptied.length === 0) return core;
+  const cleanup = setSheetList(doc, sheetId, 'groups', sheet.groups.filter((g) => !emptied.includes(g.id)), label);
+  return cleanup ? compound(label, [core, cleanup]) : core;
+}
+
+/**
+ * Replaces one of a sheet's small lists (regions or groups) as a whole,
+ * remembering the previous list for undo.
+ */
+export function setSheetList<K extends 'regions' | 'groups'>(
+  doc: Project,
+  sheetId: string,
+  key: K,
+  next: K extends 'regions' ? Region[] : Group[],
+  label: string,
+): Command | null {
+  return patchCommand(label, sheetLens(sheetId), doc, { [key]: next } as Partial<Sheet>);
+}
+
+/** Sets the same properties on several rooms (name, colour, region, group, tags, notes). */
+export function setRoomProps(
+  doc: Project,
+  sheetId: string,
+  ids: Iterable<string>,
+  patch: Partial<Pick<Room, 'name' | 'color' | 'regionId' | 'groupId' | 'tags' | 'notes'>>,
+  label: string,
+): Command | null {
+  const idSet = new Set(ids);
+  const next = sheetLens(sheetId)
+    .get(doc)
+    .rooms.filter((r) => idSet.has(r.id))
+    .map((r) => {
+      const changed = Object.entries(patch).some(([k, v]) => JSON.stringify(r[k as keyof Room]) !== JSON.stringify(v));
+      return changed ? { ...r, ...patch } : r;
+    });
+  return replaceRooms(doc, sheetId, next, label);
 }
 
 /**

@@ -6,7 +6,7 @@ import { setGrid, setScale, setScreenFrame, setSheetProps } from '../../src/comm
 import { Editor } from '../../src/editor/editor';
 import { createProject } from '../../src/model/project';
 import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
-import { migrate, ProjectFileError, type RawProject } from '../../src/storage/migrate';
+import { MIGRATIONS, migrate, ProjectFileError, type RawProject } from '../../src/storage/migrate';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 
 const FIXTURES = join(__dirname, '..', 'fixtures');
@@ -48,7 +48,7 @@ describe('save then reopen', () => {
 
   it('the file is human-readable JSON with format and schemaVersion first', () => {
     const text = serializeProject(createProject());
-    expect(text.startsWith('{\n  "format": "omnia-project",\n  "schemaVersion": 1,')).toBe(true);
+    expect(text.startsWith(`{\n  "format": "omnia-project",\n  "schemaVersion": ${CURRENT_SCHEMA_VERSION},`)).toBe(true);
   });
 });
 
@@ -86,6 +86,35 @@ describe('fixtures from earlier builds', () => {
     editor.dispatch(moveRooms(editor.doc, editor.activeSheetId, ['room-3'], 64, 0));
     editor.dispatch(removeRooms(editor.doc, editor.activeSheetId, ['room-1']));
     expect(parseProject(serializeProject(editor.doc))).toEqual(editor.doc);
+  });
+
+  it('v1 files gain empty tags and notes on every room when upgraded to v2', () => {
+    const doc = parseProject(fixture('v1-rooms.omnia.json'));
+    for (const room of doc.sheets[0]!.rooms) {
+      expect(room.tags).toEqual([]);
+      expect(room.notes).toBe('');
+    }
+  });
+
+  it('the v1 to v2 migration changes only rooms and keeps unknown fields', () => {
+    const raw = JSON.parse(fixture('v1-unknown-fields.omnia.json'));
+    const out = MIGRATIONS[1]!(raw) as any;
+    expect(out.futureTopLevel).toEqual(raw.futureTopLevel);
+    expect(out.sheets[0].futureLinks).toEqual(raw.sheets[0].futureLinks);
+    expect(out.sheets[0].rooms[0].futureRoomField).toEqual({ music: 'theme-2' });
+    expect(out.sheets[0].rooms[0].tags).toEqual([]);
+    expect(raw.sheets[0].rooms[0].tags).toBeUndefined(); // the input is not changed
+  });
+
+  it('v2 baseline keeps regions, groups, multi-part rooms, tags and notes', () => {
+    const doc = parseProject(fixture('v2-baseline.omnia.json'));
+    const sheet = doc.sheets[0]!;
+    expect(sheet.regions.map((r) => r.name)).toEqual(['Forest', 'Upper Forest']);
+    expect(sheet.groups.map((g) => g.name)).toEqual(['Group 1']);
+    expect(sheet.rooms[0]!.tags).toEqual(['boss', 'save']);
+    expect(sheet.rooms[0]!.notes).toBe('Arena with a save bench nearby.');
+    expect(sheet.rooms[0]!.parts).toHaveLength(2);
+    expect(parseProject(serializeProject(doc))).toEqual(doc);
   });
 
   it('v1 baseline reads back the stored values', () => {

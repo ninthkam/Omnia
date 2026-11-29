@@ -136,7 +136,7 @@ test.describe('selecting, moving and resizing', () => {
   test('inspector edits position and size in cells', async ({ page }) => {
     const p = await cellToPage(page, 2, 2);
     await page.mouse.click(p.x, p.y);
-    await expect(page.getByTestId('room-name')).toHaveText('Room 1');
+    await expect(page.getByTestId('room-name')).toHaveValue('Room 1');
     await page.getByTestId('room-x').fill('10');
     await page.getByTestId('room-x').press('Enter');
     await page.getByTestId('room-w').fill('6');

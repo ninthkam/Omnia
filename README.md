@@ -21,7 +21,7 @@ npm run dev          # http://localhost:5173
 ```
 
 Open http://localhost:5173/?stress to load the seeded stress-test map
-(2,000 rooms, 8,000 parts). Development builds only.
+(2,000 rooms, 8,000 parts, 5 areas × 5 zones). Development builds only.
 
 ## Tests
 
@@ -40,12 +40,12 @@ npm run test:all     # type check + all of the above
 | `src/commands` | Undoable commands and the undo/redo history. The only way the document changes. |
 | `src/editor` | The Editor (document, previews, dispatch, selection), sheet index and overlaps, keymap actions, clipboard, paste, app preferences. |
 | `src/storage` | Save format: serialise, open, migrate older files, keep unknown fields. |
-| `src/geometry` | Snapping, rectangle maths, resize handles, the spatial index. |
+| `src/geometry` | Snapping, rectangle maths, resize handles, the spatial index, outline fusing. |
 | `src/view` | Camera (pan/zoom) and the canvas view that turns input into camera moves and tool gestures. |
 | `src/render` | Canvas renderer. Reads the model, never changes it. |
 | `src/tools` | Tools (Select, Room). Gestures preview live and commit one command. |
 | `src/dev` | Development-only helpers: the seeded stress-map generator. |
 | `src/input` | Keymap data, wheel/trackpad handling, platform helpers. |
 | `src/themes` | Themes as data (Neon Draft). |
-| `src/ui` | Preact panels: toolbar, inspector, status bar. |
+| `src/ui` | Preact panels: toolbar, regions panel, inspector, status bar. |
 | `tests/fixtures` | Frozen project files from each schema version. Never edit them. |

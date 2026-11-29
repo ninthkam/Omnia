@@ -153,3 +153,142 @@ export function ColorField(props: {
     </span>
   );
 }
+
+/** Text that commits when you press Enter or leave the field; Esc puts it back. */
+export function TextField(props: { value: string; placeholder?: string; testId?: string; onCommit: (v: string) => void }) {
+  return (
+    <input
+      type="text"
+      class="text-field"
+      data-testid={props.testId}
+      value={props.value}
+      placeholder={props.placeholder}
+      onKeyDown={(e) => {
+        const el = e.currentTarget as HTMLInputElement;
+        if (e.key === 'Enter') el.blur();
+        if (e.key === 'Escape') {
+          el.value = props.value;
+          el.blur();
+        }
+      }}
+      onChange={(e) => {
+        const v = (e.currentTarget as HTMLInputElement).value.trim();
+        if (v !== props.value) props.onCommit(v);
+      }}
+    />
+  );
+}
+
+/** Multi-line notes; commits when you leave the field. */
+export function TextArea(props: { value: string; placeholder?: string; testId?: string; onCommit: (v: string) => void }) {
+  return (
+    <textarea
+      class="text-area"
+      rows={3}
+      data-testid={props.testId}
+      value={props.value}
+      placeholder={props.placeholder}
+      onChange={(e) => {
+        const v = (e.currentTarget as HTMLTextAreaElement).value;
+        if (v !== props.value) props.onCommit(v);
+      }}
+    />
+  );
+}
+
+/** Tags as chips: type and press Enter (or comma) to add, × to remove. */
+export function TagsField(props: { tags: string[]; testId?: string; onCommit: (tags: string[]) => void }) {
+  const add = (el: HTMLInputElement) => {
+    const extra = el.value
+      .split(',')
+      .map((t) => t.trim())
+      .filter((t) => t && !props.tags.includes(t));
+    el.value = '';
+    if (extra.length) props.onCommit([...props.tags, ...extra]);
+  };
+  return (
+    <span class="tags-field" data-testid={props.testId}>
+      {props.tags.map((t) => (
+        <span class="tag">
+          {t}
+          <button type="button" class="tag-x" title={`Remove ${t}`} onClick={() => props.onCommit(props.tags.filter((x) => x !== t))}>
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        type="text"
+        class="tag-input"
+        placeholder="add tag"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ',') {
+            e.preventDefault();
+            add(e.currentTarget as HTMLInputElement);
+          }
+        }}
+        onBlur={(e) => add(e.currentTarget as HTMLInputElement)}
+      />
+    </span>
+  );
+}
+
+/**
+ * Colour with the theme's palette as swatches, a picker for any colour and a
+ * hex box. `inheritedLabel` names what an unset colour falls back to.
+ */
+export function PaletteColorField(props: {
+  value: string | null;
+  shown: string;
+  palette: readonly string[];
+  inheritedLabel: string;
+  testId?: string;
+  onPreview: (v: string) => void;
+  onCommit: (v: string | null) => void;
+  onCommitPreview: () => void;
+}) {
+  return (
+    <div class="palette-field" data-testid={props.testId}>
+      <div class="swatches">
+        {props.palette.map((c) => (
+          <button
+            type="button"
+            class={`swatch ${props.value?.toLowerCase() === c.toLowerCase() ? 'on' : ''}`}
+            style={{ background: c }}
+            title={c}
+            aria-label={`Colour ${c}`}
+            onClick={() => props.onCommit(c)}
+          />
+        ))}
+      </div>
+      <div class="palette-row">
+        <input
+          type="color"
+          value={props.shown}
+          onInput={(e) => props.onPreview((e.currentTarget as HTMLInputElement).value)}
+          onChange={() => props.onCommitPreview()}
+        />
+        <input
+          type="text"
+          class="hex"
+          value={props.shown}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+          }}
+          onChange={(e) => {
+            const el = e.currentTarget as HTMLInputElement;
+            const v = el.value.trim();
+            if (/^#?[0-9a-f]{6}$/i.test(v)) props.onCommit((v.startsWith('#') ? v : `#${v}`).toLowerCase());
+            else el.value = props.shown;
+          }}
+        />
+        {props.value === null ? (
+          <span class="muted">{props.inheritedLabel}</span>
+        ) : (
+          <button type="button" class="link" onClick={() => props.onCommit(null)}>
+            use {props.inheritedLabel}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

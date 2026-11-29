@@ -1,5 +1,5 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
-import type { Room } from '../model/types';
+import type { Group, Room } from '../model/types';
 
 /**
  * What Omnia puts on the system clipboard: plain JSON text with its own
@@ -12,15 +12,17 @@ export interface ClipPayload {
   format: typeof CLIP_FORMAT;
   schemaVersion: number;
   rooms: Room[];
+  /** Groups copied whole, so pasting recreates them. */
+  groups: Group[];
 }
 
-export function serializeClip(rooms: readonly Room[]): string {
-  const payload: ClipPayload = { format: CLIP_FORMAT, schemaVersion: CURRENT_SCHEMA_VERSION, rooms: [...rooms] };
+export function serializeClip(rooms: readonly Room[], groups: readonly Group[] = []): string {
+  const payload: ClipPayload = { format: CLIP_FORMAT, schemaVersion: CURRENT_SCHEMA_VERSION, rooms: [...rooms], groups: [...groups] };
   return JSON.stringify(payload);
 }
 
-/** Returns the rooms on the clipboard, or null if it holds something else. */
-export function parseClip(text: string): Room[] | null {
+/** Returns the rooms (and whole groups) on the clipboard, or null if it holds something else. */
+export function parseClip(text: string): { rooms: Room[]; groups: Group[] } | null {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -32,8 +34,12 @@ export function parseClip(text: string): Room[] | null {
   if (d.format !== CLIP_FORMAT || typeof d.schemaVersion !== 'number') return null;
   if (d.schemaVersion > CURRENT_SCHEMA_VERSION) return null;
   if (!Array.isArray(d.rooms)) return null;
-  const rooms = d.rooms.filter(
-    (r): r is Room => !!r && typeof r === 'object' && typeof r.id === 'string' && Array.isArray(r.parts),
-  );
-  return rooms.length ? rooms : null;
+  const rooms = d.rooms
+    .filter((r): r is Room => !!r && typeof r === 'object' && typeof r.id === 'string' && Array.isArray(r.parts))
+    // Clipboard text from an older build may lack fields added since.
+    .map((r) => ({ ...r, tags: Array.isArray(r.tags) ? r.tags : [], notes: typeof r.notes === 'string' ? r.notes : '' }));
+  const groups = Array.isArray(d.groups)
+    ? d.groups.filter((g): g is Group => !!g && typeof g === 'object' && typeof g.id === 'string')
+    : [];
+  return rooms.length ? { rooms, groups } : null;
 }

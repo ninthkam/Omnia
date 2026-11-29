@@ -26,11 +26,11 @@ body,
 
 .app {
   display: grid;
-  grid-template-columns: 48px 1fr 292px;
+  grid-template-columns: 48px 220px 1fr 292px;
   grid-template-rows: 1fr 28px;
   grid-template-areas:
-    'tools stage inspector'
-    'status status status';
+    'tools regions stage inspector'
+    'status status status status';
   height: 100%;
 }
 
@@ -275,4 +275,187 @@ input[type='color'] {
 }
 .statusbar .grow {
   flex: 1;
+}
+
+/* ---------------------------------------------------------------- regions */
+.regions-panel {
+  grid-area: regions;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 10px 8px 14px;
+}
+.panel-head h2 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.icon-btn {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pad {
+  padding: 0 14px;
+}
+.region-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 8px;
+}
+.region-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  cursor: pointer;
+  user-select: none;
+}
+.region-row:hover {
+  background: var(--panel-2);
+}
+.region-row.on {
+  background: #1d2431;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+.region-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  font-size: 11px;
+}
+.region-editor {
+  padding: 8px 12px 14px;
+  border-top: 1px solid var(--line);
+}
+.row-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0;
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.btn.danger {
+  color: #ff8a8d;
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------ text fields */
+.text-field,
+.text-area,
+.select,
+.hex,
+.tag-input {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.text-field {
+  width: 150px;
+}
+.text-area {
+  width: 100%;
+  resize: vertical;
+}
+.select {
+  max-width: 160px;
+}
+.text-field:focus,
+.text-area:focus,
+.select:focus,
+.hex:focus,
+.tag-input:focus {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
+}
+.tags-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px 1px 7px;
+  border-radius: 10px;
+  background: #1d2431;
+  font-size: 12px;
+}
+.tag-x {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  padding: 0 2px;
+}
+.tag-input {
+  width: 90px;
+  padding: 2px 6px;
+}
+.palette-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.swatch {
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+}
+.swatch.on {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hex {
+  width: 78px;
+  font-variant-numeric: tabular-nums;
 }

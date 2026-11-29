@@ -1,19 +1,26 @@
-import { addRooms } from '../commands/rooms';
 import { rectsIntersect } from '../geometry/rect';
 import { snapPoint } from '../geometry/snap';
-import { cloneRooms, roomBounds, unionRects } from '../model/rooms';
-import type { Rect, Room } from '../model/types';
+import { roomBounds, unionRects } from '../model/rooms';
+import type { Group, Rect, Room } from '../model/types';
+import { addCopies, makeCopies } from './copies';
 import type { Editor } from './editor';
 
 /**
  * Places copies of rooms (from the clipboard or a duplicate) as one undo step
- * and selects them. Copies always get new ids.
+ * and selects them. Copies always get new ids; whole groups are recreated.
  *
  * `step` is how many cells to offset from the originals (0 = in place, used
  * for the first paste after a cut). If that spot is off screen, the copies
  * land in the middle of the view instead.
  */
-export function placeCopies(editor: Editor, source: readonly Room[], step: number, view: Rect | null, label: string): boolean {
+export function placeCopies(
+  editor: Editor,
+  source: readonly Room[],
+  step: number,
+  view: Rect | null,
+  label: string,
+  groups: readonly Group[] = [],
+): boolean {
   const bounds = unionRects(source.map(roomBounds).filter((b): b is Rect => b !== null));
   if (!bounds) return false;
   const { grid } = editor.doc.settings;
@@ -29,18 +36,9 @@ export function placeCopies(editor: Editor, source: readonly Room[], step: numbe
     dx = centre.x - bounds.x;
     dy = centre.y - bounds.y;
   }
-
-  // Keep references that make sense on this sheet; drop the rest.
-  const sheet = editor.activeSheet;
-  const layers = new Set(sheet.layers.map((l) => l.id));
-  const regions = new Set(sheet.regions.map((r) => r.id));
-  const groups = new Set(sheet.groups.map((g) => g.id));
-  const copies = cloneRooms(source, dx, dy).map((r) => ({
-    ...r,
-    layerId: layers.has(r.layerId) ? r.layerId : editor.activeLayerId,
-    regionId: r.regionId && regions.has(r.regionId) ? r.regionId : null,
-    groupId: r.groupId && groups.has(r.groupId) ? r.groupId : null,
-  }));
-  const ids = copies.map((r) => r.id);
-  return editor.dispatch(addRooms(editor.activeSheetId, copies, label), { touched: ids, select: ids });
+  const copies = makeCopies(editor.activeSheet, source, groups, dx, dy, editor.activeLayerId);
+  const ids = copies.rooms.map((r) => r.id);
+  // Pasting always happens on the map, outside any group or part editing.
+  editor.resetContext();
+  return editor.dispatch(addCopies(editor.doc, editor.activeSheetId, copies, label), { touched: ids, select: ids });
 }

@@ -52,6 +52,13 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
           ⚠ {overlaps === 1 ? '1 overlap' : `${overlaps} overlaps`}
         </span>
       )}
+      {editor.context.kind !== 'map' && (
+        <span class="accent" data-testid="context">
+          {editor.context.kind === 'parts'
+            ? `Editing parts of ${editor.index.room(editor.context.roomId)?.name ?? 'room'} · Esc to finish`
+            : `Inside ${editor.activeSheet.groups.find((g) => g.id === (editor.context as { groupId: string }).groupId)?.name ?? 'group'} · Esc to leave`}
+        </span>
+      )}
       <span class="grow" />
       {notice ? (
         <span class="warn" data-testid="notice">

@@ -3,6 +3,7 @@ import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { CanvasView } from '../view/canvasView';
 import { Inspector } from './Inspector';
+import { RegionsPanel } from './RegionsPanel';
 import { StatusBar } from './StatusBar';
 import { Toolbar } from './Toolbar';
 
@@ -23,6 +24,7 @@ export function App(props: { editor: Editor; prefs: PrefsStore; onView: (v: Canv
   return (
     <div class="app">
       <Toolbar editor={props.editor} view={view} />
+      <RegionsPanel editor={props.editor} />
       <main class="stage">
         <canvas ref={canvasRef} class="map-canvas" tabIndex={0} aria-label="Map canvas" data-testid="canvas" />
       </main>

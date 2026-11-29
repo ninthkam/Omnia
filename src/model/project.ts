@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   grid: DEFAULT_GRID,
   scale: DEFAULT_SCALE,
   overlapPolicy: 'flag',
+  showRoomNames: true,
 };
 
 export const DEFAULT_SCREEN_FRAME: ScreenFrame = {

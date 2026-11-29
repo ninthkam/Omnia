@@ -30,7 +30,9 @@ describe('keymap', () => {
   it('Mod is Ctrl elsewhere, and the wrong modifier does not match', () => {
     expect(matchAction(key('KeyZ', { ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe('edit.undo');
     expect(matchAction(key('KeyZ', { ctrlKey: true }), DEFAULT_KEYMAP, true)).toBeNull();
-    expect(matchAction(key('KeyG', { metaKey: true }), DEFAULT_KEYMAP, true)).toBeNull();
+    expect(matchAction(key('KeyV', { metaKey: true }), DEFAULT_KEYMAP, true)).toBeNull();
+    expect(matchAction(key('KeyG', { metaKey: true }), DEFAULT_KEYMAP, true)).toBe('edit.group');
+    expect(matchAction(key('KeyE', { metaKey: true }), DEFAULT_KEYMAP, true)).toBe('edit.merge');
   });
 
   it('formats labels per platform', () => {

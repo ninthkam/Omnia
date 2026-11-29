@@ -1,4 +1,4 @@
-import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps } from '../commands/settings';
+import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps, setShowRoomNames } from '../commands/settings';
 import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { snapPoint } from '../geometry/snap';
@@ -38,7 +38,7 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
   const previewGrid = (patch: Partial<GridSettings>) => editor.setPreview(setGrid(editor.doc, patch));
   const mod = IS_MAC ? '⌘' : 'Ctrl';
 
-  if (editor.selection.size > 0) {
+  if (editor.selection.size > 0 || editor.context.kind === 'parts') {
     return (
       <aside class="inspector" aria-label="Inspector">
         <RoomInspector editor={editor} />
@@ -147,6 +147,13 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
               { value: 'block', label: 'Block' },
             ]}
             onChange={(v) => editor.dispatch(setOverlapPolicy(editor.doc, v))}
+          />
+        </Row>
+        <Row label="Show room names">
+          <Toggle
+            testId="show-room-names"
+            checked={doc.settings.showRoomNames}
+            onChange={(v) => editor.dispatch(setShowRoomNames(editor.doc, v))}
           />
         </Row>
       </Section>

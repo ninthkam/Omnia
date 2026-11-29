@@ -79,6 +79,37 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-11-29 | Stress map (development and tests only, opened with ?stress): 2,000 rooms of 4 parts each (8,000 parts) in a 50 × 40 grid of slots, 8 colours in blocks, 20 rooms pushed into a neighbour to make overlaps | Claude Code, step 2 |
 | 2026-11-29 | Frame-time tests now count input handling (pointer and wheel events) as well as drawing, against the 16.7 ms budget | Claude Code, step 2 |
 | 2026-11-29 | Playwright starts its own dev server on port 5174, so a reload in the server you are working with never interrupts a test | Claude Code, step 2 |
+| 2026-11-29 | Shift+drag with the Room tool adds a part to the one selected room; Shift in the Select tool keeps meaning add to or remove from the selection | User (answered Claude Code question, step 3) |
+| 2026-11-29 | A room made of several parts has no room-level resize handles; its parts are resized in part-editing mode, so everything stays on the grid | User (answered Claude Code question, step 3) |
+| 2026-11-29 | Regions are edited in a small Regions panel on the left, which becomes part of the outliner in step 4 | User (answered Claude Code question, step 3) |
+| 2026-11-29 | Room names show inside rooms when they fit on screen, with a Show room names setting | User (answered Claude Code question, step 3) |
+| 2026-11-29 | The Text tool and notes (free labels and sticky notes) are built in step 6 together with icons | User (answered Claude Code question, step 3) |
+| 2026-11-29 | File format is now schema version 2: rooms gain tags (a list) and notes (text), following the data-model diagram; the 1 to 2 migration gives older rooms empty ones, and a frozen version 2 sample file was added | Claude Code, step 3 |
+| 2026-11-29 | Show room names is a project setting (saved and undoable), on by default | Claude Code, step 3 |
+| 2026-11-29 | Parts fuse into outlines with hand-written code for rectangles (the parts' edges cut the room into cells, inside cells are joined and walls traced); only this module needs replacing when diagonal or curved parts arrive; outlines are cached per room and recalculated only when the room changes | Claude Code, step 3 |
+| 2026-11-29 | Outline loops run clockwise around solid area and the other way around holes; parts touching only at a corner make separate loops; parts that do not touch make separate outlines within one room | Claude Code, step 3 |
+| 2026-11-29 | Every outline edge records which side of which part it lies on and over what span, so doors in step 5 can attach to a part side and follow resizes | Claude Code, step 3 |
+| 2026-11-29 | Outlines are drawn with 3 px rounded corners (inner and outer), filled even-odd so holes stay empty; overlap warnings and blocked previews use the same outline | Claude Code, step 3 |
+| 2026-11-29 | Merge keeps the room drawn first (lowest in drawing order) with its id, name, colour, region, group, tags and notes; the other rooms' parts join it in drawing order and those rooms are removed, all in one undo step | Claude Code, step 3 |
+| 2026-11-29 | Detach moves the selected parts (keeping their ids) into a new room drawn on top, with the same layer, region, group and colour, a new default name and empty tags and notes; detaching every part is refused | Claude Code, step 3 |
+| 2026-11-29 | Deleting a room's last part deletes the room | Claude Code, step 3 |
+| 2026-11-29 | Part editing (double-click a room, or Edit parts): other rooms are dimmed, parts show dashed edges, the selected part gets handles; the Room tool adds parts; Delete, arrows and select-all act on parts; Esc, Done or clicking outside the room ends it | Claude Code, step 3 |
+| 2026-11-29 | A double-click acts when the second press is released; if it turns into a drag it is a normal move | Claude Code, step 3 |
+| 2026-11-29 | Groups are one level deep: grouping rooms already in groups moves them to the new group, emptied groups are removed (also when their rooms are deleted), and grouping inside a group is refused | Claude Code, step 3 |
+| 2026-11-29 | On the map, clicking a grouped room selects its whole group; double-click enters the group to pick its rooms one by one; Esc steps out: part editing, then group, then map | Claude Code, step 3 |
+| 2026-11-29 | Copying a whole group pastes as a new group; copying only some rooms of a group pastes them ungrouped | Claude Code, step 3 |
+| 2026-11-29 | Deleting a region moves its subregions up to its parent and leaves its rooms without a region; a region cannot be moved inside itself or its subregions | Claude Code, step 3 |
+| 2026-11-29 | A new top-level region takes the theme palette's next unused colour; a new subregion starts with no colour of its own and inherits | Claude Code, step 3 |
+| 2026-11-29 | Room colour comes from the room, else its region, else the nearest parent region with a colour, else the theme's room colour | Claude Code, step 3 |
+| 2026-11-29 | Region titles are bold capitals centred on the bounds of the region's rooms (including nested regions), 20, 15 and 12 px by depth, with a dark halo; they show one level at a time: a region with labelled subregions hands its title to them when it is 90% of the view wide, a region without subregions keeps its title up to 1.6 views wide, and a title needs room for its text and at least 8% of the view | Claude Code, step 3 |
+| 2026-11-29 | Room names are drawn in the middle of the room's largest part when they fit | Claude Code, step 3 |
+| 2026-11-29 | The theme now holds a 10-colour region palette, label fonts and sizes, and part-editing styles | Claude Code, step 3 |
+| 2026-11-29 | The Regions panel lists regions as a tree with colour and room count; clicking one edits it below the list (name, parent, colour, add subregion, add selected rooms, select its rooms, delete) | Claude Code, step 3 |
+| 2026-11-29 | The inspector edits rooms' name, region (tree dropdown), colour (palette swatches, picker, hex, back to region colour), tags (chips), notes, position and size, and has Edit parts, Merge, Group, Ungroup and Delete buttons; with several rooms selected, shared tags are shown and adding or removing one applies to each room | Claude Code, step 3 |
+| 2026-11-29 | Mod+M (merge), Mod+G (group) and Mod+Shift+G (ungroup) are added to the keymap data | Claude Code, step 3 |
+| 2026-11-29 | The stress map now has 5 top-level areas each split into 5 coloured zones; rooms inherit their zone's colour | Claude Code, step 3 |
+| 2026-11-29 | Merge is Mod+E instead of the design's Mod+M, because Cmd+M minimises the Chrome window on macOS (checked by the project owner) | Project owner, step 3 review |
+| 2026-11-29 | A list of the rooms in each region is not added now: the step 4 outliner lists regions with their rooms nested under them, expandable | Claude Code, step 3 review |
 
 ## Open questions
 

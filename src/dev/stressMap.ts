@@ -1,6 +1,6 @@
 import { newId } from '../model/ids';
 import { createProject } from '../model/project';
-import type { Part, Project, Room } from '../model/types';
+import type { Part, Project, Region, Room } from '../model/types';
 import { rng } from './rng';
 
 /**
@@ -9,8 +9,9 @@ import { rng } from './rng';
  *
  * Rooms sit in a grid of slots so they rarely touch; each room is a main
  * rectangle plus extra rectangles attached to it (drawn as separate parts
- * until outlines merge in step 3). Blocks of slots share a colour, like
- * regions, and a few rooms are pushed into a neighbour to create overlaps.
+ * Rooms come in 5 top-level regions (one per band of rows), each split into
+ * 5 coloured subregions, and a few rooms are pushed into a neighbour to
+ * create overlaps.
  */
 export interface StressOptions {
   seed?: number;
@@ -20,7 +21,7 @@ export interface StressOptions {
   overlaps?: number;
 }
 
-const PALETTE = ['#5ad1ff', '#7cf29c', '#ffd166', '#ff8fab', '#c39bff', '#5ef0e0', '#ffa45c', '#9fb7ff'];
+const PALETTE = ['#5ad1ff', '#7cf29c', '#ffd166', '#ff8fab', '#c39bff', '#5ef0e0', '#ffa45c', '#9fb7ff', '#e8f27c', '#ff6b9e'];
 
 export function generateStressMap(opts: StressOptions = {}): Project {
   const { seed = 1, cols = 50, rows = 40, partsPerRoom = 4, overlaps = 20 } = opts;
@@ -32,6 +33,14 @@ export function generateStressMap(opts: StressOptions = {}): Project {
   const slotW = 24;
   const slotH = 16;
   const rooms: Room[] = [];
+  const regions: Region[] = [];
+  const top: string[] = [];
+  for (let band = 0; band < 5; band++) {
+    const id = newId();
+    top.push(id);
+    regions.push({ id, name: `Area ${band + 1}`, parentId: null, color: PALETTE[band % PALETTE.length]! });
+  }
+  const sub = new Map<number, string>();
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -50,14 +59,22 @@ export function generateStressMap(opts: StressOptions = {}): Project {
         const py = side === 2 ? y + h - 1 : side === 3 ? y - ph + 1 : y + r.int(0, h - ph);
         parts.push(rect(clamp(px, sx, sx + slotW - pw - 1), clamp(py, sy, sy + slotH - ph - 1), pw, ph, cell));
       }
-      const block = Math.floor(col / 10) + Math.floor(row / 8) * 5;
+      const band = Math.min(4, Math.floor((row * 5) / rows));
+      const block = band * 5 + Math.min(4, Math.floor((col * 5) / cols));
+      if (!sub.has(block)) {
+        const id = newId();
+        sub.set(block, id);
+        regions.push({ id, name: `Zone ${block + 1}`, parentId: top[band]!, color: PALETTE[(block + 3) % PALETTE.length]! });
+      }
       rooms.push({
         id: newId(),
         name: `Room ${rooms.length + 1}`,
         layerId,
-        regionId: null,
+        regionId: sub.get(block)!,
         groupId: null,
-        color: PALETTE[block % PALETTE.length]!,
+        color: null,
+        tags: [],
+        notes: '',
         parts,
       });
     }
@@ -71,7 +88,7 @@ export function generateStressMap(opts: StressOptions = {}): Project {
     rooms[idx] = { ...room, parts: room.parts.map((p) => ({ ...p, x: p.x + shift })) };
   }
 
-  return { ...project, sheets: [{ ...sheet, rooms }] };
+  return { ...project, sheets: [{ ...sheet, rooms, regions }] };
 }
 
 function rect(x: number, y: number, w: number, h: number, cell: number): Part {

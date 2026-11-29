@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { compound, type Command } from '../../src/commands/command';
-import { addRooms, moveRooms, removeRooms, replaceRooms } from '../../src/commands/rooms';
+import { groupRooms, ungroup } from '../../src/commands/groups';
+import { addPart, detachParts, mergeRooms } from '../../src/commands/parts';
+import { addRegion, createRegion, deleteRegion, updateRegion } from '../../src/commands/regions';
+import { addRooms, moveRooms, removeRooms, replaceRooms, setRoomProps } from '../../src/commands/rooms';
 import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
 import { Editor } from '../../src/editor/editor';
 import { deepEqual } from '../../src/model/equal';
@@ -16,7 +19,37 @@ function randomCommand(r: Rng, doc: Project): Command | null {
   const rooms = doc.sheets[0]!.rooms;
   const layerId = doc.sheets[0]!.layers[1]!.id;
   const someRooms = () => rooms.filter(() => r.bool(0.3)).map((x) => x.id);
-  switch (r.int(0, 10)) {
+  const regions = doc.sheets[0]!.regions;
+  const groups = doc.sheets[0]!.groups;
+  const pickRoom = () => (rooms.length ? rooms[r.int(0, rooms.length - 1)]! : null);
+  switch (r.int(0, 18)) {
+    case 11: {
+      const room = pickRoom();
+      return room ? addPart(doc, sheetId, room.id, { x: r.int(-20, 20) * 32, y: r.int(-20, 20) * 32, width: 64, height: 32 }) : null;
+    }
+    case 12:
+      return mergeRooms(doc, sheetId, someRooms())?.command ?? null;
+    case 13: {
+      const room = rooms.find((x) => x.parts.length > 1);
+      return room ? (detachParts(doc, sheetId, room.id, [room.parts[0]!.id])?.command ?? null) : null;
+    }
+    case 14: {
+      const parent = regions.length && r.bool() ? regions[r.int(0, regions.length - 1)]!.id : null;
+      return addRegion(doc, sheetId, createRegion('R', r.pick([null, '#ff0000']), parent), someRooms());
+    }
+    case 15: {
+      if (!regions.length) return null;
+      const reg = regions[r.int(0, regions.length - 1)]!;
+      return r.bool()
+        ? deleteRegion(doc, sheetId, reg.id)
+        : updateRegion(doc, sheetId, reg.id, { color: r.pick([null, '#00ff00']), name: r.pick(['A', 'B']) });
+    }
+    case 16:
+      return groupRooms(doc, sheetId, someRooms())?.command ?? null;
+    case 17:
+      return groups.length ? ungroup(doc, sheetId, [groups[0]!.id]) : null;
+    case 18:
+      return setRoomProps(doc, sheetId, someRooms(), { name: r.pick(['X', 'Y']), tags: r.pick([[], ['a'], ['a', 'b']]), notes: r.pick(['', 'n']) }, 'Props');
     case 6:
       return addRooms(
         sheetId,

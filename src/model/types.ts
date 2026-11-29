@@ -59,6 +59,8 @@ export interface ProjectSettings {
   grid: GridSettings;
   scale: ScaleSettings;
   overlapPolicy: OverlapPolicy;
+  /** Draw room names inside rooms when they fit on screen. */
+  showRoomNames: boolean;
 }
 
 // ------------------------------------------------------------------- parts --
@@ -91,16 +93,23 @@ export interface Room {
   groupId: Id | null;
   /** Colour override as #rrggbb; null inherits from the region. */
   color: string | null;
+  /** Free-form labels for finding and filtering rooms (outliner, step 4). */
+  tags: string[];
+  /** Design notes about the room. */
+  notes: string;
   parts: Part[];
 }
 
+/** A named, coloured set of rooms. Regions nest to any depth through parentId. */
 export interface Region {
   id: Id;
   name: string;
   parentId: Id | null;
+  /** Colour override as #rrggbb; null inherits from the parent region. */
   color: string | null;
 }
 
+/** Rooms that move and copy together (editing only, no map meaning). One level: groups do not nest. */
 export interface Group {
   id: Id;
   name: string;

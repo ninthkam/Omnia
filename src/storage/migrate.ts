@@ -7,11 +7,29 @@ export type RawProject = Record<string, unknown>;
  * version N + 1. A migration must change only what it needs to and leave all
  * other fields (including unknown ones) untouched.
  *
- * Version 1 is the first released layout, so there is nothing to migrate yet.
  * When the layout changes: bump CURRENT_SCHEMA_VERSION, add a migration here,
  * and freeze a sample of the old layout in tests/fixtures.
  */
-export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProject>> = {};
+export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProject>> = {
+  /** 1 -> 2 (step 3): rooms gain `tags` and `notes`. */
+  1: (data) => ({
+    ...data,
+    sheets: mapArray(data.sheets, (sheet) => ({
+      ...sheet,
+      rooms: mapArray(sheet.rooms, (room) => ({
+        ...room,
+        tags: Array.isArray(room.tags) ? room.tags : [],
+        notes: typeof room.notes === 'string' ? room.notes : '',
+      })),
+    })),
+  }),
+};
+
+/** Maps an array of objects, leaving anything that is not an array of objects untouched. */
+function mapArray(value: unknown, fn: (item: RawProject) => RawProject): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((item) => (item && typeof item === 'object' && !Array.isArray(item) ? fn(item as RawProject) : item));
+}
 
 export class ProjectFileError extends Error {
   override name = 'ProjectFileError';

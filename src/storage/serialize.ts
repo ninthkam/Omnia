@@ -38,6 +38,9 @@ function normalize(raw: RawProject): Project {
     for (const key of ['layers', 'groups', 'regions', 'rooms', 'doors', 'icons', 'notes'] as const) {
       if (!Array.isArray(sheet[key])) sheet[key] = base[key];
     }
+    sheet.rooms = (sheet.rooms as unknown[]).map((r) =>
+      isObject(r) ? { ...r, tags: Array.isArray(r.tags) ? r.tags : [], notes: typeof r.notes === 'string' ? r.notes : '' } : r,
+    );
     if (typeof sheet.id !== 'string') sheet.id = base.id;
     if (typeof sheet.name !== 'string') sheet.name = base.name;
     if (!('mapBounds' in sheet)) sheet.mapBounds = null;

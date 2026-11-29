@@ -13,4 +13,14 @@ export const NEON_DRAFT: Theme = {
   selection: { color: '#ffffff', handleFill: '#0b0d12' },
   overlap: { color: '#ff5a5f', fillOpacity: 0.45 },
   measure: { background: 'rgba(11, 13, 18, 0.9)', text: '#ffffff' },
+  regionPalette: ['#5ad1ff', '#7cf29c', '#ffd166', '#ff8fab', '#c39bff', '#5ef0e0', '#ffa45c', '#9fb7ff', '#e8f27c', '#ff6b9e'],
+  labels: {
+    regionFont: '800 {size}px system-ui, -apple-system, "Segoe UI", sans-serif',
+    regionSizes: [20, 15, 12],
+    regionHalo: 'rgba(11, 13, 18, 0.85)',
+    roomFont: '600 {size}px system-ui, -apple-system, "Segoe UI", sans-serif',
+    roomSize: 11,
+    roomColor: 'rgba(255, 255, 255, 0.82)',
+  },
+  partEdit: { color: '#ffffff', dimOthers: 0.35 },
 };

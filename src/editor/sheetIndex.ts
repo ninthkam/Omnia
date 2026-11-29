@@ -1,6 +1,7 @@
 import { SpatialIndex } from '../geometry/spatialIndex';
-import { roomBounds, roomContainsPoint, roomOverlapAreas } from '../model/rooms';
-import type { Rect, Room, Sheet } from '../model/types';
+import { depthOf, regionColor, regionMap } from '../model/regions';
+import { roomBounds, roomContainsPoint, roomOverlapAreas, unionRects } from '../model/rooms';
+import type { Rect, Region, Room, Sheet } from '../model/types';
 
 /**
  * Derived, read-only lookups over one sheet: a spatial index of rooms, each
@@ -16,14 +17,27 @@ export class SheetIndex {
   private order = new Map<string, number>();
   /** roomId -> ids of rooms it overlaps */
   private overlapPairs = new Map<string, Set<string>>();
+  private groups = new Map<string, string[]>();
+  private regionsArray: readonly Region[] | null = null;
+  private regions = new Map<string, Region>();
+  private regionColors = new Map<string, string | null>();
+  private regionInfo: Map<string, { bounds: Rect; depth: number }> | null = null;
 
   sync(sheet: Sheet): this {
     if (sheet.id !== this.sheetId) {
       this.reset();
       this.sheetId = sheet.id;
     }
+    if (sheet.regions !== this.regionsArray) {
+      this.regionsArray = sheet.regions;
+      this.regions = regionMap(sheet.regions);
+      this.regionColors = new Map(sheet.regions.map((r) => [r.id, regionColor(this.regions, r.id)]));
+      this.regionInfo = null;
+    }
     if (sheet.rooms === this.roomsArray) return this;
     this.roomsArray = sheet.rooms;
+    this.regionInfo = null;
+    this.groups.clear();
 
     const next = new Map<string, Room>();
     const changed: Room[] = [];
@@ -31,6 +45,11 @@ export class SheetIndex {
     sheet.rooms.forEach((room, i) => {
       next.set(room.id, room);
       this.order.set(room.id, i);
+      if (room.groupId) {
+        const g = this.groups.get(room.groupId);
+        if (g) g.push(room.id);
+        else this.groups.set(room.groupId, [room.id]);
+      }
       if (this.byId.get(room.id) !== room) changed.push(room);
     });
     const removed: string[] = [];
@@ -81,6 +100,53 @@ export class SheetIndex {
       }
     }
     return best;
+  }
+
+  /** Rooms in a group, in drawing order. */
+  groupMembers(groupId: string): string[] {
+    return this.groups.get(groupId) ?? [];
+  }
+
+  region(id: string): Region | undefined {
+    return this.regions.get(id);
+  }
+
+  /** The colour a room shows: its own, else its region's (inherited), else `fallback`. */
+  roomColor(room: Room, fallback: string): string {
+    return room.color ?? (room.regionId ? this.regionColors.get(room.regionId) : null) ?? fallback;
+  }
+
+  regionColor(id: string, fallback: string): string {
+    return this.regionColors.get(id) ?? fallback;
+  }
+
+  /**
+   * For every region with rooms: the bounds of its rooms and of rooms in
+   * regions nested inside it, and its nesting depth. Cached until rooms or
+   * regions change.
+   */
+  regionLayout(): ReadonlyMap<string, { bounds: Rect; depth: number }> {
+    if (this.regionInfo) return this.regionInfo;
+    const boxes = new Map<string, Rect[]>();
+    for (const room of this.byId.values()) {
+      if (!room.regionId || !this.regions.has(room.regionId)) continue;
+      const b = this.rooms.boundsOf(room.id);
+      if (!b) continue;
+      // Count the room for its region and every region it is nested in.
+      const seen = new Set<string>();
+      let cur: string | null = room.regionId;
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        const list = boxes.get(cur);
+        if (list) list.push(b);
+        else boxes.set(cur, [b]);
+        cur = this.regions.get(cur)?.parentId ?? null;
+      }
+    }
+    const info = new Map<string, { bounds: Rect; depth: number }>();
+    for (const [id, list] of boxes) info.set(id, { bounds: unionRects(list)!, depth: depthOf(this.regions, id) });
+    this.regionInfo = info;
+    return info;
   }
 
   overlapsOf(id: string): ReadonlySet<string> {
@@ -134,7 +200,10 @@ export class SheetIndex {
     this.byId.clear();
     this.order.clear();
     this.overlapPairs.clear();
+    this.groups.clear();
     this.roomsArray = null;
+    this.regionsArray = null;
+    this.regionInfo = null;
   }
 }
 

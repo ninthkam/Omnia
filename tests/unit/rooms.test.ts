@@ -116,7 +116,7 @@ describe('clipboard', () => {
   it('round-trips rooms and ignores other text', () => {
     const { editor } = setup([[0, 0, 2, 2]]);
     const rooms = editor.activeSheet.rooms;
-    expect(parseClip(serializeClip(rooms))).toEqual(rooms);
+    expect(parseClip(serializeClip(rooms))).toEqual({ rooms, groups: [] });
     expect(parseClip('hello')).toBeNull();
     expect(parseClip('{"format":"something"}')).toBeNull();
     expect(parseClip(JSON.stringify({ format: 'omnia-clipboard', schemaVersion: 999, rooms }))).toBeNull();
@@ -125,7 +125,7 @@ describe('clipboard', () => {
   it('pasting gives new ids, offsets one cell, selects the copies, one undo step', () => {
     const { editor, ids } = setup([[0, 0, 2, 2]]);
     const clip = parseClip(serializeClip(editor.activeSheet.rooms))!;
-    placeCopies(editor, clip, 1, { x: -1000, y: -1000, width: 4000, height: 4000 }, 'Paste');
+    placeCopies(editor, clip.rooms, 1, { x: -1000, y: -1000, width: 4000, height: 4000 }, 'Paste');
     const rooms = editor.activeSheet.rooms;
     expect(rooms).toHaveLength(2);
     const copy = rooms[1]!;

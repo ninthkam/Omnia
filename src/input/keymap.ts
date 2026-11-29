@@ -28,6 +28,9 @@ export type ActionId =
   | 'edit.delete'
   | 'edit.selectAll'
   | 'edit.duplicate'
+  | 'edit.merge'
+  | 'edit.group'
+  | 'edit.ungroup'
   | 'nudge.left'
   | 'nudge.right'
   | 'nudge.up'
@@ -56,6 +59,9 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'edit.delete', keys: ['Delete', 'Backspace'] },
   { action: 'edit.selectAll', keys: ['Mod+A'] },
   { action: 'edit.duplicate', keys: ['Mod+D'] },
+  { action: 'edit.merge', keys: ['Mod+E'] },
+  { action: 'edit.group', keys: ['Mod+G'] },
+  { action: 'edit.ungroup', keys: ['Mod+Shift+G'] },
   { action: 'nudge.left', keys: ['ArrowLeft'] },
   { action: 'nudge.right', keys: ['ArrowRight'] },
   { action: 'nudge.up', keys: ['ArrowUp'] },

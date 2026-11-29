@@ -83,6 +83,8 @@ export function createRoom(rect: Rect, layerId: string, name: string): Room {
     regionId: null,
     groupId: null,
     color: null,
+    tags: [],
+    notes: '',
     parts: [{ id: newId(), type: 'rect', ...rect }],
   };
 }

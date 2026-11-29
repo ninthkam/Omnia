@@ -4,6 +4,7 @@ import { Editor } from './editor/editor';
 import { PrefsStore } from './editor/prefs';
 import { removeRooms } from './commands/rooms';
 import { parseClip, serializeClip } from './editor/clipboard';
+import { wholeGroups } from './editor/copies';
 import { placeCopies } from './editor/paste';
 import { DEFAULT_KEYMAP, matchAction, REPEATING_ACTIONS } from './input/keymap';
 import { IS_MAC, isTypingTarget } from './input/platform';
@@ -38,25 +39,27 @@ window.addEventListener('keydown', (e) => {
 // Copy, cut and paste use the browser's clipboard events, so the system
 // clipboard works (including between tabs) without a permission prompt.
 let pasteStep = 1;
+const copySelection = () => serializeClip(editor.selectedRooms, wholeGroups(editor.activeSheet, editor.selection));
 document.addEventListener('copy', (e) => {
   if (isTypingTarget(e.target) || editor.selection.size === 0 || !e.clipboardData) return;
-  e.clipboardData.setData('text/plain', serializeClip(editor.selectedRooms));
+  e.clipboardData.setData('text/plain', copySelection());
   e.preventDefault();
   pasteStep = 1;
 });
 document.addEventListener('cut', (e) => {
   if (isTypingTarget(e.target) || editor.selection.size === 0 || !e.clipboardData || view?.tool.active) return;
-  e.clipboardData.setData('text/plain', serializeClip(editor.selectedRooms));
+  e.clipboardData.setData('text/plain', copySelection());
   e.preventDefault();
+  editor.resetContext();
   editor.dispatch(removeRooms(editor.doc, editor.activeSheetId, editor.selection, 'Cut'));
   pasteStep = 0; // the first paste after a cut goes back in place
 });
 document.addEventListener('paste', (e) => {
   if (isTypingTarget(e.target) || !e.clipboardData || view?.tool.active) return;
-  const rooms = parseClip(e.clipboardData.getData('text/plain'));
-  if (!rooms) return;
+  const clip = parseClip(e.clipboardData.getData('text/plain'));
+  if (!clip) return;
   e.preventDefault();
-  if (placeCopies(editor, rooms, pasteStep, view?.visibleRect() ?? null, 'Paste')) pasteStep++;
+  if (placeCopies(editor, clip.rooms, pasteStep, view?.visibleRect() ?? null, 'Paste', clip.groups)) pasteStep++;
 });
 
 render(

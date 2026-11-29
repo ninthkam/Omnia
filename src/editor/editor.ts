@@ -8,6 +8,16 @@ import { SheetIndex } from './sheetIndex';
 
 type Listener = () => void;
 
+/**
+ * Where editing happens. On the map, clicking a grouped room picks the whole
+ * group. Inside a group, rooms of that group are picked one by one. In part
+ * editing, the parts of one room are picked, moved and resized.
+ */
+export type EditContext =
+  | { kind: 'map' }
+  | { kind: 'group'; groupId: string }
+  | { kind: 'parts'; roomId: string; groupId: string | null };
+
 export interface DispatchOptions {
   /** Join the previous undo step (a held key repeating). */
   merge?: boolean;
@@ -38,6 +48,8 @@ export class Editor {
   private previewDoc: Project | null = null;
   private listeners = new Set<Listener>();
   private _selection: ReadonlySet<string> = new Set();
+  private _partSelection: ReadonlySet<string> = new Set();
+  private _context: EditContext = { kind: 'map' };
   private _index = new SheetIndex();
   private _notice: { text: string; at: number } | null = null;
 
@@ -176,6 +188,66 @@ export class Editor {
     this.activeSheetId = doc.sheets[0]!.id;
     this.activeLayerId = defaultLayerId(doc.sheets[0]!);
     this._selection = new Set();
+    this._partSelection = new Set();
+    this._context = { kind: 'map' };
+    this.emit();
+  }
+
+  // ----------------------------------------------------------- context --
+
+  get context(): EditContext {
+    return this._context;
+  }
+
+  /** Selected part ids while editing a room's parts. */
+  get partSelection(): ReadonlySet<string> {
+    return this._partSelection;
+  }
+
+  enterGroup(groupId: string, select: Iterable<string> = []): void {
+    this._context = { kind: 'group', groupId };
+    this._selection = new Set(select);
+    this._partSelection = new Set();
+    this.emit();
+  }
+
+  enterParts(roomId: string, select: Iterable<string> = []): void {
+    const groupId = this._context.kind === 'group' ? this._context.groupId : null;
+    this._context = { kind: 'parts', roomId, groupId };
+    this._selection = new Set([roomId]);
+    this._partSelection = new Set(select);
+    this.emit();
+  }
+
+  /** Steps out one level: parts -> group (if the room is in one) -> map. Returns false at the top. */
+  exitContext(): boolean {
+    const c = this._context;
+    if (c.kind === 'map') return false;
+    if (c.kind === 'parts') {
+      this._context = c.groupId ? { kind: 'group', groupId: c.groupId } : { kind: 'map' };
+      this._selection = new Set([c.roomId]);
+    } else {
+      const members = this.index.groupMembers(c.groupId);
+      this._context = { kind: 'map' };
+      this._selection = new Set(members);
+    }
+    this._partSelection = new Set();
+    this.emit();
+    return true;
+  }
+
+  /** Back to the map, leaving any group or part editing. */
+  resetContext(): void {
+    if (this._context.kind === 'map') return;
+    this._context = { kind: 'map' };
+    this._partSelection = new Set();
+    this.emit();
+  }
+
+  setPartSelection(ids: Iterable<string>): void {
+    const next = new Set(ids);
+    if (sameSet(next, this._partSelection)) return;
+    this._partSelection = next;
     this.emit();
   }
 
@@ -226,9 +298,24 @@ export class Editor {
     return false;
   }
 
+  /** After an edit, undo or redo: forget selections and contexts that no longer exist. */
   private pruneSelection(): void {
-    if (this._selection.size === 0) return;
     const index = this.index;
+    const c = this._context;
+    if (c.kind === 'parts') {
+      const room = index.room(c.roomId);
+      if (!room) {
+        this._context = { kind: 'map' };
+        this._partSelection = new Set();
+      } else {
+        const partIds = new Set(room.parts.map((p) => p.id));
+        const keptParts = [...this._partSelection].filter((id) => partIds.has(id));
+        if (keptParts.length !== this._partSelection.size) this._partSelection = new Set(keptParts);
+      }
+    } else if (c.kind === 'group' && index.groupMembers(c.groupId).length === 0) {
+      this._context = { kind: 'map' };
+    }
+    if (this._selection.size === 0) return;
     const kept = [...this._selection].filter((id) => index.room(id));
     if (kept.length !== this._selection.size) this._selection = new Set(kept);
   }

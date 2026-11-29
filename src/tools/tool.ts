@@ -23,8 +23,8 @@ export interface ToolHost {
   setFrameHot(hot: boolean): void;
   /** Map rectangle to screen rectangle. */
   toScreenRect(r: Rect): Rect;
-  /** The selected room that shows resize handles, if any. */
-  handleTarget(): { roomId: string; bounds: Rect } | null;
+  /** What shows resize handles: one single-part room, or one part while editing parts. */
+  handleTarget(): { roomId: string; partId: string; bounds: Rect } | null;
   setMeasure(m: { rect: Rect; text: string } | null): void;
   setBlocked(ids: Iterable<string>): void;
   sizeLabel(r: Rect): string;

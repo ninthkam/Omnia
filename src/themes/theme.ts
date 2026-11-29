@@ -26,4 +26,17 @@ export interface Theme {
   selection: { color: string; handleFill: string };
   overlap: { color: string; fillOpacity: number };
   measure: { background: string; text: string };
+  /** Distinct colours offered for regions and rooms; new top-level regions take the next unused one. */
+  regionPalette: string[];
+  labels: {
+    /** Region titles: bold capitals, sized by nesting depth (top level first). */
+    regionFont: string;
+    regionSizes: number[];
+    regionHalo: string;
+    roomFont: string;
+    roomSize: number;
+    roomColor: string;
+  };
+  /** Part edges while editing a room's parts. */
+  partEdit: { color: string; dimOthers: number };
 }
