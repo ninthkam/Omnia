@@ -3,9 +3,10 @@ import { moveRooms } from '../commands/rooms';
 import { setScreenFrame } from '../commands/settings';
 import { addCopies, makeCopies, wholeGroups, type Copies } from '../editor/copies';
 import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeRect, type HandleId } from '../geometry/handles';
-import { partBounds, roomBounds, translateRoom } from '../model/rooms';
+import { ALL_PROBES, handleProbes } from '../geometry/smartSnap';
+import { partBounds, roomBounds, translateRoom, unionRects } from '../model/rooms';
 import type { Part, Rect, Room, Vec } from '../model/types';
-import type { Tool, ToolHost, ToolPointer } from './tool';
+import type { SnapExclude, Tool, ToolHost, ToolPointer } from './tool';
 
 /** Pointer travel (screen px) before a press becomes a drag. */
 const DRAG_THRESHOLD = 3;
@@ -24,12 +25,17 @@ type Press = {
   double?: boolean;
 };
 
+/** A press on empty space: a click clears the selection, a drag draws a selection box. */
+type Blank = { kind: 'blank'; startScreen: Vec; startWorld: Vec; shift: boolean };
+
 type State =
   | { kind: 'idle' }
   | Press
-  | { kind: 'move'; ids: string[]; startWorld: Vec; anchor: Vec; copies: Copies | null }
-  | { kind: 'moveParts'; roomId: string; partIds: string[]; startWorld: Vec; anchor: Vec }
-  | { kind: 'resize'; roomId: string; partId: string; handle: HandleId; startRect: Rect; grab: Vec }
+  | Blank
+  | { kind: 'marquee'; startWorld: Vec; base: ReadonlySet<string>; parts: boolean }
+  | { kind: 'move'; ids: string[]; startWorld: Vec; anchor: Vec; bounds: Rect; copies: Copies | null; exclude: SnapExclude }
+  | { kind: 'moveParts'; roomId: string; partIds: string[]; startWorld: Vec; anchor: Vec; bounds: Rect; exclude: SnapExclude }
+  | { kind: 'resize'; roomId: string; partId: string; handle: HandleId; startRect: Rect; grab: Vec; exclude: SnapExclude }
   | { kind: 'frame'; startWorld: Vec; startFrame: Vec };
 
 /**
@@ -40,7 +46,12 @@ type State =
  *   group; double-click a room to edit its parts.
  * - Inside a group: rooms of the group are picked one by one.
  * - Editing parts: parts of the one room are picked, moved and resized.
- * Clicking outside the current group or room goes back to the map.
+ * Clicking outside the current group or room goes back to the map. Dragging
+ * on empty space draws a selection box that selects every room (or part,
+ * while editing parts) it touches; Shift+drag adds to the selection.
+ *
+ * Moves and resizes snap to the grid, or (in guide mode, or holding Mod) to
+ * other rooms' edges, corners and alignments, with guides and distances.
  *
  * Checked in this order: resize handles, the screen frame's label, rooms or
  * parts, the screen frame's border.
@@ -61,6 +72,8 @@ export class SelectTool implements Tool {
       const handle = hitHandle(host.toScreenRect(target.bounds), p.screen);
       if (handle) {
         const anchor = handleAnchor(target.bounds, handle);
+        const exclude: SnapExclude =
+          editor.context.kind === 'parts' ? { parts: new Set([target.partId]) } : { rooms: new Set([target.roomId]) };
         this.state = {
           kind: 'resize',
           roomId: target.roomId,
@@ -68,6 +81,7 @@ export class SelectTool implements Tool {
           handle,
           startRect: target.bounds,
           grab: { x: anchor.x - p.world.x, y: anchor.y - p.world.y },
+          exclude,
         };
         return true;
       }
@@ -89,6 +103,11 @@ export class SelectTool implements Tool {
         }
         if (!selected) editor.setPartSelection([part.id]);
         this.state = { kind: 'press', startScreen: p.screen, startWorld: p.world, target: { room: room.id, part: part.id }, alt: false, wasSelected: selected };
+        return true;
+      }
+      // Empty space: a drag boxes parts; a click (handled on release) leaves part editing.
+      if (!editor.index.roomAt(p.world.x, p.world.y)) {
+        this.state = { kind: 'blank', startScreen: p.screen, startWorld: p.world, shift: p.shift };
         return true;
       }
       editor.resetContext();
@@ -115,24 +134,27 @@ export class SelectTool implements Tool {
 
     this.lastClick = null;
     if (frameHit === 'border') return this.startFrame(p, host);
-    if (editor.context.kind === 'group') editor.resetContext();
-    if (!p.shift) editor.setSelection([]);
-    return false;
+    this.state = { kind: 'blank', startScreen: p.screen, startWorld: p.world, shift: p.shift };
+    return true;
   }
 
   move(p: ToolPointer, host: ToolHost): void {
     const { editor } = host;
     const s = this.state;
-    if (s.kind === 'press') {
+    if (s.kind === 'press' || s.kind === 'blank') {
       if (Math.hypot(p.screen.x - s.startScreen.x, p.screen.y - s.startScreen.y) < DRAG_THRESHOLD) return;
       this.lastClick = null;
-      this.state = this.beginDrag(s, host) ?? { kind: 'idle' };
+      this.state = (s.kind === 'press' ? this.beginDrag(s, host) : this.beginMarquee(s, host)) ?? { kind: 'idle' };
     }
 
     const t = this.state;
-    if (t.kind === 'move') {
-      // The grabbed room's corner snaps; the rest of the selection follows.
-      const { dx, dy } = this.snappedDelta(t.anchor, t.startWorld, p, host);
+    if (t.kind === 'marquee') {
+      const rect = rectFrom(t.startWorld, p.world);
+      host.setMarquee(rect);
+      this.applyMarquee(t, rect, host);
+    } else if (t.kind === 'move') {
+      // The grabbed room's corner snaps to the grid; the whole selection snaps to other rooms.
+      const { dx, dy } = this.snappedDelta(t.anchor, t.startWorld, t.bounds, t.exclude, p, host);
       const sheetId = editor.activeSheetId;
       if (t.copies) {
         const moved = { rooms: t.copies.rooms.map((r) => translateRoom(r, dx, dy)), groups: t.copies.groups };
@@ -143,12 +165,15 @@ export class SelectTool implements Tool {
       const touched = t.copies ? t.copies.rooms.map((r) => r.id) : t.ids;
       host.setBlocked(editor.previewBlocked(touched) ? touched : []);
     } else if (t.kind === 'moveParts') {
-      const { dx, dy } = this.snappedDelta(t.anchor, t.startWorld, p, host);
+      const { dx, dy } = this.snappedDelta(t.anchor, t.startWorld, t.bounds, t.exclude, p, host);
       editor.setPreview(moveParts(editor.doc, editor.activeSheetId, t.roomId, t.partIds, dx, dy));
       host.setBlocked(editor.previewBlocked([t.roomId]) ? [t.roomId] : []);
     } else if (t.kind === 'resize') {
-      const to = host.snap({ x: p.world.x + t.grab.x, y: p.world.y + t.grab.y }, p.mod);
-      const rect = resizeRect(t.startRect, t.handle, to, host.snapStep());
+      const gridTo = host.snap({ x: p.world.x + t.grab.x, y: p.world.y + t.grab.y }, p.mod);
+      const probes = handleProbes(t.handle);
+      const d = host.smartSnap(resizeRect(t.startRect, t.handle, gridTo, host.snapStep()), probes, p.mod, t.exclude);
+      const rect = resizeRect(t.startRect, t.handle, { x: gridTo.x + d.dx, y: gridTo.y + d.dy }, host.snapStep());
+      host.showGuides(rect, probes, t.exclude, false);
       editor.setPreview(setPartRect(editor.doc, editor.activeSheetId, t.roomId, t.partId, rect));
       host.setMeasure({ rect, text: host.sizeLabel(rect) });
       host.setBlocked(editor.previewBlocked([t.roomId]) ? [t.roomId] : []);
@@ -168,7 +193,19 @@ export class SelectTool implements Tool {
     host.setMeasure(null);
     host.setBlocked([]);
     host.setFrameHot(false);
+    host.clearGuides();
+    host.setMarquee(null);
     switch (s.kind) {
+      case 'blank':
+        // A click on empty space: leave part editing or the group, and clear the selection.
+        if (editor.context.kind !== 'map') editor.resetContext();
+        if (!s.shift) {
+          editor.selectRegion(null);
+          editor.setSelection([]);
+        }
+        return;
+      case 'marquee':
+        return;
       case 'press':
         if (s.double && !('part' in s.target)) {
           const room = editor.index.room(s.target.room);
@@ -205,6 +242,8 @@ export class SelectTool implements Tool {
     this.state = { kind: 'idle' };
     host.setMeasure(null);
     host.setBlocked([]);
+    host.clearGuides();
+    host.setMarquee(null);
     host.editor.cancelPreview();
   }
 
@@ -252,22 +291,88 @@ export class SelectTool implements Tool {
       const part = room?.parts.find((x) => x.id === (s.target as { part: string }).part);
       const b = part && partBounds(part);
       if (!room || !b) return null;
-      return { kind: 'moveParts', roomId: room.id, partIds: [...editor.partSelection], startWorld: s.startWorld, anchor: { x: b.x, y: b.y } };
+      const partIds = [...editor.partSelection];
+      const bounds = unionRects(room.parts.filter((x) => editor.partSelection.has(x.id)).map(partBounds).filter((r): r is Rect => r !== null)) ?? b;
+      return {
+        kind: 'moveParts',
+        roomId: room.id,
+        partIds,
+        startWorld: s.startWorld,
+        anchor: { x: b.x, y: b.y },
+        bounds,
+        exclude: { parts: new Set(partIds) },
+      };
     }
     const rooms = editor.selectedRooms;
     const grabbed = editor.index.room(s.target.room);
     const b = grabbed && roomBounds(grabbed);
-    if (!b || rooms.length === 0) return null;
+    const bounds = unionRects(rooms.map(roomBounds).filter((r): r is Rect => r !== null));
+    if (!b || !bounds || rooms.length === 0) return null;
     const sheet = editor.activeSheet;
     const copies = s.alt
       ? makeCopies(sheet, rooms, wholeGroups(sheet, rooms.map((r) => r.id)), 0, 0, editor.activeLayerId)
       : null;
-    return { kind: 'move', ids: rooms.map((r) => r.id), startWorld: s.startWorld, anchor: { x: b.x, y: b.y }, copies };
+    const ids = rooms.map((r) => r.id);
+    const exclude: SnapExclude = { rooms: new Set([...ids, ...(copies?.rooms.map((r) => r.id) ?? [])]) };
+    return { kind: 'move', ids, startWorld: s.startWorld, anchor: { x: b.x, y: b.y }, bounds, copies, exclude };
   }
 
-  private snappedDelta(anchor: Vec, startWorld: Vec, p: ToolPointer, host: ToolHost): { dx: number; dy: number } {
+  /** Starts a selection box. Without Shift it replaces the selection; with Shift it adds to it. */
+  private beginMarquee(s: Blank, host: ToolHost): State {
+    const { editor } = host;
+    const parts = editor.context.kind === 'parts';
+    const base = s.shift ? (parts ? editor.partSelection : editor.selection) : new Set<string>();
+    if (!s.shift) {
+      if (parts) editor.setPartSelection([]);
+      else {
+        editor.selectRegion(null);
+        editor.setSelection([]);
+      }
+    }
+    return { kind: 'marquee', startWorld: s.startWorld, base, parts };
+  }
+
+  private applyMarquee(t: Extract<State, { kind: 'marquee' }>, rect: Rect, host: ToolHost): void {
+    const { editor } = host;
+    const ctx = editor.context;
+    const next = new Set(t.base);
+    if (t.parts && ctx.kind === 'parts') {
+      const room = editor.index.room(ctx.roomId);
+      for (const part of room?.parts ?? []) {
+        const b = partBounds(part);
+        if (b && touches(b, rect)) next.add(part.id);
+      }
+      editor.setPartSelection(next);
+      return;
+    }
+    for (const room of editor.index.roomsTouching(rect)) {
+      if (ctx.kind === 'group') {
+        if (room.groupId === ctx.groupId) next.add(room.id);
+      } else if (room.groupId) {
+        // On the map a grouped room stands for its whole group.
+        for (const id of editor.index.groupMembers(room.groupId)) next.add(id);
+      } else {
+        next.add(room.id);
+      }
+    }
+    editor.setSelection(next);
+  }
+
+  /**
+   * Grid first: the grabbed corner snaps to the grid (when grid snap is in
+   * charge). Otherwise the moving bounds snap to other rooms. Guides and
+   * distances are shown either way.
+   */
+  private snappedDelta(anchor: Vec, startWorld: Vec, bounds: Rect, exclude: SnapExclude, p: ToolPointer, host: ToolHost): { dx: number; dy: number } {
     const target = host.snap({ x: anchor.x + p.world.x - startWorld.x, y: anchor.y + p.world.y - startWorld.y }, p.mod);
-    return { dx: target.x - anchor.x, dy: target.y - anchor.y };
+    let dx = target.x - anchor.x;
+    let dy = target.y - anchor.y;
+    const moved = { ...bounds, x: bounds.x + dx, y: bounds.y + dy };
+    const d = host.smartSnap(moved, ALL_PROBES, p.mod, exclude);
+    dx += d.dx;
+    dy += d.dy;
+    host.showGuides({ ...bounds, x: bounds.x + dx, y: bounds.y + dy }, ALL_PROBES, exclude);
+    return { dx, dy };
   }
 
   private startFrame(p: ToolPointer, host: ToolHost): boolean {
@@ -286,6 +391,14 @@ function partAt(room: Room, w: Vec): Part | null {
     if (b && w.x >= b.x && w.x <= b.x + b.width && w.y >= b.y && w.y <= b.y + b.height) return part;
   }
   return null;
+}
+
+function rectFrom(a: Vec, b: Vec): Rect {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+}
+
+function touches(a: Rect, b: Rect): boolean {
+  return a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
 }
 
 function toggle(set: ReadonlySet<string>, ids: string[]): Set<string> {

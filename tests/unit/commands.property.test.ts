@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compound, type Command } from '../../src/commands/command';
 import { groupRooms, ungroup } from '../../src/commands/groups';
+import { addLayer, deleteLayer, moveLayer, updateLayer } from '../../src/commands/layers';
 import { addPart, detachParts, mergeRooms } from '../../src/commands/parts';
 import { addRegion, createRegion, deleteRegion, updateRegion } from '../../src/commands/regions';
 import { addRooms, moveRooms, removeRooms, replaceRooms, setRoomProps } from '../../src/commands/rooms';
@@ -17,12 +18,27 @@ import { rng, type Rng } from './helpers/rng';
 function randomCommand(r: Rng, doc: Project): Command | null {
   const sheetId = doc.sheets[0]!.id;
   const rooms = doc.sheets[0]!.rooms;
-  const layerId = doc.sheets[0]!.layers[1]!.id;
+  const layers = doc.sheets[0]!.layers;
+  const layerId = layers[r.int(0, layers.length - 1)]!.id;
+  const pickLayer = () => layers[r.int(0, layers.length - 1)]!.id;
   const someRooms = () => rooms.filter(() => r.bool(0.3)).map((x) => x.id);
   const regions = doc.sheets[0]!.regions;
   const groups = doc.sheets[0]!.groups;
   const pickRoom = () => (rooms.length ? rooms[r.int(0, rooms.length - 1)]! : null);
-  switch (r.int(0, 18)) {
+  switch (r.int(0, 22)) {
+    case 19:
+      return addLayer(doc, sheetId, undefined, r.int(0, layers.length));
+    case 20:
+      return updateLayer(
+        doc,
+        sheetId,
+        pickLayer(),
+        r.pick([{ visible: r.bool() }, { locked: r.bool() }, { opacity: r.pick([0, 0.5, 1]) }, { name: r.pick(['L1', 'L2']) }]),
+      );
+    case 21:
+      return r.bool(0.7) ? moveLayer(doc, sheetId, pickLayer(), r.int(0, layers.length - 1)) : deleteLayer(doc, sheetId, pickLayer());
+    case 22:
+      return setRoomProps(doc, sheetId, someRooms(), { layerId: pickLayer() }, 'Move to layer');
     case 11: {
       const room = pickRoom();
       return room ? addPart(doc, sheetId, room.id, { x: r.int(-20, 20) * 32, y: r.int(-20, 20) * 32, width: 64, height: 32 }) : null;

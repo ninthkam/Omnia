@@ -2,6 +2,7 @@ import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { inflateRect, rectContains } from '../geometry/rect';
 import { isSnapActive, snapPoint, snapStep } from '../geometry/snap';
+import { alignmentGuides, nearestGaps, smartSnap, type Gap, type Guide, type Probes } from '../geometry/smartSnap';
 import { isSingleRect, partBounds, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
@@ -10,10 +11,12 @@ import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type Rend
 import { getTheme } from '../themes';
 import { RoomTool } from '../tools/roomTool';
 import { SelectTool } from '../tools/selectTool';
-import type { Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
+import type { SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
 import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
 
 const FRAME_GRAB_PX = 6;
+/** How close (screen px) an edge must come to another room's edge to snap to it. */
+const SMART_SNAP_PX = 6;
 const WHEEL_GESTURE_MS = 220;
 const STATS_SIZE = 600;
 
@@ -47,6 +50,9 @@ export class CanvasView implements ToolHost {
   private frameHot = false;
   private measure: { rect: Rect; text: string } | null = null;
   private blocked: ReadonlySet<string> = new Set();
+  private guides: { lines: Guide[]; gaps: Gap[] } | null = null;
+  private marquee: Rect | null = null;
+  private targetCache: { exclude: SnapExclude; camera: Camera; rects: Rect[] } | null = null;
   private pan: { pointerId: number; last: Vec } | null = null;
   private toolPointerId: number | null = null;
   private lastWheel: { time: number; action: WheelAction } | null = null;
@@ -132,6 +138,51 @@ export class CanvasView implements ToolHost {
     return text;
   }
 
+  smartSnap(r: Rect, probes: Probes, mod: boolean, exclude: SnapExclude): { dx: number; dy: number } {
+    if (isSnapActive(this.editor.displayDoc.settings.grid, mod)) return { dx: 0, dy: 0 };
+    return smartSnap(r, this.snapTargets(exclude), probes, SMART_SNAP_PX / this.camera.zoom);
+  }
+
+  showGuides(r: Rect, probes: Probes, exclude: SnapExclude, gaps = true): void {
+    const targets = this.snapTargets(exclude);
+    const view = this.visibleRect();
+    this.guides = {
+      lines: alignmentGuides(r, targets, probes),
+      gaps: gaps ? nearestGaps(r, targets, Math.max(view.width, view.height)) : [],
+    };
+    this.requestRender();
+  }
+
+  clearGuides(): void {
+    if (!this.guides) return;
+    this.guides = null;
+    this.requestRender();
+  }
+
+  setMarquee(r: Rect | null): void {
+    this.marquee = r;
+    this.requestRender();
+  }
+
+  /** Parts of shown rooms around the view, minus what is being dragged. Cached for the gesture while the view is still. */
+  private snapTargets(exclude: SnapExclude): Rect[] {
+    const c = this.targetCache;
+    if (c && c.exclude === exclude && c.camera === this.camera) return c.rects;
+    const view = this.visibleRect();
+    const area = { x: view.x - view.width / 2, y: view.y - view.height / 2, width: view.width * 2, height: view.height * 2 };
+    const rects: Rect[] = [];
+    for (const room of this.editor.index.roomsIn(area)) {
+      if (exclude.rooms?.has(room.id)) continue;
+      for (const part of room.parts) {
+        if (exclude.parts?.has(part.id)) continue;
+        const b = partBounds(part);
+        if (b) rects.push(b);
+      }
+    }
+    this.targetCache = { exclude, camera: this.camera, rects };
+    return rects;
+  }
+
   toScreenRect(r: Rect): Rect {
     const p = worldToScreen(this.camera, r);
     return { x: p.x, y: p.y, width: r.width * this.camera.zoom, height: r.height * this.camera.zoom };
@@ -182,6 +233,40 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
+  /** Shows a map rectangle, zooming in no further than `maxZoom`. */
+  fitToRect(r: Rect, maxZoom = 2): void {
+    this.setCamera(fitRect(r, { width: this.width, height: this.height }, 64, maxZoom));
+  }
+
+  /**
+   * Zoom to selection: the selected parts while editing parts, else the
+   * selected rooms, else the rooms of the region picked in the outliner.
+   * Returns false if there is nothing to show.
+   */
+  fitToSelection(): boolean {
+    const { editor } = this;
+    const ctx = editor.context;
+    let boxes: (Rect | null)[] = [];
+    if (ctx.kind === 'parts') {
+      const room = editor.index.room(ctx.roomId);
+      const parts = room?.parts.filter((p) => editor.partSelection.has(p.id)) ?? [];
+      boxes = (parts.length ? parts : (room?.parts ?? [])).map(partBounds);
+    } else if (editor.selection.size > 0) {
+      boxes = [...editor.selection].map((id) => editor.index.rooms.boundsOf(id) ?? null);
+    } else if (editor.selectedRegionId) {
+      const info = editor.index.regionLayout().get(editor.selectedRegionId);
+      boxes = info ? [info.bounds] : [];
+    }
+    const target = unionRects(boxes.filter((b): b is Rect => b !== null));
+    if (!target) {
+      editor.say('Nothing selected to zoom to');
+      editor.dispatch(null);
+      return false;
+    }
+    this.fitToRect(target);
+    return true;
+  }
+
   /** Fits the map to the window: the fixed map size if set, otherwise all rooms, otherwise the screen frame. */
   fitToContent(): void {
     const doc = this.editor.displayDoc;
@@ -198,6 +283,8 @@ export class CanvasView implements ToolHost {
   /** Esc: abandon the current gesture without recording anything. */
   cancelGesture(): void {
     if (this.tool.active) this.tool.cancel(this);
+    this.guides = null;
+    this.marquee = null;
     this.toolPointerId = null;
     this.pan = null;
     this.updateCursor();
@@ -260,6 +347,9 @@ export class CanvasView implements ToolHost {
       blocked: this.blocked,
       handles: this.tool.id === 'select' ? (this.handleTarget()?.bounds ?? null) : null,
       measure: this.measure,
+      guides: this.guides,
+      marquee: this.marquee,
+      cellSize: grid.cellSize,
     });
     this.renderTimes[this.renderCount % STATS_SIZE] = performance.now() - t0;
     this.renderCount++;

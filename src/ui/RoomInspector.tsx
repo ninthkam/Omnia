@@ -102,6 +102,26 @@ export function RoomInspector(props: { editor: Editor }) {
             onChange={(id) => setProps({ regionId: id }, 'Set region')}
           />
         </Row>
+        <Row label="Layer">
+          <select
+            class="select"
+            data-testid="room-layer"
+            value={rooms.every((r) => r.layerId === rooms[0]!.layerId) ? rooms[0]!.layerId : '__mixed'}
+            onChange={(e) => {
+              const v = (e.currentTarget as HTMLSelectElement).value;
+              if (v !== '__mixed') setProps({ layerId: v }, 'Move to layer');
+            }}
+          >
+            {!rooms.every((r) => r.layerId === rooms[0]!.layerId) && <option value="__mixed">(several)</option>}
+            {[...sheet.layers].reverse().map((l) => (
+              <option value={l.id}>
+                {l.name}
+                {l.locked ? ' (locked)' : ''}
+                {l.visible ? '' : ' (hidden)'}
+              </option>
+            ))}
+          </select>
+        </Row>
         <div class="row-block">
           <span class="row-label">Colour</span>
           <PaletteColorField

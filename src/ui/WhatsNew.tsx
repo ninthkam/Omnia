@@ -119,8 +119,13 @@ function Rich(props: { text: string }) {
   return (
     <>
       {tokenize(props.text).map((t) =>
-        t.kind === 'text' ? t.text : <kbd>{t.kind === 'key' ? t.text : shortcutLabel(DEFAULT_KEYMAP, t.action as ActionId, IS_MAC)}</kbd>,
+        t.kind === 'text' ? t.text : <kbd>{t.kind === 'key' ? keyText(t.text) : shortcutLabel(DEFAULT_KEYMAP, t.action as ActionId, IS_MAC)}</kbd>,
       )}
     </>
   );
+}
+
+/** "Mod" is Cmd on Mac and Ctrl elsewhere. */
+function keyText(text: string): string {
+  return text === 'Mod' ? (IS_MAC ? '⌘' : 'Ctrl') : text;
 }

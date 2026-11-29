@@ -23,4 +23,6 @@ export const NEON_DRAFT: Theme = {
     roomColor: 'rgba(255, 255, 255, 0.82)',
   },
   partEdit: { color: '#ffffff', dimOthers: 0.35 },
+  guides: { color: '#ff5ad1', text: '#ffffff' },
+  marquee: { stroke: '#5ad1ff', fill: 'rgba(90, 209, 255, 0.08)' },
 };

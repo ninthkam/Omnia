@@ -1,5 +1,12 @@
 import type { Editor } from '../editor/editor';
+import type { Probes } from '../geometry/smartSnap';
 import type { Rect, Vec } from '../model/types';
+
+/** What a gesture must not snap to: the rooms or parts being moved. */
+export interface SnapExclude {
+  rooms?: ReadonlySet<string>;
+  parts?: ReadonlySet<string>;
+}
 
 export type ToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
 
@@ -28,6 +35,16 @@ export interface ToolHost {
   setMeasure(m: { rect: Rect; text: string } | null): void;
   setBlocked(ids: Iterable<string>): void;
   sizeLabel(r: Rect): string;
+  /**
+   * Snapping to other rooms' edges, corners and alignments. Only acts when
+   * grid snapping is not in charge (guide mode, or Mod held in snap mode);
+   * returns the offset to add to `r`.
+   */
+  smartSnap(r: Rect, probes: Probes, mod: boolean, exclude: SnapExclude): { dx: number; dy: number };
+  /** Shows smart guides (and distances, if `gaps`) for a rectangle being dragged. */
+  showGuides(r: Rect, probes: Probes, exclude: SnapExclude, gaps?: boolean): void;
+  clearGuides(): void;
+  setMarquee(r: Rect | null): void;
 }
 
 /**

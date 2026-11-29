@@ -1,4 +1,4 @@
-import type { Group, Project, Region, Room, Sheet } from '../model/types';
+import type { Group, Layer, Project, Region, Room, Sheet } from '../model/types';
 import { translateRoom } from '../model/rooms';
 import { compound, type Command } from './command';
 import { patchCommand } from './patch';
@@ -51,25 +51,25 @@ export function removeRooms(doc: Project, sheetId: string, ids: Iterable<string>
 }
 
 /**
- * Replaces one of a sheet's small lists (regions or groups) as a whole,
+ * Replaces one of a sheet's small lists (regions, groups or layers) as a whole,
  * remembering the previous list for undo.
  */
-export function setSheetList<K extends 'regions' | 'groups'>(
+export function setSheetList<K extends 'regions' | 'groups' | 'layers'>(
   doc: Project,
   sheetId: string,
   key: K,
-  next: K extends 'regions' ? Region[] : Group[],
+  next: K extends 'regions' ? Region[] : K extends 'groups' ? Group[] : Layer[],
   label: string,
 ): Command | null {
   return patchCommand(label, sheetLens(sheetId), doc, { [key]: next } as Partial<Sheet>);
 }
 
-/** Sets the same properties on several rooms (name, colour, region, group, tags, notes). */
+/** Sets the same properties on several rooms (name, colour, region, group, tags, notes, layer). */
 export function setRoomProps(
   doc: Project,
   sheetId: string,
   ids: Iterable<string>,
-  patch: Partial<Pick<Room, 'name' | 'color' | 'regionId' | 'groupId' | 'tags' | 'notes'>>,
+  patch: Partial<Pick<Room, 'name' | 'color' | 'regionId' | 'groupId' | 'tags' | 'notes' | 'layerId'>>,
   label: string,
 ): Command | null {
   const idSet = new Set(ids);

@@ -115,6 +115,32 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-11-29 | "What's new" slides are data in src/tutorial/whatsNew.ts. Shortcuts in the text are named by keymap action, so the slides show the current key and stay right if the keymap changes | Claude Code, step 3 review |
 | 2026-11-29 | "What's new" pictures are made by scripted Playwright scenes (npm run shots) and stored as PNGs in public/whats-new, so they can be remade when the look changes | Claude Code, step 3 review |
 | 2026-11-29 | While a popup is open, map shortcuts, cut and paste are ignored so keys cannot change the map behind it | Claude Code, step 3 review |
+| 2026-11-29 | Several map sheets arrive in step 7 with Save and Open, as tabs along the bottom of the canvas | User (answered Claude Code question, step 4) |
+| 2026-11-29 | The minimap arrives in step 8 with the stress test | User (answered Claude Code question, step 4) |
+| 2026-11-29 | Deleting a layer that has items on it deletes those items too, after a confirmation that says how many; it can be undone | User (answered Claude Code question, step 4) |
+| 2026-11-29 | The selection box selects every room whose shape it touches (not just rooms fully inside it) | User (answered Claude Code question, step 4) |
+| 2026-11-29 | Mod+F jumps to the outliner search, in place of the browser's find-in-page | User (answered Claude Code question, step 4) |
+| 2026-11-29 | Layers are stored bottom to top (the default order puts Reference at the bottom and Annotations on top); the Layers list shows the top layer first | Claude Code, step 4 |
+| 2026-11-29 | Drawing order is layer order first, then the sheet's room order within a layer; Select all and clicking follow the same order | Claude Code, step 4 |
+| 2026-11-29 | A hidden layer's rooms are not drawn, clicked, boxed, snapped to or counted in region titles; a locked layer's rooms are drawn and snapped to but cannot be selected or changed. Selected rooms drop out of the selection when their layer is hidden or locked | Claude Code, step 4 |
+| 2026-11-29 | Only rooms on the same layer count as overlapping (flagged, listed and refused by Block), so tracing over a sketch on another layer is not a clash | Project owner (answered Claude Code question, step 4) |
+| 2026-11-29 | New rooms go on the active layer (session state, not saved). Drawing a new room on a hidden or locked layer is refused with a message; + adds a layer above the active one and makes it active | Claude Code, step 4 |
+| 2026-11-29 | Layer opacity multiplies the theme's room fill and outline opacity, and dims room names on that layer | Claude Code, step 4 |
+| 2026-11-29 | Deleting a layer also deletes doors, icons and notes on it once those exist; the last layer cannot be deleted | Claude Code, step 4 |
+| 2026-11-29 | The outliner replaces the Regions panel and sits below the Layers list in a 248 px left panel. It is built from the committed document, so a drag on the map does not rebuild it every frame, and only rows in view are created | Claude Code, step 4 |
+| 2026-11-29 | Outliner order: each region lists its subregions first, then its own rooms; rooms sort by name, numbers in natural order (Room 2 before Room 10); rooms with no region go in a No region group at the end, which is also a drop target; with no regions at all, rooms are listed at the top level | Claude Code, step 4 |
+| 2026-11-29 | Outliner search matches room names, tags and notes and region names (a matching region lists all its rooms); #tag matches one tag exactly; clicking a tag chip searches for it | Claude Code, step 4 |
+| 2026-11-29 | Clicking a grouped room in the outliner selects just that room, inside its group (as double-clicking it on the map does) | Claude Code, step 4 |
+| 2026-11-29 | Selecting a region in the outliner shows it in the inspector and clears the room selection; the step 3 "Add selected rooms" button is replaced by dragging rooms onto a region in the outliner and the room inspector's Region field | Claude Code, step 4 |
+| 2026-11-29 | The selection box touches a room if it touches any of its parts (so the gap in an L-shaped room does not count); on the map a grouped room brings its whole group; inside a group, only that group's rooms; in part editing, parts. A click on empty space now clears the selection on release rather than on press | Claude Code, step 4 |
+| 2026-11-29 | Snapping to rooms works on parts of shown rooms around the view; the snap distance is 6 screen pixels. Edges snap to edges and centres to centres; rooms alongside the moving shape (wall to wall, or corner to corner) come before rooms further away | Claude Code, step 4 |
+| 2026-11-29 | With grid snapping in charge, the grid wins and guides only show alignments; in guide mode or holding Mod, snapping to rooms applies. Moves use the whole selection's bounds; resizes snap only the dragged edges; drawing snaps each corner | Claude Code, step 4 |
+| 2026-11-29 | Guides run from the moving shape to the nearest room lined up with it, so a busy map does not fill with long lines. Distance labels show the gap in cells to the nearest room on each side that sits alongside | Claude Code, step 4 |
+| 2026-11-29 | Zoom to selection (Shift+2) zooms in no further than 200%; with nothing selected it uses the region picked in the outliner | Claude Code, step 4 |
+| 2026-11-29 | The ‹ and › tabs at the top corners of the map hide and show the side panels; this is remembered on this computer (app preferences), not in the project file | Claude Code, step 4 |
+| 2026-11-29 | Arrow keys on a focused slider move the slider instead of nudging the selection | Claude Code, step 4 |
+| 2026-11-29 | Deleting a layer asks with the browser's own confirm box; a styled dialog can replace it later | Claude Code, step 4 |
+| 2026-11-29 | What's new pictures for each step have their own scenes file (tests/shots/stepN.spec.ts) built from shared helpers | Claude Code, step 4 |
 
 ## Open questions
 

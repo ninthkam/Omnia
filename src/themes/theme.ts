@@ -39,4 +39,8 @@ export interface Theme {
   };
   /** Part edges while editing a room's parts. */
   partEdit: { color: string; dimOthers: number };
+  /** Smart guides and distance labels while dragging. */
+  guides: { color: string; text: string };
+  /** The selection box (marquee). */
+  marquee: { stroke: string; fill: string };
 }

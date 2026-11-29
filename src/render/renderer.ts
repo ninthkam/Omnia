@@ -1,5 +1,6 @@
 import type { EditContext } from '../editor/editor';
 import type { SheetIndex } from '../editor/sheetIndex';
+import type { Gap, Guide } from '../geometry/smartSnap';
 import type { GridSettings, Rect, Sheet, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import { visibleWorldRect, worldToScreen, type Camera } from '../view/camera';
@@ -42,6 +43,12 @@ export interface Scene {
   handles: Rect | null;
   /** Size label during a draw or resize. */
   measure: { rect: Rect; text: string } | null;
+  /** Smart guides and gap distances during a drag. */
+  guides: { lines: Guide[]; gaps: Gap[] } | null;
+  /** Selection box being dragged, in map units. */
+  marquee: Rect | null;
+  /** Map units per cell, for distance labels. */
+  cellSize: number;
 }
 
 /** Counts from the last frame, for tests and the status bar. */
@@ -89,6 +96,8 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
   if (s.sheet.screenFrame.visible) drawScreenFrame(ctx, s);
   drawPartEditing(ctx, layer);
   drawSelection(ctx, layer);
+  if (s.guides) drawGuides(ctx, s, s.guides.lines, s.guides.gaps);
+  if (s.marquee) drawMarquee(ctx, s, s.marquee);
   if (s.measure) drawMeasure(ctx, s.measure.rect, s.measure.text, layer);
   if (s.snapMarker) drawSnapMarker(ctx, s, s.snapMarker);
   return { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn };
@@ -240,6 +249,72 @@ function drawScreenFrame(ctx: CanvasRenderingContext2D, s: Scene): void {
   ctx.fillStyle = labelColor;
   ctx.textBaseline = 'middle';
   ctx.fillText(label, tab.x + 6, tab.y + tab.height / 2 + 0.5);
+}
+
+// ------------------------------------------------------- guides and marquee --
+
+function drawGuides(ctx: CanvasRenderingContext2D, s: Scene, lines: Guide[], gaps: Gap[]): void {
+  const { camera, dpr, theme } = s;
+  const sx = (x: number) => crisp((x - camera.x) * camera.zoom, dpr, 1);
+  const sy = (y: number) => crisp((y - camera.y) * camera.zoom, dpr, 1);
+  ctx.strokeStyle = theme.guides.color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const g of lines) {
+    if (g.axis === 'x') {
+      ctx.moveTo(sx(g.at), sy(g.from) - 8);
+      ctx.lineTo(sx(g.at), sy(g.to) + 8);
+    } else {
+      ctx.moveTo(sx(g.from) - 8, sy(g.at));
+      ctx.lineTo(sx(g.to) + 8, sy(g.at));
+    }
+  }
+  ctx.stroke();
+
+  ctx.font = '600 10.5px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.textBaseline = 'middle';
+  for (const g of gaps) {
+    const value = Math.round(((g.to - g.from) / s.cellSize) * 100) / 100;
+    const a = g.axis === 'x' ? { x: sx(g.from), y: sy(g.at) } : { x: sx(g.at), y: sy(g.from) };
+    const b = g.axis === 'x' ? { x: sx(g.to), y: sy(g.at) } : { x: sx(g.at), y: sy(g.to) };
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < 6) continue;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    // End ticks.
+    const tx = g.axis === 'x' ? 0 : 4;
+    const ty = g.axis === 'x' ? 4 : 0;
+    ctx.moveTo(a.x - tx, a.y - ty);
+    ctx.lineTo(a.x + tx, a.y + ty);
+    ctx.moveTo(b.x - tx, b.y - ty);
+    ctx.lineTo(b.x + tx, b.y + ty);
+    ctx.stroke();
+    if (length < 24) continue;
+    const text = String(value);
+    const w = ctx.measureText(text).width + 8;
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    ctx.fillStyle = theme.guides.color;
+    ctx.beginPath();
+    ctx.roundRect(mx - w / 2, my - 8, w, 16, 3);
+    ctx.fill();
+    ctx.fillStyle = theme.guides.text;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, mx, my + 0.5);
+    ctx.textAlign = 'start';
+  }
+}
+
+function drawMarquee(ctx: CanvasRenderingContext2D, s: Scene, r: Rect): void {
+  const p = worldToScreen(s.camera, r);
+  const w = r.width * s.camera.zoom;
+  const h = r.height * s.camera.zoom;
+  ctx.fillStyle = s.theme.marquee.fill;
+  ctx.fillRect(p.x, p.y, w, h);
+  ctx.strokeStyle = s.theme.marquee.stroke;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(crisp(p.x, s.dpr, 1), crisp(p.y, s.dpr, 1), Math.round(w), Math.round(h));
 }
 
 // ------------------------------------------------------------- snap marker --

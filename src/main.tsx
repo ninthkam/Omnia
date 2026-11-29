@@ -26,6 +26,8 @@ let view: CanvasView | null = null;
 
 window.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; // a popup has the keyboard
+  // Arrow keys on a focused slider move the slider, not the selection.
+  if (e.key.startsWith('Arrow') && (e.target as HTMLInputElement | null)?.type === 'range') return;
   if (isTypingTarget(e.target)) {
     if (e.key === 'Escape') (e.target as HTMLElement).blur();
     return;

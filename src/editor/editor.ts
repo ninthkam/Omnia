@@ -52,14 +52,28 @@ export class Editor {
   private _context: EditContext = { kind: 'map' };
   private _index = new SheetIndex();
   private _notice: { text: string; at: number } | null = null;
+  private _region: string | null = null;
+  private _activeLayerId: string;
 
   activeSheetId: string;
-  activeLayerId: string;
 
   constructor(doc: Project) {
     this.committed = deepFreeze(doc);
     this.activeSheetId = doc.sheets[0]!.id;
-    this.activeLayerId = defaultLayerId(doc.sheets[0]!);
+    this._activeLayerId = defaultLayerId(doc.sheets[0]!);
+  }
+
+  /** The layer new rooms go on. Falls back to a default if that layer was deleted. */
+  get activeLayerId(): string {
+    const sheet = this.activeSheet;
+    if (!sheet.layers.some((l) => l.id === this._activeLayerId)) this._activeLayerId = defaultLayerId(sheet);
+    return this._activeLayerId;
+  }
+
+  set activeLayerId(id: string) {
+    if (id === this._activeLayerId) return;
+    this._activeLayerId = id;
+    this.emit();
   }
 
   // ----------------------------------------------------------- reading --
@@ -186,7 +200,8 @@ export class Editor {
     this.history.clear();
     this.committed = deepFreeze(doc);
     this.activeSheetId = doc.sheets[0]!.id;
-    this.activeLayerId = defaultLayerId(doc.sheets[0]!);
+    this._activeLayerId = defaultLayerId(doc.sheets[0]!);
+    this._region = null;
     this._selection = new Set();
     this._partSelection = new Set();
     this._context = { kind: 'map' };
@@ -239,9 +254,13 @@ export class Editor {
   /** Back to the map, leaving any group or part editing. */
   resetContext(): void {
     if (this._context.kind === 'map') return;
+    this.resetContextSilently();
+    this.emit();
+  }
+
+  private resetContextSilently(): void {
     this._context = { kind: 'map' };
     this._partSelection = new Set();
-    this.emit();
   }
 
   setPartSelection(ids: Iterable<string>): void {
@@ -255,8 +274,24 @@ export class Editor {
 
   setSelection(ids: Iterable<string>): void {
     const next = new Set(ids);
-    if (sameSet(next, this._selection)) return;
+    if (sameSet(next, this._selection) && (next.size === 0 || this._region === null)) return;
     this._selection = next;
+    if (next.size > 0) this._region = null;
+    this.emit();
+  }
+
+  /** The region picked in the outliner (shown in the inspector), or null. Picking a region clears the room selection. */
+  get selectedRegionId(): string | null {
+    return this._region;
+  }
+
+  selectRegion(id: string | null): void {
+    if (id === this._region && (id === null || this._selection.size === 0)) return;
+    this._region = id;
+    if (id !== null) {
+      this._selection = new Set();
+      this.resetContextSilently();
+    }
     this.emit();
   }
 
@@ -292,7 +327,7 @@ export class Editor {
         beforeById ??= new Map(findSheet(before, this.activeSheetId).rooms.map((r) => [r.id, r]));
         const a = beforeById.get(id);
         const b = beforeById.get(otherId);
-        if (!a || !b || roomOverlapAreas(a, b).length === 0) return true;
+        if (!a || !b || a.layerId !== b.layerId || roomOverlapAreas(a, b).length === 0) return true;
       }
     }
     return false;
@@ -302,9 +337,10 @@ export class Editor {
   private pruneSelection(): void {
     const index = this.index;
     const c = this._context;
+    if (this._region !== null && !index.region(this._region)) this._region = null;
     if (c.kind === 'parts') {
       const room = index.room(c.roomId);
-      if (!room) {
+      if (!room || !index.isPickable(c.roomId)) {
         this._context = { kind: 'map' };
         this._partSelection = new Set();
       } else {
@@ -316,7 +352,8 @@ export class Editor {
       this._context = { kind: 'map' };
     }
     if (this._selection.size === 0) return;
-    const kept = [...this._selection].filter((id) => index.room(id));
+    // Rooms that were deleted, or whose layer was hidden or locked, drop out.
+    const kept = [...this._selection].filter((id) => index.isPickable(id));
     if (kept.length !== this._selection.size) this._selection = new Set(kept);
   }
 

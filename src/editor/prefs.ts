@@ -8,10 +8,13 @@ export interface Prefs {
   wheelMode: WheelMode;
   /** Id of the newest "What's new" entry this person has already seen. */
   whatsNewSeen: string | null;
+  /** Whether the left (layers and outliner) and right (inspector) panels are open. */
+  leftPanel: boolean;
+  rightPanel: boolean;
 }
 
 const STORAGE_KEY = 'omnia.prefs.v1';
-const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null };
+const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true };
 
 export class PrefsStore {
   private value: Prefs;

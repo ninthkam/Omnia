@@ -8,6 +8,7 @@ import type { GridSettings, GridStyle, SnapDivision } from '../model/types';
 import { getTheme } from '../themes';
 import type { CanvasView } from '../view/canvasView';
 import { ColorField, NumberField, Row, Section, Segmented, SliderField, Toggle } from './fields';
+import { RegionInspector } from './RegionInspector';
 import { RoomInspector } from './RoomInspector';
 import { useSubscribe } from './useSubscribe';
 
@@ -42,6 +43,13 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
     return (
       <aside class="inspector" aria-label="Inspector">
         <RoomInspector editor={editor} />
+      </aside>
+    );
+  }
+  if (editor.selectedRegionId) {
+    return (
+      <aside class="inspector" aria-label="Inspector">
+        <RegionInspector editor={editor} view={view} />
       </aside>
     );
   }

@@ -85,11 +85,13 @@ function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]
   let i = 0;
   while (i < rooms.length) {
     const color = roomColor(L, rooms[i]!);
+    // Rooms are batched while colour and layer opacity stay the same.
+    const alpha = index.opacityOf(rooms[i]!);
     const shapes = new Path2D();
     const tiny = new Path2D();
     let hasShapes = false;
     let hasTiny = false;
-    while (i < rooms.length && roomColor(L, rooms[i]!) === color) {
+    while (i < rooms.length && roomColor(L, rooms[i]!) === color && index.opacityOf(rooms[i]!) === alpha) {
       const room = rooms[i]!;
       const b = index.rooms.boundsOf(room.id) ?? roomBounds(room);
       i++;
@@ -106,19 +108,20 @@ function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]
     }
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
+    if (alpha <= 0) continue;
     if (hasShapes) {
-      ctx.globalAlpha = theme.room.fillOpacity;
+      ctx.globalAlpha = theme.room.fillOpacity * alpha;
       ctx.fill(shapes, 'evenodd');
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = alpha;
       ctx.lineWidth = theme.room.outlineWidth;
       ctx.lineJoin = 'round';
       ctx.stroke(shapes);
     }
     if (hasTiny) {
-      ctx.globalAlpha = Math.min(1, theme.room.fillOpacity * 2.5);
+      ctx.globalAlpha = Math.min(1, theme.room.fillOpacity * 2.5) * alpha;
       ctx.fill(tiny);
-      ctx.globalAlpha = 1;
     }
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -135,13 +138,13 @@ export function drawOverlaps(ctx: CanvasRenderingContext2D, L: RoomLayer, visibl
   let count = 0;
   for (const room of visible) {
     const others = index.overlapsOf(room.id);
-    if (others.size === 0) continue;
+    if (others.size === 0 || ![...others].some((id) => index.isVisible(id))) continue;
     addOutline(outlines, roomOutline(room), camera, dpr, 0);
     for (const otherId of others) {
       // Each pair once: draw it from the room that comes first in drawing order.
       if (index.zOf(otherId) < index.zOf(room.id)) continue;
       const other = index.room(otherId);
-      if (!other) continue;
+      if (!other || !index.isVisible(otherId)) continue;
       for (const a of roomOverlapAreas(room, other)) {
         const s = toScreen(camera, a, dpr);
         areas.rect(s.x, s.y, Math.max(s.width, 1), Math.max(s.height, 1));
@@ -366,9 +369,11 @@ export function drawRoomNames(ctx: CanvasRenderingContext2D, L: RoomLayer, visib
     if (s.height < size + 8) continue;
     const w = ctx.measureText(room.name).width;
     if (w + 10 > s.width) continue;
+    ctx.globalAlpha = index.opacityOf(room);
     ctx.fillText(room.name, s.x + s.width / 2, s.y + s.height / 2);
     drawn++;
   }
+  ctx.globalAlpha = 1;
   ctx.textAlign = 'start';
   return drawn;
 }

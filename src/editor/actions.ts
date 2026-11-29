@@ -49,7 +49,7 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'edit.selectAll':
       if (ctx.kind === 'parts') editor.setPartSelection(editor.index.room(ctx.roomId)?.parts.map((p) => p.id) ?? []);
       else if (ctx.kind === 'group') editor.setSelection(editor.index.groupMembers(ctx.groupId));
-      else editor.setSelection(editor.activeSheet.rooms.map((r) => r.id));
+      else editor.setSelection(editor.activeSheet.rooms.filter((r) => editor.index.isPickable(r.id)).map((r) => r.id));
       return;
     case 'edit.duplicate': {
       if (busy || selected.length === 0) return;
@@ -75,6 +75,15 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'view.fit':
       view?.fitToContent();
       return;
+    case 'view.fitSelection':
+      view?.fitToSelection();
+      return;
+    case 'outliner.search': {
+      const input = document.querySelector<HTMLInputElement>('[data-testid="outliner-search"]');
+      input?.focus();
+      input?.select();
+      return;
+    }
     case 'cancel':
       // Esc steps back one level: gesture, part editing or group, Room tool, selection.
       if (busy || editor.hasPreview) {
@@ -85,6 +94,7 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       } else if (view && view.toolId !== 'select') {
         view.setTool('select');
       } else {
+        editor.selectRegion(null);
         editor.setSelection([]);
       }
       return;

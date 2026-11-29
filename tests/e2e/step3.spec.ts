@@ -84,25 +84,29 @@ test.describe('regions', () => {
     await drawRoom(page, 1, 1, 7, 4);
     await drag(page, await cellToPage(page, 8, 1, 3), await cellToPage(page, 13, 4, 3));
     await page.keyboard.press('v');
-    await click(page, 2, 2);
 
+    // + creates a region and shows it in the inspector.
     await page.getByTestId('region-add').click();
     await page.getByTestId('region-name').fill('Forest');
     await page.getByTestId('region-name').press('Enter');
-    await page.getByTestId('region-assign').click();
     const forest = await hook(page, (o) => o.editor.doc.sheets[0].regions[0]);
     expect(forest.name).toBe('Forest');
+    // Put the first room in it from the room inspector.
+    await click(page, 2, 2);
+    await page.getByTestId('room-region').selectOption(forest.id);
     expect((await rooms(page))[0]!.regionId).toBe(forest.id);
     expect(await hook(page, (o) => (o.editor as any).index.roomColor(o.editor.doc.sheets[0].rooms[0], 'x'))).toBe(forest.color);
 
     // A subregion inherits the colour until it gets its own.
+    await page.getByTestId('region-row').filter({ hasText: 'Forest' }).click();
     await page.getByTestId('region-add-child').click();
     const sub = await hook(page, (o) => o.editor.doc.sheets[0].regions[1]);
     expect(sub.parentId).toBe(forest.id);
     expect(sub.color).toBeNull();
     await click(page, 9, 2);
-    await page.getByTestId('region-assign').click();
+    await page.getByTestId('room-region').selectOption(sub.id);
     expect(await hook(page, (o) => (o.editor as any).index.roomColor(o.editor.doc.sheets[0].rooms[1], 'x'))).toBe(forest.color);
+    await page.locator(`[data-testid="region-row"][data-name="${sub.name}"]`).click();
     await page.getByTestId('region-color').locator('.swatch').nth(3).click();
     const subColor = await hook(page, (o) => o.editor.doc.sheets[0].regions[1].color);
     expect(subColor).not.toBeNull();

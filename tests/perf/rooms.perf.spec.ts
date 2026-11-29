@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { LATEST_WHATS_NEW } from '../../src/tutorial/whatsNew';
 
 /**
  * Frame-time tests on the seeded stress map (2,000 rooms, 8,000 parts, a few
@@ -11,6 +12,8 @@ const FRAME_MS = 16.7;
 type Stats = { frames: number; p50: number; p95: number; max: number };
 
 async function openStress(page: Page) {
+  // Mark the "What's new" popup as seen so it does not cover the map.
+  await page.addInitScript((seen) => localStorage.setItem('omnia.prefs.v1', JSON.stringify({ whatsNewSeen: seen })), LATEST_WHATS_NEW.id);
   await page.goto('/?stress');
   await page.waitForFunction(() => (window as any).__omnia?.view && (window as any).__omnia.editor.doc.sheets[0].rooms.length === 2000);
 }
@@ -121,8 +124,13 @@ test('stress map: zoom sweep 40x to 0.01x and back', async ({ page }) => {
   check(r);
 });
 
-async function dragRooms(page: Page, count: number, name: string) {
+async function dragRooms(page: Page, count: number, name: string, guideMode = false) {
   await openStress(page);
+  // Guide mode: no grid snapping, so every move snaps to nearby rooms' edges and alignments.
+  if (guideMode) {
+    await page.keyboard.press('Shift+g');
+    expect(await page.evaluate(() => (window as any).__omnia.editor.doc.settings.grid.mode)).toBe('guide');
+  }
   await page.keyboard.press('Shift+Digit1'); // whole map in view: every room is drawn each frame
   // Select the first `count` rooms (the top rows) and grab the first one.
   const grab = await page.evaluate((count) => {
@@ -142,7 +150,7 @@ async function dragRooms(page: Page, count: number, name: string) {
   await page.mouse.up();
   report(name, r);
   const moved = await page.evaluate(() => (window as any).__omnia.editor.undoDepth);
-  expect(moved).toBe(1);
+  expect(moved).toBe(guideMode ? 2 : 1);
   expect(r.drawn).toBeGreaterThan(1500);
   check(r);
 }
@@ -153,4 +161,90 @@ test('stress map: dragging 1 room', async ({ page }) => {
 
 test('stress map: dragging 200 rooms', async ({ page }) => {
   await dragRooms(page, 200, 'drag 200 rooms');
+});
+
+test('stress map: dragging 200 rooms with snapping to rooms (guide mode)', async ({ page }) => {
+  await dragRooms(page, 200, 'drag 200 rooms, room snapping', true);
+});
+
+test('stress map: selection box across the whole map', async ({ page }) => {
+  await openStress(page);
+  await page.keyboard.press('Shift+Digit1');
+  const box = (await page.getByTestId('canvas').boundingBox())!;
+  // Start in an empty corner and sweep across everything.
+  const start = { x: box.x + 4, y: box.y + 4 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await startFrames(page);
+  for (let i = 1; i <= 150; i++) await page.mouse.move(start.x + (i / 150) * (box.width - 8), start.y + (i / 150) * (box.height - 8));
+  const r = await stopFrames(page);
+  await page.mouse.up();
+  report('selection box, whole map', r);
+  const selected = await page.evaluate(() => (window as any).__omnia.editor.selection.size);
+  expect(selected).toBe(2000);
+  check(r);
+});
+
+test('stress map: half-transparent layer, panning', async ({ page }) => {
+  await openStress(page);
+  await page.evaluate(() => {
+    const o = (window as any).__omnia;
+    const sheet = o.editor.activeSheet;
+    const rooms = sheet.layers.find((l: any) => l.name === 'Rooms');
+    o.editor.dispatch({
+      label: 'opacity',
+      apply: (d: any) => ({ ...d, sheets: d.sheets.map((s: any) => ({ ...s, layers: s.layers.map((l: any) => (l.id === rooms.id ? { ...l, opacity: 0.5 } : l)) })) }),
+      revert: (d: any) => d,
+    });
+  });
+  await page.keyboard.press('Shift+Digit1');
+  await startFrames(page);
+  await wheelFrames(page, 'pan');
+  const r = await stopFrames(page);
+  report('whole map, layer at 50%, pan', r);
+  expect(r.drawn).toBeGreaterThan(1500);
+  check(r);
+});
+
+test('stress map: outliner search while typing, and scrolling 2,000 rooms', async ({ page }) => {
+  await openStress(page);
+  await expect(page.getByTestId('room-row').first()).toBeVisible();
+  // Time from each keystroke to the next painted frame.
+  const typing = await page.evaluate(async () => {
+    const input = document.querySelector('[data-testid="outliner-search"]') as HTMLInputElement;
+    const times: number[] = [];
+    const text = 'room 1';
+    for (let i = 1; i <= text.length * 3; i++) {
+      const t0 = performance.now();
+      input.value = text.slice(0, ((i - 1) % text.length) + 1);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+      times.push(performance.now() - t0);
+    }
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    times.sort((a, b) => a - b);
+    return { p95: times[Math.floor(times.length * 0.95)]!, max: times.at(-1)! };
+  });
+  console.log(`${'outliner search, per keystroke'.padEnd(34)} p95 ${typing.p95.toFixed(2)} ms, max ${typing.max.toFixed(2)} ms`);
+  expect(typing.p95).toBeLessThanOrEqual(50); // under 50 ms feels instant while typing
+
+  await startFrames(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const list = document.querySelector('[data-testid="outliner-list"]') as HTMLDivElement;
+        let i = 0;
+        const tick = () => {
+          list.scrollTop += 120;
+          if (++i < 150) requestAnimationFrame(tick);
+          else resolve();
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  const r = await stopFrames(page);
+  console.log(`${'outliner scroll'.padEnd(34)} frame interval p95 ${r.interval.p95.toFixed(2)} ms, dropped ${r.interval.dropped}/${r.interval.count}`);
+  expect(r.interval.dropped).toBeLessThanOrEqual(Math.ceil(r.interval.count * 0.02));
+  expect(await page.getByTestId('room-row').count()).toBeLessThan(120); // only rows in view are built
 });

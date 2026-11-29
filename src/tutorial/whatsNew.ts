@@ -6,6 +6,7 @@
  * Text markup:
  *   {edit.merge}  the current shortcut for a keymap action, shown as a key
  *   [Shift]       a literal key or gesture, shown as a key
+ *   [Mod]         Cmd on Mac, Ctrl elsewhere, shown as a key
  *
  * Images live in public/whats-new/ and are made by `npm run shots`.
  */
@@ -94,6 +95,84 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         ],
         image: '/whats-new/step-3/groups.png',
         imageAlt: 'A selected group of rooms with a dashed box around it',
+      },
+    ],
+  },
+  {
+    id: 'step-4',
+    title: "What's new: layers, outliner and selection",
+    slides: [
+      {
+        title: 'Layers',
+        body: [
+          'The Layers list sits at the top left, top layer first. Higher layers draw on top.',
+          '- Click a layer to draw new rooms on it. + adds a layer above it.',
+          '- The eye hides a layer. The padlock locks it, so its rooms stay visible but cannot be picked or changed.',
+          '- Drag layers to reorder them. Double-click a name to rename it. The slider sets the layer\'s opacity.',
+          '- Move rooms to another layer with Layer in the inspector. Deleting a layer deletes its rooms too: it asks first, and you can undo it.',
+        ],
+        image: '/whats-new/step-4/layers.png',
+        imageAlt: 'The Layers list with a half-transparent sketch layer under the rooms',
+      },
+      {
+        title: 'The outliner',
+        body: [
+          'Below the layers, the outliner lists every region with its rooms inside, then rooms with no region.',
+          '- Click a room to select it. [Shift]-click selects a run of rooms; [Mod]-click adds or removes one.',
+          '- Double-click a name to rename it. The magnifier zooms to it.',
+          '- Drag rooms onto a region (or onto No region) to move them there.',
+          '- Click a region to edit it in the inspector: name, colour, parent, subregions, and Select its rooms.',
+        ],
+        image: '/whats-new/step-4/outliner.png',
+        imageAlt: 'The outliner showing regions with their rooms, one room selected',
+      },
+      {
+        title: 'Search',
+        body: [
+          'Press {outliner.search} to jump to the search box.',
+          '- It finds rooms by name, tag, notes, or the name of their region.',
+          '- Click a tag on a room, or type #tag, to list rooms with exactly that tag.',
+          '- Select all selects every room found.',
+        ],
+        image: '/whats-new/step-4/search.png',
+        imageAlt: 'The outliner filtered to rooms tagged boss',
+      },
+      {
+        title: 'Overlaps list',
+        body: [
+          'Overlapping rooms are listed at the bottom of the outliner, as well as flagged on the map. Only rooms on the same layer count, so tracing over a sketch layer is fine.',
+          '- Click a pair to select both rooms and zoom to them.',
+        ],
+        image: '/whats-new/step-4/overlaps.png',
+        imageAlt: 'Two overlapping rooms and the Overlaps list',
+      },
+      {
+        title: 'Selection box',
+        body: [
+          'With the Select tool ({tool.select}), drag on empty space to draw a box. It selects every room it touches.',
+          '- It follows the room\'s real shape, so a box inside the gap of an L-shaped room does not pick it up.',
+          '- Hold [Shift] to add to the selection.',
+          '- While editing a room\'s parts, the box selects parts.',
+        ],
+        image: '/whats-new/step-4/marquee.png',
+        imageAlt: 'A selection box being dragged across several rooms',
+      },
+      {
+        title: 'Snapping to rooms, guides and distances',
+        body: [
+          'While you move, resize or draw, pink guides show edges and centres that line up with other rooms, and labels show the gap (in cells) to the nearest room on each side.',
+          '- With grid snapping on, the grid still wins.',
+          '- In Guide only mode ({grid.toggleSnap}), or holding [Mod] while dragging, edges snap to nearby walls and corners, then line up with rooms further away.',
+        ],
+        image: '/whats-new/step-4/guides.png',
+        imageAlt: 'A room being dragged, with pink guide lines and gap labels',
+      },
+      {
+        title: 'Zoom to selection and more space',
+        body: [
+          'Press {view.fitSelection} (or the toolbar button) to zoom to the selected rooms, or to the region picked in the outliner.',
+          '- The small ‹ and › tabs at the top corners of the map hide or show the side panels, for more room to draw.',
+        ],
       },
     ],
   },

@@ -44,6 +44,8 @@ export type ActionId =
   | 'grid.toggleVisible'
   | 'grid.toggleSnap'
   | 'view.fit'
+  | 'view.fitSelection'
+  | 'outliner.search'
   | 'cancel';
 
 export interface KeyBinding {
@@ -75,6 +77,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'grid.toggleVisible', keys: ['G'] },
   { action: 'grid.toggleSnap', keys: ['Shift+G'] },
   { action: 'view.fit', keys: ['Shift+1'] },
+  { action: 'view.fitSelection', keys: ['Shift+2'] },
+  { action: 'outliner.search', keys: ['Mod+F'] },
   { action: 'cancel', keys: ['Escape'] },
 ];
 
