@@ -13,12 +13,14 @@ import { SheetTabs } from './SheetTabs';
 import { DoorToolBar } from './DoorToolBar';
 import { ExportDialog } from './ExportDialog';
 import { MinimapPanel } from './MinimapPanel';
+import { OtherTabWarning } from './OtherTabWarning';
+import type { TabPresence } from '../storage/tabPresence';
 import { IconToolBar, TextToolBar } from './ItemToolBars';
 import { Toolbar } from './Toolbar';
 import { useSubscribe } from './useSubscribe';
 import { WhatsNew } from './WhatsNew';
 
-export function App(props: { editor: Editor; prefs: PrefsStore; session: ProjectSession; onView: (v: CanvasView | null) => void }) {
+export function App(props: { editor: Editor; prefs: PrefsStore; session: ProjectSession; presence?: TabPresence; onView: (v: CanvasView | null) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useSubscribe(props.prefs);
   const { leftPanel, rightPanel, presetsOpen } = props.prefs.get();
@@ -56,6 +58,7 @@ export function App(props: { editor: Editor; prefs: PrefsStore; session: Project
         <IconToolBar editor={props.editor} view={view} />
         <TextToolBar editor={props.editor} view={view} />
         <MinimapPanel view={view} prefs={props.prefs} />
+        {props.presence && <OtherTabWarning presence={props.presence} />}
         <button
           type="button"
           class="panel-toggle left"

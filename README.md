@@ -33,6 +33,8 @@ minutes of editing and before New, Open or Recover replace the map (the last
 20 are kept; project menu → Recover). Mod+S saves a `.omnia.json` file with
 Chrome's file access and writes to the same file afterwards; Mod+Shift+S is
 Save As and Mod+O is Open. Preset libraries are `.omnia-presets.json` files.
+Tabs share one autosave and the last to save wins, so each tab warns while
+Omnia is open in another.
 
 ## Themes, export and the minimap
 

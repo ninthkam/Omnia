@@ -13,12 +13,17 @@ import { loadAutosave } from './storage/startup';
 import { IdbStore, MemoryStore, type ProjectStore } from './storage/store';
 import { ProjectSession } from './editor/projectSession';
 import { exportDialog } from './ui/ExportDialog';
+import { TabPresence } from './storage/tabPresence';
 import './styles.css';
 
 // Development only: open with ?stress to load the seeded stress-test map.
 // It autosaves to a store of its own, so it never replaces your own work.
 const stress = import.meta.env.DEV && new URLSearchParams(location.search).has('stress');
-const store: ProjectStore = typeof indexedDB !== 'undefined' ? new IdbStore(stress ? 'omnia-stress' : 'omnia') : new MemoryStore();
+const storeName = stress ? 'omnia-stress' : 'omnia';
+const store: ProjectStore = typeof indexedDB !== 'undefined' ? new IdbStore(storeName) : new MemoryStore();
+// Other tabs open on the same autosave (each tab warns while there are any).
+const presence = new TabPresence(storeName);
+window.addEventListener('pagehide', () => presence.close());
 
 // Reopen the autosaved project, if there is one.
 const start = stress ? { doc: (await import('./dev/stressMap')).generateStressMap(), saved: null } : await loadAutosave(store);
@@ -99,6 +104,7 @@ render(
     editor={editor}
     prefs={prefs}
     session={session}
+    presence={presence}
     onView={(v) => {
       view = v;
     }}
@@ -114,6 +120,7 @@ if (import.meta.env.DEV) {
     session,
     autosaver,
     store,
+    presence,
     get view() {
       return view;
     },

@@ -1433,3 +1433,41 @@ body.dragging-preset * {
   z-index: 1;
   touch-action: none;
 }
+
+/* ----------------------------------------------------- other tab warning */
+.tab-warning {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(440px, calc(100% - 240px));
+  padding: 8px 6px 8px 10px;
+  border: 1px solid #6b5520;
+  border-radius: 6px;
+  background: rgba(36, 30, 14, 0.96);
+  color: #f3e3b5;
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  z-index: 2;
+}
+.tab-warning strong {
+  color: #ffd166;
+}
+.tab-warning-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffd166;
+  color: #231a05;
+  font-weight: 800;
+  text-align: center;
+  line-height: 18px;
+}
+.tab-warning .icon-btn {
+  flex: none;
+  color: #f3e3b5;
+}

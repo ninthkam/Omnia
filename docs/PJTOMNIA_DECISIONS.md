@@ -196,6 +196,8 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-11-29 | Restoring a recovery snapshot counts as unsaved changes to the project's current file, since the snapshot is not what is on disk | Claude Code, step 7 |
 | 2026-11-29 | The map view sizes itself and places its camera as soon as it is created, so nothing reads a camera that is about to move (this was a source of flaky browser tests once the app started after reading the autosave) | Claude Code, step 7 |
 | 2026-11-29 | Fitting the map to the window keeps a 48 px margin, shrinking to a sixth of the view when the view is small, so a narrow map area still shows the map | Claude Code, step 7 |
+| 2026-11-30 | Two tabs open on Omnia share one autosave and the tab that saves last wins (no locking or read-only mode in v1). Each tab shows a warning while Omnia is open in another tab | User (answered Claude Code question, step 7) |
+| 2026-11-30 | Tabs find each other over a BroadcastChannel named after the autosave store (so the ?stress map does not count), with a heartbeat every 5 seconds and a goodbye on close; a tab not heard from for 15 seconds is forgotten. The warning sits at the bottom left of the map, can be dismissed, and comes back when another tab opens | Claude Code, step 8 |
 | 2026-11-30 | Exporting the selection gives only the selected rooms with their doors, and the icons and notes in them or selected on their own, cropped to them with a cell of margin | User (answered Claude Code question, step 8) |
 | 2026-11-30 | Add Mod+Shift+E (Export image) to the keymap; the design does not list one, and Mod+E is already Merge | User (answered Claude Code question, step 8) |
 | 2026-11-30 | Flat Blocks' "small coloured icons": each kind of icon has its own colour in the theme (enemies red, upgrades green, keys pink...), drawn at three-quarter size; an icon's own colour still wins | User (answered Claude Code question, step 8) |
@@ -225,4 +227,3 @@ Anything Claude Code needs the project owner to answer.
 
 | Date | Question | Step |
 | --- | --- | --- |
-| 2026-11-29 | Two tabs open on Omnia share one autosave, so the tab saved last wins. Should a second tab warn, or open read-only, or is last-wins fine for v1? | Step 7 |
