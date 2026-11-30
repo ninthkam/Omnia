@@ -4,6 +4,7 @@ import { NOTE_LINE_HEIGHT, noteLines, STICKY_PAD, type MeasureText } from '../mo
 import type { Icon, IconKind, Note, Rect, Requirement, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
+import { isRecording, layerGroups, newPath } from './paths';
 
 /** Icons, notes and requirement tethers. Only reads the map. */
 
@@ -20,10 +21,16 @@ export interface ItemLayer {
 }
 
 const paths = new Map<string, Path2D>();
-function glyph(kind: string): Path2D {
+function glyph(ctx: CanvasRenderingContext2D, kind: string): Path2D {
+  if (isRecording(ctx)) return newPath(ctx, glyphPath(kind));
   let p = paths.get(kind);
   if (!p) paths.set(kind, (p = new Path2D(glyphPath(kind))));
   return p;
+}
+
+/** The colour an icon is drawn in: its own, else its kind's in the theme, else the theme's icon colour. */
+export function iconColor(icon: Pick<Icon, 'color' | 'kind'>, theme: Theme): string {
+  return icon.color ?? theme.icon.kindColors?.[icon.kind] ?? theme.icon.color;
 }
 
 function toScreen(cam: Camera, p: Vec): Vec {
@@ -66,29 +73,32 @@ export function drawIcons(ctx: CanvasRenderingContext2D, L: ItemLayer, entries =
   const { camera, theme } = L;
   const t = theme.icon;
   const dots = new Map<string, Path2D>();
+  const groups = layerGroups(ctx, 'icons', L.index);
   let drawn = 0;
   for (const e of entries) {
     if (e.kind !== 'icon') continue;
     const icon = e.icon;
-    const px = icon.size * camera.zoom;
+    const px = icon.size * camera.zoom * t.scale;
     const c = toScreen(camera, icon);
-    const color = icon.color ?? t.color;
+    const color = iconColor(icon, theme);
     const alpha = L.index.layer(icon.layerId)?.opacity ?? 1;
     if (alpha <= 0) continue;
     drawn++;
     if (px < t.minPx) {
       // Far out: a dot per icon, all dots of one colour in one path.
       let p = dots.get(color);
-      if (!p) dots.set(color, (p = new Path2D()));
+      if (!p) dots.set(color, (p = newPath(ctx)));
       const r = Math.max(1.2, px / 2.5);
       p.moveTo(c.x + r, c.y);
       p.arc(c.x, c.y, r, 0, Math.PI * 2);
       continue;
     }
+    groups.enter(icon.layerId);
     ctx.globalAlpha = alpha;
     drawGlyph(ctx, icon.kind, c, px, color, theme);
     if (icon.label && px >= 14) drawIconLabel(ctx, icon.label, c, px, theme);
   }
+  groups.close();
   ctx.globalAlpha = 1;
   for (const [color, p] of dots) {
     ctx.fillStyle = color;
@@ -100,7 +110,7 @@ export function drawIcons(ctx: CanvasRenderingContext2D, L: ItemLayer, entries =
 /** One glyph centred on `c`, `px` wide, with its halo. */
 export function drawGlyph(ctx: CanvasRenderingContext2D, kind: IconKind | string, c: Vec, px: number, color: string, theme: Theme): void {
   const k = px / 24;
-  const p = glyph(kind);
+  const p = glyph(ctx, kind);
   ctx.save();
   ctx.translate(c.x - px / 2, c.y - px / 2);
   ctx.scale(k, k);
@@ -131,16 +141,19 @@ function drawIconLabel(ctx: CanvasRenderingContext2D, text: string, c: Vec, px: 
 // ----------------------------------------------------------------- notes --
 
 export function drawNotes(ctx: CanvasRenderingContext2D, L: ItemLayer, entries = itemsInView(L)): number {
+  const groups = layerGroups(ctx, 'notes', L.index);
   let drawn = 0;
   for (const e of entries) {
     if (e.kind !== 'note' || e.note.id === L.hidden) continue;
     const alpha = L.index.layer(e.note.layerId)?.opacity ?? 1;
     if (alpha <= 0) continue;
+    groups.enter(e.note.layerId);
     ctx.globalAlpha = alpha;
     if (e.note.kind === 'sticky') drawSticky(ctx, L, e.note, alpha);
     else drawLabel(ctx, L, e.note);
     drawn++;
   }
+  groups.close();
   ctx.globalAlpha = 1;
   return drawn;
 }
@@ -286,7 +299,7 @@ export function drawTethers(ctx: CanvasRenderingContext2D, L: ItemLayer, mode: '
     const color = L.requirements.get(th.requirementId)?.color ?? theme.door.color;
     const key = `${color}|${strong ? 1 : 0}`;
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { lines: new Path2D(), dots: new Path2D(), strong }));
+    if (!g) groups.set(key, (g = { lines: newPath(ctx), dots: newPath(ctx), strong }));
     // Only the part of the line on screen is drawn: dashing a line far longer than the view is slow.
     const m = 8 / camera.zoom;
     const seg = clipSegment(th.a, th.b, { x: view.x - m, y: view.y - m, width: view.width + m * 2, height: view.height + m * 2 });
@@ -387,7 +400,7 @@ export interface IconGhost {
 
 export function drawIconGhost(ctx: CanvasRenderingContext2D, ghost: IconGhost, camera: Camera, theme: Theme): void {
   ctx.globalAlpha = 0.6;
-  drawGlyph(ctx, ghost.kind, toScreen(camera, ghost), ghost.size * camera.zoom, theme.icon.color, theme);
+  drawGlyph(ctx, ghost.kind, toScreen(camera, ghost), ghost.size * camera.zoom * theme.icon.scale, iconColor({ kind: ghost.kind, color: null }, theme), theme);
   ctx.globalAlpha = 1;
 }
 

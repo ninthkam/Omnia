@@ -1,3 +1,12 @@
+import type { IconKind } from '../model/types';
+
+/** A colour mixed part of the way toward another (e.g. muted fills, pale outlines). */
+export interface ColorMix {
+  color: string;
+  /** 0 keeps the original colour, 1 is fully `color`. */
+  amount: number;
+}
+
 /**
  * A theme is data: the look applied to the same map. Each build step adds the
  * fields it needs (rooms, doors, icons, labels...). Adding a theme never
@@ -22,7 +31,19 @@ export interface Theme {
     fillOpacity: number;
     outlineWidth: number;
     cornerRadius: number;
+    /**
+     * Soft light around outlines, in screen pixels. Drawn as wide, faint
+     * strokes under the outline (a real blur is far too slow for thousands
+     * of rooms); null draws none.
+     */
+    glow: { width: number; opacity: number } | null;
+    /** Fill colour mixed toward another colour (null fills in the room's own colour). */
+    fillMix: ColorMix | null;
+    /** Outline colour mixed toward another colour (null outlines in the room's own colour). */
+    outlineMix: ColorMix | null;
   };
+  /** Walls drawn where two rooms touch (null draws none). */
+  wall: { color: string; width: number } | null;
   selection: { color: string; handleFill: string };
   overlap: { color: string; fillOpacity: number };
   measure: { background: string; text: string };
@@ -33,6 +54,8 @@ export interface Theme {
     regionFont: string;
     regionSizes: number[];
     regionHalo: string;
+    /** Opacity of region titles (lower for quieter labels). */
+    regionAlpha: number;
     roomFont: string;
     roomSize: number;
     roomColor: string;
@@ -55,7 +78,19 @@ export interface Theme {
    * fill. An icon's own colour, if set, replaces `color`. Below `minPx` on
    * screen an icon is drawn as a dot.
    */
-  icon: { color: string; halo: string; haloWidth: number; minPx: number; labelFont: string; labelSize: number; labelColor: string };
+  icon: {
+    color: string;
+    /** Each kind of icon in its own colour (null: all in `color`). An icon's own colour still wins. */
+    kindColors: Partial<Record<IconKind, string>> | null;
+    /** Glyphs are drawn at this share of the icon's size (smaller icons in busy themes). */
+    scale: number;
+    halo: string;
+    haloWidth: number;
+    minPx: number;
+    labelFont: string;
+    labelSize: number;
+    labelColor: string;
+  };
   /**
    * Text on the map. Labels are plain text (font sizes are in map units, so
    * they zoom with the map); sticky notes are cards. A sticky note smaller

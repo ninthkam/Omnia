@@ -17,8 +17,10 @@ import {
   drawRoomNames,
   drawRooms,
   drawSelection,
+  drawWalls,
   type RoomLayer,
 } from './rooms';
+import { beginGroup, endGroup } from './paths';
 
 /**
  * Everything the renderer needs. The renderer only reads: it never changes
@@ -64,6 +66,13 @@ export interface Scene {
   editingNote: string | null;
   /** Measures label text in the theme's note font. */
   measureText: MeasureText;
+  /** Fill the background colour (false leaves it transparent, for PNG export). Default true. */
+  background?: boolean;
+  /**
+   * Draw editing aids: overlap marks, map-size shading, the screen frame,
+   * selection, handles, guides and previews. Exports leave them out. Default true.
+   */
+  aids?: boolean;
 }
 
 /** Counts from the last frame, for tests and the status bar. */
@@ -76,19 +85,30 @@ export interface RenderResult {
   iconsDrawn: number;
   notesDrawn: number;
   tethersDrawn: number;
+  wallsDrawn: number;
 }
 
 export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResult {
+  const aids = s.aids !== false;
   ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = s.theme.canvas.background;
-  ctx.fillRect(0, 0, s.width, s.height);
+  if (s.background === false) ctx.clearRect(0, 0, s.width, s.height);
+  else {
+    beginGroup(ctx, 'background', 'Background');
+    ctx.fillStyle = s.theme.canvas.background;
+    ctx.fillRect(0, 0, s.width, s.height);
+    endGroup(ctx);
+  }
 
   const view = visibleWorldRect(s.camera, { width: s.width, height: s.height });
   const bounds = s.sheet.mapBounds;
   const gridArea = bounds ? intersect(view, bounds) : view;
 
-  if (s.grid.visible && gridArea) drawGrid(ctx, s, gridArea);
+  if (s.grid.visible && gridArea) {
+    beginGroup(ctx, 'grid', 'Grid');
+    drawGrid(ctx, s, gridArea);
+    endGroup(ctx);
+  }
 
   const layer: RoomLayer = {
     index: s.index,
@@ -105,11 +125,19 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
     width: s.width,
     height: s.height,
     showRoomNames: s.showRoomNames,
+    cellSize: s.cellSize,
   };
+  beginGroup(ctx, 'rooms', 'Rooms');
   const visible = drawRooms(ctx, layer);
-  const overlapAreasDrawn = drawOverlaps(ctx, layer, visible);
-  drawBlocked(ctx, layer);
+  endGroup(ctx);
+  beginGroup(ctx, 'walls', 'Walls');
+  const wallsDrawn = drawWalls(ctx, layer);
+  endGroup(ctx);
+  const overlapAreasDrawn = aids ? drawOverlaps(ctx, layer, visible) : 0;
+  if (aids) drawBlocked(ctx, layer);
+  beginGroup(ctx, 'doors', 'Doors');
   const doorsDrawn = drawDoors(ctx, { index: s.index, view, camera: s.camera, theme: s.theme, requirements: s.requirements, selection: s.selection });
+  endGroup(ctx);
   const items: ItemLayer = {
     index: s.index,
     view,
@@ -121,14 +149,26 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
     measure: s.measureText,
   };
   // Names under icons: an icon put on a room's name stays readable.
+  beginGroup(ctx, 'room-names', 'Room names');
   const roomNamesDrawn = drawRoomNames(ctx, layer, visible);
+  endGroup(ctx);
+  beginGroup(ctx, 'region-names', 'Region names');
   const regionLabelsDrawn = drawRegionLabels(ctx, layer);
+  endGroup(ctx);
+  beginGroup(ctx, 'tethers', 'Tethers');
   const tethersDrawn = drawTethers(ctx, items, s.tethers);
+  endGroup(ctx);
   const m = 40 / s.camera.zoom;
   const inView = s.index.itemsIn({ x: view.x - m, y: view.y - m, width: view.width + m * 2, height: view.height + m * 2 });
+  beginGroup(ctx, 'icons', 'Icons');
   const iconsDrawn = drawIcons(ctx, items, inView);
+  endGroup(ctx);
+  beginGroup(ctx, 'text', 'Text and notes');
   const notesDrawn = drawNotes(ctx, items, inView);
+  endGroup(ctx);
 
+  const result = { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn, doorsDrawn, iconsDrawn, notesDrawn, tethersDrawn, wallsDrawn };
+  if (!aids) return result;
   if (bounds) drawMapBounds(ctx, s, bounds);
   if (s.sheet.screenFrame.visible) drawScreenFrame(ctx, s);
   drawPartEditing(ctx, layer);
@@ -140,7 +180,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
   if (s.marquee) drawMarquee(ctx, s, s.marquee);
   if (s.measure) drawMeasure(ctx, s.measure.rect, s.measure.text, layer);
   if (s.snapMarker) drawSnapMarker(ctx, s, s.snapMarker);
-  return { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn, doorsDrawn, iconsDrawn, notesDrawn, tethersDrawn };
+  return result;
 }
 
 // -------------------------------------------------------------------- grid --

@@ -74,6 +74,11 @@ export function setShowRoomNames(doc: Project, showRoomNames: boolean): Command 
   return patchCommand('Show or hide room names', settingsLens, doc, { showRoomNames });
 }
 
+/** Restyles the whole project; the map data is unchanged. */
+export function setTheme(doc: Project, themeId: string): Command | null {
+  return patchCommand('Change theme', settingsLens, doc, { themeId });
+}
+
 export function setScale(doc: Project, patch: Partial<ScaleSettings>): Command | null {
   return patchCommand('Change game pixel scale', scaleLens, doc, patch);
 }

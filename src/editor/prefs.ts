@@ -15,10 +15,12 @@ export interface Prefs {
   showTethers: boolean;
   /** Whether the presets drawer above the sheet tabs is open. */
   presetsOpen: boolean;
+  /** Whether the minimap is shown in the corner of the map (M). */
+  minimap: boolean;
 }
 
 const STORAGE_KEY = 'omnia.prefs.v1';
-const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, presetsOpen: false };
+const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, presetsOpen: false, minimap: true };
 
 export class PrefsStore {
   private value: Prefs;

@@ -33,6 +33,8 @@ export type ActionId =
   | 'file.save'
   | 'file.saveAs'
   | 'file.open'
+  | 'file.export'
+  | 'view.minimap'
   | 'door.type1'
   | 'door.type2'
   | 'door.type3'
@@ -77,6 +79,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.text', keys: ['T'] },
   // Show every requirement tether, or only those of the selected doors and icons.
   { action: 'view.tethers', keys: ['L'] },
+  // Show or hide the minimap (an addition to the design's list).
+  { action: 'view.minimap', keys: ['M'] },
   // Door types, in the order open, locked, breakable, one-way, secret, gate.
   // In the Door tool they pick the type of the next door; otherwise they change the selected doors.
   { action: 'door.type1', keys: ['1'] },
@@ -111,6 +115,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'file.save', keys: ['Mod+S'] },
   { action: 'file.saveAs', keys: ['Mod+Shift+S'] },
   { action: 'file.open', keys: ['Mod+O'] },
+  // Export image: an addition to the design's list (Mod+E is Merge).
+  { action: 'file.export', keys: ['Mod+Shift+E'] },
   { action: 'cancel', keys: ['Escape'] },
 ];
 

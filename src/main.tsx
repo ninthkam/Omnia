@@ -12,6 +12,7 @@ import { Autosaver } from './storage/autosave';
 import { loadAutosave } from './storage/startup';
 import { IdbStore, MemoryStore, type ProjectStore } from './storage/store';
 import { ProjectSession } from './editor/projectSession';
+import { exportDialog } from './ui/ExportDialog';
 import './styles.css';
 
 // Development only: open with ?stress to load the seeded stress-test map.
@@ -55,6 +56,10 @@ window.addEventListener('keydown', (e) => {
   if (action === 'file.save') void session.save();
   else if (action === 'file.saveAs') void session.saveAs();
   else if (action === 'file.open') void session.open();
+  else if (action === 'file.export') {
+    view?.cancelGesture();
+    exportDialog.set(true);
+  }
   else runAction(action, editor, view, e.repeat);
 });
 

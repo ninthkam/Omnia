@@ -18,7 +18,8 @@ export const DEFAULT_SCALE: ScaleSettings = {
 };
 
 export const DEFAULT_SETTINGS: ProjectSettings = {
-  themeId: 'neon-draft',
+  // Classic Draft (src/themes); the model holds only the id.
+  themeId: 'classic-draft',
   grid: DEFAULT_GRID,
   scale: DEFAULT_SCALE,
   overlapPolicy: 'flag',

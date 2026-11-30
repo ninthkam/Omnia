@@ -342,6 +342,61 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'step-8',
+    title: "What's new: themes, export and the minimap",
+    slides: [
+      {
+        title: 'Themes',
+        body: [
+          'A theme is the look of the whole map. Pick one in Map settings (click an empty part of the map to see them). Your rooms, colours and regions stay exactly as they are, and changing theme can be undone.',
+          '- Classic Draft, the default: the look you have been drawing in, with crisp outlines over see-through fills.',
+        ],
+        image: '/whats-new/step-8/classic.png',
+        imageAlt: 'A map in the Classic Draft theme: crisp outlines in region colours on a dark background',
+      },
+      {
+        title: 'Neon Draft',
+        body: ['The same look with a soft glow around every outline.'],
+        image: '/whats-new/step-8/neon.png',
+        imageAlt: 'The same map in Neon Draft: glowing outlines in region colours',
+      },
+      {
+        title: 'Flat Blocks',
+        body: [
+          'Solid region colours, white walls wherever two rooms touch, and small icons coloured by kind: enemies red, upgrades green, keys pink.',
+        ],
+        image: '/whats-new/step-8/flat.png',
+        imageAlt: 'The same map in Flat Blocks: solid coloured rooms with white walls between them',
+      },
+      {
+        title: 'Outline',
+        body: ['No fills, just thin pale outlines tinted by region, with quieter labels. Good for busy maps.'],
+        image: '/whats-new/step-8/outline.png',
+        imageAlt: 'The same map in the Outline theme: thin pale outlines and no fills',
+      },
+      {
+        title: 'Export an image',
+        body: [
+          'Press {file.export}, or choose Export image… in the project menu.',
+          '- PNG for slides and sharing, at 1×, 2× or 4×, with a transparent background if you like. SVG stays sharp at any size and opens in design tools, with rooms, doors, icons and text in their own groups.',
+          '- Export the whole map, just the selection, or exactly what is on screen, in any theme, with or without the grid. Selection, handles and overlap marks are left out.',
+        ],
+        image: '/whats-new/step-8/export.png',
+        imageAlt: 'The Export image dialog with format, area, theme, grid, scale and background options',
+      },
+      {
+        title: 'Minimap',
+        body: [
+          'The minimap in the bottom-right corner shows the whole sheet, with a frame around the part on screen.',
+          '- Click it to jump there, or drag the frame to move around.',
+          '- Press {view.minimap} to hide or show it.',
+        ],
+        image: '/whats-new/step-8/minimap.png',
+        imageAlt: 'The minimap in the corner of the map, with a frame around the part on screen',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

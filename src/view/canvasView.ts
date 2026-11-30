@@ -50,7 +50,7 @@ export class CanvasView implements ToolHost {
     text: new TextTool(),
   };
   tool: Tool = this.tools.select;
-  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0, regionLabelsDrawn: 0, roomNamesDrawn: 0, doorsDrawn: 0, iconsDrawn: 0, notesDrawn: 0, tethersDrawn: 0 };
+  lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0, regionLabelsDrawn: 0, roomNamesDrawn: 0, doorsDrawn: 0, iconsDrawn: 0, notesDrawn: 0, tethersDrawn: 0, wallsDrawn: 0 };
 
   private ctx: CanvasRenderingContext2D;
   private width = 0;
@@ -243,6 +243,14 @@ export class CanvasView implements ToolHost {
     this.editor.dispatch(null);
   }
 
+  /** M: show or hide the minimap. */
+  toggleMinimap(): void {
+    const on = !this.prefs.get().minimap;
+    this.prefs.set({ minimap: on });
+    this.editor.say(on ? 'Minimap shown (M)' : 'Minimap hidden (M)');
+    this.editor.dispatch(null);
+  }
+
   /** Whether a note's text is being typed on the map. */
   get editingText(): boolean {
     return this.text.editingId !== null;
@@ -301,6 +309,11 @@ export class CanvasView implements ToolHost {
     this.tool = this.tools[id];
     this.updateCursor();
     this.requestRender();
+  }
+
+  /** Size of the map area in screen pixels. */
+  get size(): { width: number; height: number } {
+    return { width: this.width, height: this.height };
   }
 
   /** The map rectangle currently on screen. */

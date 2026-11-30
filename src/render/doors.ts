@@ -3,6 +3,7 @@ import type { DoorEntry, SheetIndex } from '../editor/sheetIndex';
 import type { Door, DoorType, Rect, Requirement, Side, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
+import { layerGroups } from './paths';
 
 /** Doors shorter than this on screen are not drawn; below GLYPH_MIN_PX they are plain bars. */
 const MIN_PX = 2;
@@ -34,6 +35,7 @@ function toScreen(cam: Camera, p: Vec): Vec {
 /** Draws the doors in view. Returns how many were drawn. */
 export function drawDoors(ctx: CanvasRenderingContext2D, L: DoorLayer): number {
   const { index, camera, theme } = L;
+  const groups = layerGroups(ctx, 'doors', index);
   let drawn = 0;
   for (const entry of index.doorsIn(L.view)) {
     const a = toScreen(camera, entry.seg.a);
@@ -42,11 +44,13 @@ export function drawDoors(ctx: CanvasRenderingContext2D, L: DoorLayer): number {
     if (len < MIN_PX) continue;
     const alpha = index.layer(entry.door.layerId)?.opacity ?? 1;
     if (alpha <= 0) continue;
+    groups.enter(entry.door.layerId);
     ctx.globalAlpha = alpha;
     drawDoorShape(ctx, a, b, entry.door.type, entry.door, doorColor(entry.door, theme, L.requirements), theme, len >= GLYPH_MIN_PX, !entry.onWall);
     if (L.selection.has(entry.door.id)) drawDoorSelection(ctx, a, b, theme);
     drawn++;
   }
+  groups.close();
   ctx.globalAlpha = 1;
   return drawn;
 }

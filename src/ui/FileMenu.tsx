@@ -7,6 +7,7 @@ import { IS_MAC } from '../input/platform';
 import type { SnapshotInfo } from '../storage/store';
 import { InlineName } from './InlineName';
 import { Menu } from './Menu';
+import { exportDialog } from './ExportDialog';
 import { useSubscribe } from './useSubscribe';
 
 const key = (a: ActionId) => shortcutLabel(DEFAULT_KEYMAP, a, IS_MAC);
@@ -14,7 +15,7 @@ const key = (a: ActionId) => shortcutLabel(DEFAULT_KEYMAP, a, IS_MAC);
 /**
  * The project menu at the top of the left toolbar: the project's name
  * (double-click to rename), its file and whether it is saved, and New,
- * Open, Save, Save As, Recover and the preset library files.
+ * Open, Save, Save As, Export, Recover and the preset library files.
  */
 export function FileMenu(props: { editor: Editor; session: ProjectSession }) {
   const { editor, session } = props;
@@ -78,6 +79,8 @@ export function FileMenu(props: { editor: Editor; session: ProjectSession }) {
             { label: 'Open…', shortcut: key('file.open'), testId: 'file-open', onClick: () => void session.open() },
             { label: 'Save', shortcut: key('file.save'), testId: 'file-save', onClick: () => void session.save() },
             { label: 'Save As…', shortcut: key('file.saveAs'), testId: 'file-save-as', onClick: () => void session.saveAs() },
+            'separator',
+            { label: 'Export image…', shortcut: key('file.export'), testId: 'file-export', onClick: () => exportDialog.set(true) },
             'separator',
             { label: 'Recover…', testId: 'file-recover', onClick: () => setRecover(true) },
             'separator',

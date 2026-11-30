@@ -1,6 +1,6 @@
 import type { Theme } from './theme';
 
-/** Default look: near-black canvas, faint grid, glowing outlines (rooms come in step 2). */
+/** Neon Draft: the mockup's near-black canvas and faint grid, with glowing outlines over translucent fills. */
 export const NEON_DRAFT: Theme = {
   id: 'neon-draft',
   name: 'Neon Draft',
@@ -9,7 +9,16 @@ export const NEON_DRAFT: Theme = {
   mapBounds: { outside: 'rgba(0, 0, 0, 0.45)', border: '#3b4560' },
   screenFrame: { color: '#ffd166', labelColor: '#0b0d12', fill: 'rgba(255, 209, 102, 0.04)' },
   cursor: { color: '#5ad1ff' },
-  room: { color: '#5ad1ff', fillOpacity: 0.28, outlineWidth: 2, cornerRadius: 3 },
+  room: {
+    color: '#5ad1ff',
+    fillOpacity: 0.28,
+    outlineWidth: 2,
+    cornerRadius: 3,
+    glow: { width: 8, opacity: 0.14 },
+    fillMix: null,
+    outlineMix: null,
+  },
+  wall: null,
   selection: { color: '#ffffff', handleFill: '#0b0d12' },
   overlap: { color: '#ff5a5f', fillOpacity: 0.45 },
   measure: { background: 'rgba(11, 13, 18, 0.9)', text: '#ffffff' },
@@ -18,6 +27,7 @@ export const NEON_DRAFT: Theme = {
     regionFont: '800 {size}px system-ui, -apple-system, "Segoe UI", sans-serif',
     regionSizes: [20, 15, 12],
     regionHalo: 'rgba(11, 13, 18, 0.85)',
+    regionAlpha: 1,
     roomFont: '600 {size}px system-ui, -apple-system, "Segoe UI", sans-serif',
     roomSize: 11,
     roomColor: 'rgba(255, 255, 255, 0.82)',
@@ -28,6 +38,8 @@ export const NEON_DRAFT: Theme = {
   marquee: { stroke: '#5ad1ff', fill: 'rgba(90, 209, 255, 0.08)' },
   icon: {
     color: '#ffffff',
+    kindColors: null,
+    scale: 1,
     halo: 'rgba(11, 13, 18, 0.9)',
     haloWidth: 2.5,
     minPx: 5,

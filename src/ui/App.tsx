@@ -11,6 +11,8 @@ import { StatusBar } from './StatusBar';
 import { PresetsDrawer } from './PresetsDrawer';
 import { SheetTabs } from './SheetTabs';
 import { DoorToolBar } from './DoorToolBar';
+import { ExportDialog } from './ExportDialog';
+import { MinimapPanel } from './MinimapPanel';
 import { IconToolBar, TextToolBar } from './ItemToolBars';
 import { Toolbar } from './Toolbar';
 import { useSubscribe } from './useSubscribe';
@@ -53,6 +55,7 @@ export function App(props: { editor: Editor; prefs: PrefsStore; session: Project
         <DoorToolBar editor={props.editor} view={view} />
         <IconToolBar editor={props.editor} view={view} />
         <TextToolBar editor={props.editor} view={view} />
+        <MinimapPanel view={view} prefs={props.prefs} />
         <button
           type="button"
           class="panel-toggle left"
@@ -78,6 +81,7 @@ export function App(props: { editor: Editor; prefs: PrefsStore; session: Project
       </div>
       {rightPanel && <Inspector editor={props.editor} prefs={props.prefs} view={view} />}
       <StatusBar editor={props.editor} view={view} />
+      <ExportDialog editor={props.editor} view={view} />
       {whatsNew && <WhatsNew entry={LATEST_WHATS_NEW} onClose={closeWhatsNew} />}
     </div>
   );

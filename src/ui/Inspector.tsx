@@ -1,4 +1,4 @@
-import { setDoorResize, setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps, setShowRoomNames } from '../commands/settings';
+import { setDoorResize, setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps, setShowRoomNames, setTheme } from '../commands/settings';
 import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { snapPoint } from '../geometry/snap';
@@ -13,6 +13,7 @@ import { IconInspector, MixedInspector, NoteInspector } from './ItemInspectors';
 import { RegionInspector } from './RegionInspector';
 import { RequirementsSection } from './RequirementsSection';
 import { RoomInspector } from './RoomInspector';
+import { ThemePicker } from './ThemePicker';
 import { useSubscribe } from './useSubscribe';
 
 const DEFAULT_MAP_CELLS = { width: 128, height: 72 };
@@ -82,6 +83,11 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
         <h2>Map settings</h2>
         <span class="muted">Nothing selected</span>
       </header>
+
+      <Section title="Theme">
+        <ThemePicker testId="theme-picker" value={theme.id} onChange={(id) => editor.dispatch(setTheme(editor.doc, id))} />
+        <p class="hint">The look of the whole map. Your rooms, colours and regions stay the same.</p>
+      </Section>
 
       <Section title="Grid">
         <Row label="Show grid" hint="G">

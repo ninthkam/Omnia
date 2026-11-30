@@ -1,5 +1,6 @@
 import { doorSegment, onOuterWall, segmentRect, type DoorSegment } from '../geometry/doors';
 import { SpatialIndex } from '../geometry/spatialIndex';
+import { sharedWalls, type WallSegment } from '../geometry/walls';
 import { depthOf, regionColor, regionMap } from '../model/regions';
 import { partBounds, roomBounds, roomContainsPoint, roomOverlapAreas, unionRects } from '../model/rooms';
 import { estimateText, iconBounds, noteBounds, type MeasureText } from '../model/items';
@@ -25,6 +26,10 @@ export class SheetIndex {
   private order = new Map<string, number>();
   /** roomId -> ids of rooms it overlaps */
   private overlapPairs = new Map<string, Set<string>>();
+  /** roomId -> rooms it touches, with the walls they share. Worked out only when asked for (themes that draw walls). */
+  private wallPairs = new Map<string, Map<string, WallSegment[]>>();
+  /** Rooms whose touching walls need working out again. */
+  private wallsStale = new Set<string>();
   private groups = new Map<string, string[]>();
   private regionsArray: readonly Region[] | null = null;
   private regions = new Map<string, Region>();
@@ -105,12 +110,16 @@ export class SheetIndex {
     for (const id of removed) {
       this.rooms.delete(id);
       this.clearOverlaps(id);
+      this.clearWalls(id);
+      this.wallsStale.delete(id);
     }
     for (const room of changed) {
       const b = roomBounds(room);
       if (b) this.rooms.set(room.id, b);
       else this.rooms.delete(room.id);
       this.clearOverlaps(room.id);
+      this.clearWalls(room.id);
+      this.wallsStale.add(room.id);
     }
     for (const room of changed) this.findOverlaps(room);
     this.computeOrder();
@@ -520,6 +529,66 @@ export class SheetIndex {
     return n / 2;
   }
 
+  /**
+   * Walls shared by touching rooms near `rect`, each pair once, for themes
+   * that draw walls between rooms. Rooms on hidden layers are left out.
+   * Only rooms changed since the last call are worked out again.
+   */
+  wallsIn(rect: Rect): WallSegment[] {
+    this.resolveWalls();
+    const out: WallSegment[] = [];
+    for (const id of this.rooms.query(rect)) {
+      const pairs = this.wallPairs.get(id);
+      if (!pairs || !this.isVisible(id)) continue;
+      for (const [other, segs] of pairs) {
+        // Each pair once: from the lower id, or from this room if the other is out of the query.
+        if (other < id && this.rooms.boundsOf(other) && rectsTouch(this.rooms.boundsOf(other)!, rect)) continue;
+        if (!this.isVisible(other)) continue;
+        for (const s of segs) out.push(s);
+      }
+    }
+    return out;
+  }
+
+  private resolveWalls(): void {
+    if (this.wallsStale.size === 0) return;
+    const stale = this.wallsStale;
+    this.wallsStale = new Set();
+    const done = new Set<string>();
+    for (const id of stale) {
+      done.add(id);
+      const room = this.byId.get(id);
+      const b = this.rooms.boundsOf(id);
+      if (!room || !b) continue;
+      for (const otherId of this.rooms.query(b)) {
+        // A pair between two stale rooms is worked out once.
+        if (otherId === id || done.has(otherId)) continue;
+        const segs = sharedWalls(room, this.byId.get(otherId)!);
+        if (segs.length === 0) continue;
+        this.wallMapOf(id).set(otherId, segs);
+        this.wallMapOf(otherId).set(id, segs);
+      }
+    }
+  }
+
+  private wallMapOf(id: string): Map<string, WallSegment[]> {
+    let m = this.wallPairs.get(id);
+    if (!m) this.wallPairs.set(id, (m = new Map()));
+    return m;
+  }
+
+  private clearWalls(id: string): void {
+    const others = this.wallPairs.get(id);
+    if (!others) return;
+    for (const o of others.keys()) {
+      const m = this.wallPairs.get(o);
+      if (!m) continue;
+      m.delete(id);
+      if (m.size === 0) this.wallPairs.delete(o);
+    }
+    this.wallPairs.delete(id);
+  }
+
   private findOverlaps(room: Room): void {
     const b = this.rooms.boundsOf(room.id);
     if (!b) return;
@@ -556,6 +625,8 @@ export class SheetIndex {
     this.byId.clear();
     this.order.clear();
     this.overlapPairs.clear();
+    this.wallPairs.clear();
+    this.wallsStale.clear();
     this.groups.clear();
     this.roomsArray = null;
     this.regionsArray = null;
@@ -602,4 +673,8 @@ export interface Tether {
 function partTouches(part: Part, r: Rect): boolean {
   const b = partBounds(part);
   return b !== null && b.x <= r.x + r.width && b.x + b.width >= r.x && b.y <= r.y + r.height && b.y + b.height >= r.y;
+}
+
+function rectsTouch(a: Rect, b: Rect): boolean {
+  return a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
 }

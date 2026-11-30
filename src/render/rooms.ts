@@ -7,6 +7,8 @@ import { partBounds, roomBounds, roomOverlapAreas, unionRects } from '../model/r
 import type { Rect, Room, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
+import { mixColor } from './color';
+import { layerGroups, newPath } from './paths';
 
 /** Rooms smaller than this on screen (both sides) are drawn as plain fills. */
 const TINY_PX = 3;
@@ -30,6 +32,8 @@ export interface RoomLayer {
   /** Only corner handles (icons, which stay square). */
   handleCorners?: boolean;
   showRoomNames: boolean;
+  /** Map units per grid cell. */
+  cellSize: number;
 }
 
 function px(v: number, dpr: number): number {
@@ -75,6 +79,16 @@ function roomColor(L: RoomLayer, room: Room): string {
   return L.index.roomColor(room, L.theme.room.color);
 }
 
+/** A room colour as the theme fills and outlines it (muted fills, pale outlines...). */
+export function themedRoomColors(theme: Theme, color: string): { fill: string; stroke: string } {
+  const f = theme.room.fillMix;
+  const o = theme.room.outlineMix;
+  return {
+    fill: f ? mixColor(color, f.color, f.amount) : color,
+    stroke: o ? mixColor(color, o.color, o.amount) : color,
+  };
+}
+
 /** Draws visible rooms in order, batching consecutive rooms of one colour into one path. */
 export function drawRooms(ctx: CanvasRenderingContext2D, L: RoomLayer): Room[] {
   const rooms = L.index.roomsIn(L.view);
@@ -84,16 +98,21 @@ export function drawRooms(ctx: CanvasRenderingContext2D, L: RoomLayer): Room[] {
 
 function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]): void {
   const { theme, camera, dpr, index } = L;
+  const t = theme.room;
+  const groups = layerGroups(ctx, 'rooms', index);
   let i = 0;
   while (i < rooms.length) {
-    const color = roomColor(L, rooms[i]!);
-    // Rooms are batched while colour and layer opacity stay the same.
-    const alpha = index.opacityOf(rooms[i]!);
-    const shapes = new Path2D();
-    const tiny = new Path2D();
+    const first = rooms[i]!;
+    const color = roomColor(L, first);
+    // Rooms are batched while colour, layer and layer opacity stay the same.
+    const alpha = index.opacityOf(first);
+    const layerId = first.layerId;
+    groups.enter(layerId);
+    const shapes = newPath(ctx);
+    const tiny = newPath(ctx);
     let hasShapes = false;
     let hasTiny = false;
-    while (i < rooms.length && roomColor(L, rooms[i]!) === color && index.opacityOf(rooms[i]!) === alpha) {
+    while (i < rooms.length && rooms[i]!.layerId === layerId && roomColor(L, rooms[i]!) === color && index.opacityOf(rooms[i]!) === alpha) {
       const room = rooms[i]!;
       const b = index.rooms.boundsOf(room.id) ?? roomBounds(room);
       i++;
@@ -103,28 +122,77 @@ function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]
         tiny.rect(s.x, s.y, Math.max(s.width, 1 / dpr), Math.max(s.height, 1 / dpr));
         hasTiny = true;
       } else {
-        const r = Math.min(theme.room.cornerRadius, Math.min(s.width, s.height) / 4);
+        const r = Math.min(t.cornerRadius, Math.min(s.width, s.height) / 4);
         addOutline(shapes, roomOutline(room), camera, dpr, r);
         hasShapes = true;
       }
     }
-    ctx.fillStyle = color;
-    ctx.strokeStyle = color;
     if (alpha <= 0) continue;
+    const { fill, stroke } = themedRoomColors(theme, color);
     if (hasShapes) {
-      ctx.globalAlpha = theme.room.fillOpacity * alpha;
-      ctx.fill(shapes, 'evenodd');
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = theme.room.outlineWidth;
-      ctx.lineJoin = 'round';
-      ctx.stroke(shapes);
+      if (t.fillOpacity > 0) {
+        ctx.fillStyle = fill;
+        ctx.globalAlpha = t.fillOpacity * alpha;
+        ctx.fill(shapes, 'evenodd');
+      }
+      if (t.outlineWidth > 0) {
+        ctx.strokeStyle = stroke;
+        ctx.lineJoin = 'round';
+        if (t.glow) {
+          // Glow: two wide, faint strokes under the outline.
+          ctx.globalAlpha = t.glow.opacity * alpha;
+          ctx.lineWidth = t.outlineWidth + t.glow.width;
+          ctx.stroke(shapes);
+          ctx.globalAlpha = Math.min(1, t.glow.opacity * 1.6) * alpha;
+          ctx.lineWidth = t.outlineWidth + t.glow.width * 0.4;
+          ctx.stroke(shapes);
+        }
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = t.outlineWidth;
+        ctx.stroke(shapes);
+      }
     }
     if (hasTiny) {
-      ctx.globalAlpha = Math.min(1, theme.room.fillOpacity * 2.5) * alpha;
+      // Far out, rooms are dots: always visible, even in themes without fills.
+      ctx.fillStyle = t.fillOpacity > 0 ? fill : stroke;
+      ctx.globalAlpha = Math.max(0.5, Math.min(1, t.fillOpacity * 2.5)) * alpha;
       ctx.fill(tiny);
     }
     ctx.globalAlpha = 1;
   }
+  groups.close();
+}
+
+/**
+ * Walls where rooms touch, for themes that draw them (Flat Blocks' white
+ * lines between rooms). Drawn over the rooms, under doors, so doors still
+ * cut through them.
+ */
+export function drawWalls(ctx: CanvasRenderingContext2D, L: RoomLayer): number {
+  const wall = L.theme.wall;
+  if (!wall) return 0;
+  const { camera, dpr } = L;
+  const p = newPath(ctx);
+  let n = 0;
+  for (const w of L.index.wallsIn(L.view)) {
+    const x1 = px((w.x1 - camera.x) * camera.zoom, dpr);
+    const y1 = px((w.y1 - camera.y) * camera.zoom, dpr);
+    const x2 = px((w.x2 - camera.x) * camera.zoom, dpr);
+    const y2 = px((w.y2 - camera.y) * camera.zoom, dpr);
+    if (Math.abs(x2 - x1) + Math.abs(y2 - y1) < 1) continue;
+    p.moveTo(x1, y1);
+    p.lineTo(x2, y2);
+    n++;
+  }
+  if (n === 0) return 0;
+  // Thinner when far out, so walls do not swamp small rooms.
+  const cellPx = L.cellSize * camera.zoom;
+  ctx.lineWidth = Math.max(1, Math.min(wall.width, cellPx / 8));
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = wall.color;
+  ctx.globalAlpha = 1;
+  ctx.stroke(p);
+  return n;
 }
 
 /**
@@ -134,8 +202,8 @@ function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]
 export function drawOverlaps(ctx: CanvasRenderingContext2D, L: RoomLayer, visible: Room[]): number {
   const { index, camera, dpr, theme } = L;
   const color = theme.overlap.color;
-  const areas = new Path2D();
-  const outlines = new Path2D();
+  const areas = newPath(ctx);
+  const outlines = newPath(ctx);
   const markers: { x: number; y: number }[] = [];
   let count = 0;
   for (const room of visible) {
@@ -185,7 +253,7 @@ function drawWarningMarker(ctx: CanvasRenderingContext2D, x: number, y: number, 
 /** Rooms in a refused gesture are tinted in the warning colour. */
 export function drawBlocked(ctx: CanvasRenderingContext2D, L: RoomLayer): void {
   if (L.blocked.size === 0) return;
-  const p = new Path2D();
+  const p = newPath(ctx);
   for (const id of L.blocked) {
     const room = L.index.room(id);
     if (room) addOutline(p, roomOutline(room), L.camera, L.dpr, 0);
@@ -212,8 +280,8 @@ export function drawPartEditing(ctx: CanvasRenderingContext2D, L: RoomLayer): vo
   ctx.fillRect(0, 0, L.width, L.height);
   ctx.globalAlpha = 1;
   drawRoomList(ctx, L, [room]);
-  const dashed = new Path2D();
-  const solid = new Path2D();
+  const dashed = newPath(ctx);
+  const solid = newPath(ctx);
   for (const part of room.parts) {
     const b = partBounds(part);
     if (!b) continue;
@@ -232,7 +300,7 @@ export function drawPartEditing(ctx: CanvasRenderingContext2D, L: RoomLayer): vo
 export function drawSelection(ctx: CanvasRenderingContext2D, L: RoomLayer): void {
   const { theme, camera, dpr, index, context } = L;
   if (context.kind !== 'parts' && L.selection.size > 0) {
-    const p = new Path2D();
+    const p = newPath(ctx);
     const boxes: Rect[] = [];
     for (const id of L.selection) {
       const b = index.rooms.boundsOf(id);
@@ -335,6 +403,7 @@ export function drawRegionLabels(ctx: CanvasRenderingContext2D, L: RoomLayer): n
     if (!regionLabelVisible(s.width, w, L.width, parentsWithChildren.has(id), parentWidth)) continue;
     const x = s.x + s.width / 2;
     const y = s.y + s.height / 2;
+    ctx.globalAlpha = theme.labels.regionAlpha;
     ctx.strokeStyle = theme.labels.regionHalo;
     ctx.lineWidth = 5;
     ctx.strokeText(text, x, y);
@@ -342,6 +411,7 @@ export function drawRegionLabels(ctx: CanvasRenderingContext2D, L: RoomLayer): n
     ctx.fillText(text, x, y);
     drawn++;
   }
+  ctx.globalAlpha = 1;
   ctx.letterSpacing = '0px';
   ctx.textAlign = 'start';
   return drawn;

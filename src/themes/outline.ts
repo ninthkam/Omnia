@@ -1,0 +1,44 @@
+import type { Theme } from './theme';
+import { NEON_DRAFT } from './neonDraft';
+
+const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
+/**
+ * Outline: no fill, thin pale outlines tinted by region, quiet labels. A
+ * light, sketch-like look that keeps a dense map readable.
+ */
+export const OUTLINE: Theme = {
+  ...NEON_DRAFT,
+  id: 'outline',
+  name: 'Outline',
+  canvas: { background: '#0f1013' },
+  grid: { color: '#9aa3b5', opacity: 0.09, majorBoost: 2 },
+  room: {
+    color: '#9fb7ff',
+    fillOpacity: 0,
+    outlineWidth: 1.25,
+    cornerRadius: 1.5,
+    glow: null,
+    fillMix: null,
+    outlineMix: { color: '#f2f4f8', amount: 0.55 },
+  },
+  wall: null,
+  labels: {
+    regionFont: `600 {size}px ${FONT}`,
+    regionSizes: [16, 13, 11],
+    regionHalo: 'rgba(15, 16, 19, 0.9)',
+    regionAlpha: 0.7,
+    roomFont: `500 {size}px ${FONT}`,
+    roomSize: 10,
+    roomColor: 'rgba(235, 238, 245, 0.5)',
+  },
+  door: { color: '#e9edf5', thickness: 4, glyph: 7, secretOpacity: 0.55 },
+  icon: {
+    ...NEON_DRAFT.icon,
+    color: 'rgba(235, 238, 245, 0.88)',
+    scale: 0.85,
+    halo: 'rgba(15, 16, 19, 0.9)',
+    labelColor: 'rgba(235, 238, 245, 0.75)',
+  },
+  tether: { width: 1.25, dash: [5, 4], opacity: 0.7, dot: 2.5 },
+};

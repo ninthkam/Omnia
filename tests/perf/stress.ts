@@ -1,0 +1,95 @@
+import { expect, type Page } from '@playwright/test';
+import { LATEST_WHATS_NEW } from '../../src/tutorial/whatsNew';
+
+/**
+ * Frame-time tests on the seeded stress map (2,000 rooms, 8,000 parts, a few
+ * overlaps, 2,000 doors, 3,000 icons, 225 notes, about 1,000 tethers), against the 60 fps target: drawing plus input handling per frame
+ * must stay within 16.7 ms at the 95th percentile, with almost no dropped
+ * frames. Run in Chrome at 1440 × 900 with a 2x pixel ratio.
+ */
+export const FRAME_MS = 16.7;
+
+export type Stats = { frames: number; p50: number; p95: number; max: number };
+
+export async function openStress(page: Page) {
+  // Mark the "What's new" popup as seen so it does not cover the map.
+  await page.addInitScript((seen) => localStorage.setItem('omnia.prefs.v1', JSON.stringify({ whatsNewSeen: seen })), LATEST_WHATS_NEW.id);
+  await page.goto('/?stress');
+  await page.waitForFunction(() => (window as any).__omnia?.view && (window as any).__omnia.editor.doc.sheets[0].rooms.length === 2000);
+}
+
+/** Starts recording animation-frame intervals in the page. */
+export async function startFrames(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__frames = [];
+    w.__recording = true;
+    const tick = (t: number) => {
+      w.__frames.push(t);
+      if (w.__recording) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    w.__omnia.view.resetRenderStats();
+  });
+}
+
+export async function stopFrames(page: Page) {
+  return page.evaluate(() => {
+    const w = window as any;
+    w.__recording = false;
+    const f: number[] = w.__frames;
+    const d = f.slice(1).map((t, i) => t - f[i]!).sort((a, b) => a - b);
+    const at = (q: number) => d[Math.min(d.length - 1, Math.floor(q * d.length))]!;
+    return {
+      interval: { p50: at(0.5), p95: at(0.95), dropped: d.filter((x) => x > 25).length, count: d.length },
+      render: w.__omnia.view.renderStats() as Stats,
+      input: w.__omnia.view.inputStats() as Stats,
+      drawn: w.__omnia.view.lastRender.roomsDrawn as number,
+      items: w.__omnia.view.lastRender as { iconsDrawn: number; notesDrawn: number; tethersDrawn: number },
+    };
+  });
+}
+
+/** Drives wheel events once per animation frame inside the page. */
+export async function wheelFrames(page: Page, kind: 'pan' | 'zoom-sweep', frames = 180) {
+  await page.evaluate(
+    ({ kind, frames }) =>
+      new Promise<void>((resolve) => {
+        const c = (window as any).__omnia.view.canvas as HTMLCanvasElement;
+        const r = c.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const step = Math.log(40 / 0.01) / (frames / 2);
+        let i = 0;
+        const tick = () => {
+          const init: WheelEventInit =
+            kind === 'pan'
+              ? { deltaX: i % 60 < 30 ? 6 : -6, deltaY: i % 60 < 30 ? 3 : -3 } // back and forth
+              : { deltaY: ((i < frames / 2 ? 1 : -1) * step) / 0.01, ctrlKey: true };
+          c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: cx, clientY: cy, ...init }));
+          if (++i < frames) requestAnimationFrame(tick);
+          else resolve();
+        };
+        requestAnimationFrame(tick);
+      }),
+    { kind, frames },
+  );
+}
+
+export function report(name: string, r: Awaited<ReturnType<typeof stopFrames>>) {
+  const f = (n: number) => n.toFixed(2).padStart(6);
+  console.log(
+    `${name.padEnd(34)} draw p95 ${f(r.render.p95)} | input p95 ${f(r.input.p95)} | ` +
+      `frame interval p50 ${f(r.interval.p50)} p95 ${f(r.interval.p95)} ms, dropped ${r.interval.dropped}/${r.interval.count} | ` +
+      `drawn: ${r.drawn} rooms, ${r.items.iconsDrawn} icons, ${r.items.notesDrawn} notes, ${r.items.tethersDrawn} tethers`,
+  );
+}
+
+export function check(r: Awaited<ReturnType<typeof stopFrames>>) {
+  expect(r.render.frames).toBeGreaterThan(60);
+  expect(r.render.p95 + r.input.p95).toBeLessThanOrEqual(FRAME_MS);
+  expect(r.interval.dropped).toBeLessThanOrEqual(Math.ceil(r.interval.count * 0.02));
+}
+
+export const setCamera = (page: Page, cam: { x: number; y: number; zoom: number }) =>
+  page.evaluate((cam) => (window as any).__omnia.view.setCamera(cam), cam);

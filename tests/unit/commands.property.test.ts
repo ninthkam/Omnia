@@ -7,7 +7,7 @@ import { addPart, detachParts, mergeRooms } from '../../src/commands/parts';
 import { addIcons, addNotes, createIcon, createNote, moveItems, removeItems, updateIcons } from '../../src/commands/items';
 import { addRegion, createRegion, deleteRegion, updateRegion } from '../../src/commands/regions';
 import { addRooms, moveRooms, removeRooms, replaceRooms, setRoomProps } from '../../src/commands/rooms';
-import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps } from '../../src/commands/settings';
+import { setGrid, setOverlapPolicy, setScale, setScreenFrame, setSheetProps, setTheme } from '../../src/commands/settings';
 import { Editor } from '../../src/editor/editor';
 import { addPresets, deletePreset, placePreset, renamePreset } from '../../src/editor/presets';
 import { addSheet, deleteSheet, duplicateSheet, moveSheet } from '../../src/commands/sheets';
@@ -32,7 +32,9 @@ function randomCommand(r: Rng, doc: Project): Command | null {
   const doors = doc.sheets[0]!.doors;
   const items = [...doc.sheets[0]!.icons, ...doc.sheets[0]!.notes];
   const someItems = () => items.filter(() => r.bool(0.4)).map((x) => x.id);
-  switch (r.int(0, 35)) {
+  switch (r.int(0, 36)) {
+    case 36:
+      return setTheme(doc, r.pick(['classic-draft', 'neon-draft', 'flat-blocks', 'outline']));
     case 31:
       return r.bool() ? addSheet(doc) : (moveSheet(doc, doc.sheets[r.int(0, doc.sheets.length - 1)]!.id, r.int(0, doc.sheets.length - 1)));
     case 32:

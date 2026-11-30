@@ -49,6 +49,11 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'view.tethers':
       view?.toggleTethers();
       return;
+    case 'view.minimap':
+      view?.toggleMinimap();
+      return;
+    case 'file.export':
+      return; // handled by main.tsx, which opens the Export dialog
     case 'preset.save':
       if (busy) return;
       if (savePresetFromSelection(editor)) view?.prefs.set({ presetsOpen: true });
