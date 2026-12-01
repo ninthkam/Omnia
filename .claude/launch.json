@@ -6,6 +6,13 @@
       "runtimeExecutable": "/Users/kam/.local/node/bin/node",
       "runtimeArgs": ["node_modules/vite/bin/vite.js", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "omnia-pages-preview",
+      "runtimeExecutable": "/Users/kam/.local/node/bin/node",
+      "runtimeArgs": ["node_modules/vite/bin/vite.js", "preview", "--port", "4173", "--strictPort"],
+      "env": { "OMNIA_BASE": "/Omnia/" },
+      "port": 4173
     }
   ]
 }

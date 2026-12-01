@@ -238,6 +238,8 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-11-30 | With the splash animation turned off in Settings, the start menu appears at once; opening the menu from the map never replays the splash. Cancelling Load world's file picker stays on the menu quietly; a file that cannot be read says why on the menu | Claude Code, step 8 |
 | 2026-11-30 | The Input section moves from Map settings in the inspector to Settings, since it is a preference for this computer, not part of the map | Claude Code, step 8 |
 | 2026-11-30 | Small previews of a world or preset (the Continue card, preset thumbnails) leave out region titles and editing aids, which would crowd them | Claude Code, step 8 |
+| 2026-12-01 | The app is hosted on GitHub Pages, built and published by a GitHub Actions workflow on every push to main (after the unit tests pass). It needs no server, is served over HTTPS (which Chrome's file access needs) and lives beside the code | Claude Code, hosting |
+| 2026-12-01 | The build's base address comes from OMNIA_BASE (default '/'; the workflow sets '/<repository name>/'), and slide pictures written from the site root are prefixed with it, so the same code runs locally and under a sub-path | Claude Code, hosting |
 
 ## Open questions
 

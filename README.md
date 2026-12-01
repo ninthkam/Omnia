@@ -71,6 +71,18 @@ the bottom of the toolbar reopens it, jumps to the shortcut table, or shows
 What's new (`src/tutorial/whatsNew.ts`, one entry per build step). Their
 pictures are made by scripted scenes in `tests/shots` (`npm run shots`).
 
+## Hosting
+
+Every push to `main` builds the app and publishes it to GitHub Pages
+(`.github/workflows/pages.yml`), at `https://<user>.github.io/<repository>/`.
+One-time setup on GitHub: Settings → Pages → Source: **GitHub Actions**. To
+try a Pages-style build locally:
+
+```bash
+OMNIA_BASE=/Omnia/ npm run build
+OMNIA_BASE=/Omnia/ npx vite preview   # http://localhost:4173/Omnia/
+```
+
 ## Layout
 
 | Folder | What lives there |

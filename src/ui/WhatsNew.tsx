@@ -11,6 +11,13 @@ import {
   LOGO_WIDTH,
 } from "./logo";
 
+/**
+ * Slide pictures are written from the site root ('/tour/map.png'); the app
+ * may be served from a sub-path (GitHub Pages: '/Omnia/'), so prefix the base.
+ */
+export const publicUrl = (path: string) =>
+  path.startsWith("/") ? import.meta.env.BASE_URL + path.slice(1) : path;
+
 interface Chapter {
   id: string;
   title: string;
@@ -148,7 +155,7 @@ function SlideShow(props: {
         )}
         {slide.image && (
           <div class="wn-image">
-            <img src={slide.image} alt={slide.imageAlt ?? ""} />
+            <img src={publicUrl(slide.image)}alt={slide.imageAlt ?? ""} />
           </div>
         )}
         <h2 class="wn-title" data-testid={`${testId}-slide-title`}>
