@@ -1,14 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TOUR } from '../../src/tutorial/tour';
-import { LATEST_WHATS_NEW } from '../../src/tutorial/whatsNew';
+import { LATEST_WHATS_NEW, WHATS_NEW } from '../../src/tutorial/whatsNew';
 import { hook, openApp } from '../support/app';
 
-const imageLoads = (page: Page, src: string) =>
+/** Whether a picture loads and shows something: a blank capture is one flat colour. */
+const imageCheck = (page: Page, src: string) =>
   page.evaluate(async (src) => {
     const img = new Image();
     img.src = src;
     await img.decode().catch(() => undefined);
-    return img.naturalWidth > 0;
+    if (img.naturalWidth === 0) return 'does not load';
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 90;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const colours = new Set<number>();
+    for (let i = 0; i < data.length; i += 4) colours.add((data[i]! >> 4) | ((data[i + 1]! >> 4) << 4) | ((data[i + 2]! >> 4) << 8));
+    return colours.size > 8 ? 'ok' : 'is blank';
   }, src);
 
 test('the tour opens once by itself, steps through chapters, and reopens from the help menu', async ({ page }) => {
@@ -67,8 +77,8 @@ test('once seen, the tour and What\'s new stay closed', async ({ page }) => {
   await expect(page.getByTestId('whats-new')).toHaveCount(0);
 });
 
-test('every picture in the tour and in What\'s new loads', async ({ page }) => {
+test('every picture in the tour and in What\'s new loads and is not blank', async ({ page }) => {
   await openApp(page);
-  const images = [...TOUR.flatMap((c) => c.slides), ...LATEST_WHATS_NEW.slides].flatMap((s) => (s.image ? [s.image] : []));
-  for (const src of new Set(images)) expect(await imageLoads(page, src), src).toBe(true);
+  const images = [...TOUR.flatMap((c) => c.slides), ...WHATS_NEW.flatMap((e) => e.slides)].flatMap((s) => (s.image ? [s.image] : []));
+  for (const src of new Set(images)) expect(await imageCheck(page, src), src).toBe('ok');
 });

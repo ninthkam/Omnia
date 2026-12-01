@@ -110,6 +110,8 @@ export const TOUR: readonly TourChapter[] = [
           '- {edit.duplicate} duplicates the selection, or hold [Alt] while dragging to drag a copy.',
           '- {edit.delete} deletes.',
         ],
+        image: '/tour/copy.png',
+        imageAlt: 'A copy of a room being dragged away with Alt, while the original stays where it was',
       },
       {
         title: 'Undo everything',
@@ -118,6 +120,8 @@ export const TOUR: readonly TourChapter[] = [
           '- {edit.undo} undoes and {edit.redo} redoes. The status bar says what the next undo will do.',
           '- [Esc] cancels a drag in progress.',
         ],
+        image: '/tour/undo.png',
+        imageAlt: 'A room that has just been moved, and the status bar showing that the next undo is the move',
       },
       {
         title: 'Overlaps',

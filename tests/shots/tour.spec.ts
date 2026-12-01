@@ -4,7 +4,7 @@ import { canvasBox, H, load, place, shot as shotTo, W, type Scene } from './scen
 
 /**
  * Pictures for the Tour of Omnia slides that have none in What's new (the
- * map, grid, screen frame, drawing and moving rooms). Run with
+ * map, grid, screen frame, drawing, moving, copying rooms and undo). Run with
  * `npm run shots -- tests/shots/tour.spec.ts`.
  */
 
@@ -92,14 +92,15 @@ test('draw', async ({ page }) => {
   });
   const c = await canvasBox(page);
   const clip = { x: c.x + c.width / 2 - W / 2, y: c.y + 30, width: W, height: H };
-  const zoom = 1.25;
+  // Zoomed out a little, so the new room and its size label fit inside the picture.
+  const zoom = 1;
   await place(page, 0, 0, clip.x, clip.y, zoom);
   const at = (cx: number, cy: number) => ({ x: clip.x + cx * 32 * zoom, y: clip.y + cy * 32 * zoom });
   await page.keyboard.press('r');
-  const a = at(12.2, 1.2);
+  const a = at(14.2, 0.8);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
-  const b = at(15.8, 6.8);
+  const b = at(18.8, 7.2);
   await page.mouse.move(b.x, b.y, { steps: 10 });
   await shot(page, 'draw', clip, true);
   await page.mouse.up();
@@ -127,6 +128,58 @@ test('move', async ({ page }) => {
   await page.mouse.move(to.x, to.y, { steps: 10 });
   await shot(page, 'move', clip, true);
   await page.mouse.up();
+});
+
+test('copy', async ({ page }) => {
+  const { rooms } = await load(page, {
+    rooms: [
+      { name: 'Gate Hall', parts: [[1, 2, 6, 4]], color: GREEN },
+      { name: 'Bell Shaft', parts: [[8, 1, 3, 6]], color: BLUE },
+    ],
+  });
+  await page.evaluate((id) => (window as any).__omnia.editor.setSelection([id]), rooms['Bell Shaft']!);
+  const c = await canvasBox(page);
+  const clip = { x: c.x + c.width / 2 - W / 2, y: c.y + 30, width: W, height: H };
+  const zoom = 1.25;
+  await place(page, 0, 0, clip.x, clip.y, zoom);
+  const at = (cx: number, cy: number) => ({ x: clip.x + cx * 32 * zoom, y: clip.y + cy * 32 * zoom });
+  // Alt+drag: a copy of Bell Shaft follows the pointer; the original stays put.
+  const grab = at(9.5, 4);
+  await page.mouse.move(grab.x, grab.y);
+  await page.keyboard.down('Alt');
+  await page.mouse.down();
+  const to = at(13.5, 6.4);
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await shot(page, 'copy', clip, true);
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+});
+
+test('undo', async ({ page }) => {
+  const { rooms } = await load(page, {
+    rooms: [
+      { name: 'Gate Hall', parts: [[1, 2, 6, 4]], color: GREEN },
+      { name: 'Spire', parts: [[8, 1, 3, 6]], color: BLUE },
+    ],
+  });
+  await page.evaluate((id) => (window as any).__omnia.editor.setSelection([id]), rooms['Spire']!);
+  const c = await canvasBox(page);
+  const zoom = 1;
+  // The right end of the status bar, where it names the next undo, with the map beside the inspector.
+  const bar = (await page.getByTestId('status').boundingBox())!;
+  const clip = { x: bar.x + bar.width - W, y: bar.y + bar.height - H, width: W, height: H };
+  const left = clip.x + 12;
+  const top = c.y + c.height - 250;
+  await place(page, 0, 0, left, top, zoom);
+  const at = (cx: number, cy: number) => ({ x: left + cx * 32 * zoom, y: top + cy * 32 * zoom });
+  // Move Spire, so the status bar names the next undo.
+  const grab = at(9.5, 4);
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  const to = at(8.5, 4);
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await page.mouse.up();
+  await shot(page, 'undo', clip);
 });
 
 test('start', async ({ page }) => {
