@@ -82,3 +82,67 @@ test('every picture in the tour and in What\'s new loads and is not blank', asyn
   const images = [...TOUR.flatMap((c) => c.slides), ...WHATS_NEW.flatMap((e) => e.slides)].flatMap((s) => (s.image ? [s.image] : []));
   for (const src of new Set(images)) expect(await imageCheck(page, src), src).toBe('ok');
 });
+
+test('tour pictures are 16:9, so each fills the slide frame', async ({ page }) => {
+  await openApp(page);
+  const images = new Set(TOUR.flatMap((c) => c.slides).flatMap((s) => (s.image ? [s.image] : [])));
+  for (const src of images) {
+    const ratio = await page.evaluate(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      return img.naturalWidth / img.naturalHeight;
+    }, src);
+    expect(ratio, src).toBeCloseTo(16 / 9, 1);
+  }
+});
+
+test('stepping through the tour, every slide shows its own picture once it has loaded', async ({ page }) => {
+  await openApp(page, { tour: true });
+  const slides = TOUR.flatMap((c) => c.slides);
+  for (let i = 0; i < slides.length; i++) {
+    const slide = slides[i]!;
+    await expect(page.getByTestId('tour-slide-title')).toHaveText(slide.title);
+    const picture = page.getByTestId('tour-picture');
+    if (slide.image) {
+      await expect(picture).toHaveCount(1);
+      await expect(picture.locator('img')).toHaveAttribute('src', slide.image);
+      await expect(picture).toHaveAttribute('data-state', 'loaded');
+      expect(await picture.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth > 0 && getComputedStyle(img).opacity === '1')).toBe(true);
+    } else {
+      await expect(picture).toHaveCount(0);
+    }
+    if (i < slides.length - 1) await page.keyboard.press('ArrowRight');
+  }
+});
+
+test('a slow picture never leaves the previous slide\'s picture showing; a missing one says so', async ({ page }) => {
+  const slides = TOUR.flatMap((c) => c.slides);
+  const second = slides.findIndex((s, i) => s.image && slides.slice(0, i).some((p) => p.image));
+  const first = slides.findIndex((s) => s.image);
+  const slow = slides[second]!.image!;
+  let release!: () => void;
+  const released = new Promise<void>((r) => (release = r));
+  await page.route(`**${slow}`, async (route) => {
+    await released;
+    await route.continue();
+  });
+  const third = slides.findIndex((s, i) => i > second && s.image);
+  const missing = slides[third]!.image!;
+  await page.route(`**${missing}`, (route) => route.abort());
+  await openApp(page, { tour: true });
+  for (let i = 0; i < first; i++) await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('tour-picture')).toHaveAttribute('data-state', 'loaded');
+  for (let i = first; i < second; i++) await page.keyboard.press('ArrowRight');
+  // The previous picture is gone; the frame waits, empty, for this one.
+  const picture = page.getByTestId('tour-picture');
+  await expect(picture.locator('img')).toHaveAttribute('src', slow);
+  await expect(picture).toHaveAttribute('data-state', 'loading');
+  expect(await picture.locator('img').evaluate((img: HTMLImageElement) => getComputedStyle(img).opacity)).toBe('0');
+  release();
+  await expect(picture).toHaveAttribute('data-state', 'loaded');
+  // A picture that cannot be fetched says so instead of showing nothing.
+  for (let i = second; i < third; i++) await page.keyboard.press('ArrowRight');
+  await expect(picture).toHaveAttribute('data-state', 'failed');
+  await expect(picture).toContainText('could not be loaded');
+});

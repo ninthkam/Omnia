@@ -47,7 +47,10 @@ test('export', async ({ page }) => {
   await page.getByTestId('file-export').click();
   await page.getByTestId('theme-flat-blocks').last().click();
   const d = (await page.getByTestId('export').boundingBox())!;
-  const clip = { x: d.x + d.width / 2 - 320, y: d.y + d.height / 2 - 260, width: 640, height: 520 };
+  // 16:9 around the dialog, like every other slide picture, so it fills the slide's frame.
+  const height = Math.round(d.height + 40);
+  const width = Math.round((height * 16) / 9);
+  const clip = { x: d.x + d.width / 2 - width / 2, y: d.y + d.height / 2 - height / 2, width, height };
   await shot(page, 'export', clip);
 });
 

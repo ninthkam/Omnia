@@ -240,6 +240,7 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-11-30 | Small previews of a world or preset (the Continue card, preset thumbnails) leave out region titles and editing aids, which would crowd them | Claude Code, step 8 |
 | 2026-12-01 | The app is hosted on GitHub Pages, built and published by a GitHub Actions workflow on every push to main (after the unit tests pass). It needs no server, is served over HTTPS (which Chrome's file access needs) and lives beside the code | Claude Code, hosting |
 | 2026-12-01 | The build's base address comes from OMNIA_BASE (default '/'; the workflow sets '/<repository name>/'), and slide pictures written from the site root are prefixed with it, so the same code runs locally and under a sub-path | Claude Code, hosting |
+| 2026-12-01 | Slideshow pictures get their own element per slide and fade in once loaded, and the tour fetches all its pictures when it opens, so a slow download never leaves the previous slide's picture on screen; a picture that cannot be fetched says so. Tour pictures are 16:9 to fill the frame | Claude Code, hosting |
 
 ## Open questions
 

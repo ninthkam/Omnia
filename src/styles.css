@@ -740,6 +740,21 @@ input[type='color'] {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+.wn-image img.loaded {
+  opacity: 1;
+}
+.wn-image-failed {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: 0 24px;
+  text-align: center;
+  color: var(--muted, #8a93a3);
+  font-size: 13px;
 }
 .wn-title {
   margin: 4px 0 0;

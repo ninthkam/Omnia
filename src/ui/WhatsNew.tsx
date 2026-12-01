@@ -18,6 +18,34 @@ import {
 export const publicUrl = (path: string) =>
   path.startsWith("/") ? import.meta.env.BASE_URL + path.slice(1) : path;
 
+/**
+ * A slide's picture. Each slide gets its own element (keyed by picture), so
+ * the previous slide's picture is never left on screen while the next one
+ * downloads: the frame stays empty until it arrives, then fades in.
+ */
+function SlidePicture(props: { src: string; alt: string; testId: string }) {
+  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
+  return (
+    <div class="wn-image" data-testid={`${props.testId}-picture`} data-state={state}>
+      {state === "failed" ? (
+        <p class="wn-image-failed">This picture could not be loaded. Check your connection and reopen the tour.</p>
+      ) : (
+        <img
+          src={props.src}
+          alt={props.alt}
+          class={state === "loaded" ? "loaded" : ""}
+          // A picture already in the cache can finish before the handlers run.
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0 && state === "loading") setState("loaded");
+          }}
+          onLoad={() => setState("loaded")}
+          onError={() => setState("failed")}
+        />
+      )}
+    </div>
+  );
+}
+
 interface Chapter {
   id: string;
   title: string;
@@ -93,7 +121,20 @@ function SlideShow(props: {
     return () => dialog.close();
   }, []);
 
-  const go = (i: number) => setIndex(Math.max(0, Math.min(flat.length - 1, i)));
+  // Fetch every picture up front, starting from the slide shown, so stepping
+  // through is instant instead of waiting on each download.
+  useEffect(() => {
+    const order = [...flat.slice(index), ...flat.slice(0, index)];
+    const srcs = new Set(order.flatMap((f) => (f.slide.image ? [publicUrl(f.slide.image)] : [])));
+    const loading = [...srcs].map((src) => {
+      const img = new Image();
+      img.src = src;
+      return img;
+    });
+    return () => loading.forEach((img) => (img.src = ""));
+  }, []);
+
+  const go =(i: number) => setIndex(Math.max(0, Math.min(flat.length - 1, i)));
   const firstOf = (ci: number) => flat.findIndex((f) => f.chapter === ci);
 
   return (
@@ -154,9 +195,12 @@ function SlideShow(props: {
           </div>
         )}
         {slide.image && (
-          <div class="wn-image">
-            <img src={publicUrl(slide.image)}alt={slide.imageAlt ?? ""} />
-          </div>
+          <SlidePicture
+            key={slide.image}
+            src={publicUrl(slide.image)}
+            alt={slide.imageAlt ?? ""}
+            testId={testId}
+          />
         )}
         <h2 class="wn-title" data-testid={`${testId}-slide-title`}>
           {slide.title}
