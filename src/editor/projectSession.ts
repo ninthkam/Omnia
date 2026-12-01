@@ -55,8 +55,15 @@ export class ProjectSession {
 
   /** A new, empty project. */
   async newProject(): Promise<void> {
-    await this.replace(createProject(), null, null, 'Before starting a new project');
-    this.editor.say('New project (the previous one is in Recover)');
+    await this.replace(createProject(), null, null, 'Before starting a new world');
+    this.editor.say('New world (the previous one is in Recover)');
+    this.editor.dispatch(null);
+  }
+
+  /** Opens a world that is not from a file (the sample world), after a recovery snapshot of the current one. */
+  async openWorld(doc: Project, reason: string, message: string): Promise<void> {
+    await this.replace(doc, null, null, reason);
+    this.editor.say(message);
     this.editor.dispatch(null);
   }
 
@@ -111,7 +118,7 @@ export class ProjectSession {
 
   /** Renames the project (one undo step). */
   rename(name: string): void {
-    this.editor.dispatch(patchCommand('Rename project', { get: (d) => d, set: (_d, v) => v }, this.editor.doc, { name }));
+    this.editor.dispatch(patchCommand('Rename world', { get: (d) => d, set: (_d, v) => v }, this.editor.doc, { name }));
   }
 
   private async write(saveAs: boolean): Promise<boolean> {

@@ -13,7 +13,10 @@ export type Stats = { frames: number; p50: number; p95: number; max: number };
 
 export async function openStress(page: Page) {
   // Mark the "What's new" popup as seen so it does not cover the map.
-  await page.addInitScript((seen) => localStorage.setItem('omnia.prefs.v1', JSON.stringify({ whatsNewSeen: seen })), LATEST_WHATS_NEW.id);
+  await page.addInitScript((seen) => {
+    localStorage.setItem('omnia.prefs.v1', JSON.stringify({ whatsNewSeen: seen, tourSeen: true }));
+    (window as any).__omniaNoSplash = true;
+  }, LATEST_WHATS_NEW.id);
   await page.goto('/?stress');
   await page.waitForFunction(() => (window as any).__omnia?.view && (window as any).__omnia.editor.doc.sheets[0].rooms.length === 2000);
 }

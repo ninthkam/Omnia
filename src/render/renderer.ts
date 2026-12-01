@@ -73,6 +73,8 @@ export interface Scene {
    * selection, handles, guides and previews. Exports leave them out. Default true.
    */
   aids?: boolean;
+  /** Draw region titles (off for small previews, where they would crowd the picture). Default true. */
+  regionNames?: boolean;
 }
 
 /** Counts from the last frame, for tests and the status bar. */
@@ -153,7 +155,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
   const roomNamesDrawn = drawRoomNames(ctx, layer, visible);
   endGroup(ctx);
   beginGroup(ctx, 'region-names', 'Region names');
-  const regionLabelsDrawn = drawRegionLabels(ctx, layer);
+  const regionLabelsDrawn = s.regionNames === false ? 0 : drawRegionLabels(ctx, layer);
   endGroup(ctx);
   beginGroup(ctx, 'tethers', 'Tethers');
   const tethersDrawn = drawTethers(ctx, items, s.tethers);

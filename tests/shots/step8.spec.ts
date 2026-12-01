@@ -11,7 +11,7 @@ const shot = (page: Page, name: string, clip: Parameters<typeof shotTo>[3], keep
 test.describe.configure({ mode: 'serial' });
 
 test.beforeEach(async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { minimap: false });
 });
 
 async function setTheme(page: Page, id: string) {
@@ -64,6 +64,7 @@ test('minimap', async ({ page }) => {
     }
   }
   await load(page, { regions, rooms });
+  await page.evaluate(() => (window as any).__omnia.prefs.set({ minimap: true }));
   const c = await canvasBox(page);
   await place(page, 34, 16, c.x + c.width / 2, c.y + c.height / 2, 0.55);
   const m = (await page.getByTestId('minimap').boundingBox())!;

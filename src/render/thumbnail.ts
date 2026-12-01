@@ -1,7 +1,7 @@
-import { presetBounds } from '../editor/presets';
+import { contentBounds, presetBounds } from '../editor/presets';
 import { SheetIndex } from '../editor/sheetIndex';
 import { DEFAULT_GRID, DEFAULT_SCREEN_FRAME } from '../model/project';
-import type { Layer, Preset, Sheet } from '../model/types';
+import type { Layer, Preset, Rect, Requirement, Sheet } from '../model/types';
 import type { Theme } from '../themes/theme';
 import { fitRect } from '../view/camera';
 import { createTextMeasure } from './items';
@@ -48,28 +48,50 @@ export function presetSheet(preset: Preset): Sheet {
 }
 
 function drawThumbnail(preset: Preset, theme: Theme): string {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const canvas = document.createElement('canvas');
-  canvas.width = THUMB_WIDTH * dpr;
-  canvas.height = THUMB_HEIGHT * dpr;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
   const measure = createTextMeasure(theme.note.font);
   const bounds = presetBounds(preset, measure);
   if (!bounds) return '';
-  const sheet = presetSheet(preset);
+  return drawSheet(presetSheet(preset), preset.requirements, theme, bounds, THUMB_WIDTH, THUMB_HEIGHT, { padding: 8, maxZoom: 2, names: false });
+}
+
+/**
+ * A picture of a whole sheet (the start menu's Continue card), fitted to
+ * what is on it, with room names left out. Empty string if there is nothing.
+ */
+export function sheetThumbnail(sheet: Sheet, requirements: readonly Requirement[], theme: Theme, width: number, height: number): string {
+  const measure = createTextMeasure(theme.note.font);
+  const bounds = contentBounds(sheet.rooms, sheet.icons, sheet.notes, measure);
+  if (!bounds) return '';
+  return drawSheet(sheet, requirements, theme, bounds, width, height, { padding: 12, maxZoom: 1, names: false });
+}
+
+function drawSheet(
+  sheet: Sheet,
+  requirements: readonly Requirement[],
+  theme: Theme,
+  bounds: Rect,
+  width: number,
+  height: number,
+  opts: { padding: number; maxZoom: number; names: boolean },
+): string {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const canvas = document.createElement('canvas');
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  const measure = createTextMeasure(theme.note.font);
   const index = new SheetIndex();
   index.setTextMeasure(measure);
   index.sync(sheet);
-  const viewport = { width: THUMB_WIDTH, height: THUMB_HEIGHT };
   renderScene(ctx, {
     sheet,
     grid: { ...DEFAULT_GRID, visible: false },
     gamePixelsPerCell: null,
     theme,
-    camera: fitRect(bounds, viewport, 8, 2),
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
+    camera: fitRect(bounds, { width, height }, opts.padding, opts.maxZoom),
+    width,
+    height,
     dpr,
     snapMarker: null,
     frameHot: false,
@@ -77,7 +99,7 @@ function drawThumbnail(preset: Preset, theme: Theme): string {
     selection: new Set(),
     partSelection: new Set(),
     context: { kind: 'map' },
-    showRoomNames: false,
+    showRoomNames: opts.names,
     blocked: new Set(),
     handles: null,
     handleCorners: false,
@@ -85,12 +107,14 @@ function drawThumbnail(preset: Preset, theme: Theme): string {
     guides: null,
     marquee: null,
     cellSize: DEFAULT_GRID.cellSize,
-    requirements: new Map(preset.requirements.map((r) => [r.id, r])),
+    requirements: new Map(requirements.map((r) => [r.id, r])),
     doorGhost: null,
     iconGhost: null,
     tethers: 'selected',
     editingNote: null,
     measureText: measure,
+    aids: false,
+    regionNames: opts.names,
   });
   return canvas.toDataURL();
 }

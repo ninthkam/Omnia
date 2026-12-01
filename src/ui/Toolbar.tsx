@@ -1,4 +1,6 @@
+import { useRef, useState } from 'preact/hooks';
 import type { Editor } from '../editor/editor';
+import { Menu } from './Menu';
 import type { PrefsStore } from '../editor/prefs';
 import { DEFAULT_KEYMAP, shortcutLabel, type ActionId } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
@@ -25,7 +27,11 @@ function Glyph(props: { d: string }) {
   );
 }
 
-export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs: PrefsStore; session: ProjectSession; onWhatsNew: () => void }) {
+export type HelpChoice = 'tour' | 'shortcuts' | 'whatsNew';
+
+export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs: PrefsStore; session: ProjectSession; onHelp: (choice: HelpChoice) => void }) {
+  const [help, setHelp] = useState<{ x: number; y: number } | null>(null);
+  const helpButton = useRef<HTMLButtonElement>(null);
   const { editor, view, prefs } = props;
   useSubscribe(editor);
   useSubscribe(view);
@@ -114,9 +120,35 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
       >
         <Glyph d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 9h6v6H9z" />
       </button>
-      <button type="button" class="tool" data-testid="whats-new-open" title="What's new" onClick={props.onWhatsNew} aria-label="What's new">
+      <button
+        ref={helpButton}
+        type="button"
+        class="tool"
+        data-testid="help-open"
+        title="Help: tour, shortcuts and what's new"
+        aria-label="Help"
+        onClick={(e) => {
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          setHelp(help ? null : { x: r.right + 6, y: r.bottom });
+        }}
+      >
         <Glyph d="M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 17h.01" />
       </button>
+      {help && (
+        <Menu
+          x={help.x}
+          y={help.y}
+          above
+          anchor={helpButton.current}
+          testId="help-menu"
+          onClose={() => setHelp(null)}
+          items={[
+            { label: 'Tour of Omnia', testId: 'help-tour', onClick: () => props.onHelp('tour') },
+            { label: 'Keyboard shortcuts', testId: 'help-shortcuts', onClick: () => props.onHelp('shortcuts') },
+            { label: "What's new", testId: 'whats-new-open', onClick: () => props.onHelp('whatsNew') },
+          ]}
+        />
+      )}
     </nav>
   );
 }

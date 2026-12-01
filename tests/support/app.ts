@@ -25,20 +25,26 @@ export interface OmniaHook {
 }
 
 /**
- * Opens the app with fresh storage. The "What's new" popup is marked as seen
- * unless `whatsNew` is true, so it does not cover the map.
+ * Opens the app with fresh storage, without the splash screen, and with the
+ * tour and "What's new" marked as seen so they do not cover the map. Pass
+ * `splash` or `tour` to keep them; `minimap: false` hides the minimap (for
+ * pictures).
  */
-export async function openApp(page: Page, opts: { whatsNew?: boolean } = {}): Promise<string[]> {
+export async function openApp(page: Page, opts: { splash?: boolean; tour?: boolean; minimap?: boolean; prefs?: Record<string, unknown> } = {}): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  const seen = opts.whatsNew ? null : LATEST_WHATS_NEW.id;
-  await page.addInitScript((seen) => {
-    localStorage.clear();
-    if (seen) localStorage.setItem('omnia.prefs.v1', JSON.stringify({ whatsNewSeen: seen }));
-  }, seen);
+  const prefs = { whatsNewSeen: LATEST_WHATS_NEW.id, tourSeen: !opts.tour, minimap: opts.minimap ?? true, ...opts.prefs };
+  await page.addInitScript(
+    ([prefs, splash]) => {
+      localStorage.clear();
+      localStorage.setItem('omnia.prefs.v1', JSON.stringify(prefs));
+      if (!splash) (window as any).__omniaNoSplash = true;
+    },
+    [prefs, !!opts.splash] as const,
+  );
   await page.goto('/');
   await expect(page.getByTestId('canvas')).toBeVisible();
   await page.waitForFunction(() => (window as any).__omnia?.view);

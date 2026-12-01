@@ -21,7 +21,7 @@ export interface SavedProject {
 export interface SnapshotInfo {
   id: number;
   takenAt: number;
-  /** Why it was taken, e.g. "Autosave" or "Before opening Hallownest.omnia.json". */
+  /** Why it was taken, e.g. "Autosave" or "Before opening Deep Hollow.omnia.json". */
   reason: string;
   name: string;
   sheets: number;

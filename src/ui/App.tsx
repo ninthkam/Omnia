@@ -16,21 +16,41 @@ import { MinimapPanel } from './MinimapPanel';
 import { OtherTabWarning } from './OtherTabWarning';
 import type { TabPresence } from '../storage/tabPresence';
 import { IconToolBar, TextToolBar } from './ItemToolBars';
-import { Toolbar } from './Toolbar';
+import { Toolbar, type HelpChoice } from './Toolbar';
 import { useSubscribe } from './useSubscribe';
-import { WhatsNew } from './WhatsNew';
+import { Tour, WhatsNew } from './WhatsNew';
+import { StartScreen, startScreen } from './StartScreen';
 
-export function App(props: { editor: Editor; prefs: PrefsStore; session: ProjectSession; presence?: TabPresence; onView: (v: CanvasView | null) => void }) {
+export function App(props: {
+  editor: Editor;
+  prefs: PrefsStore;
+  session: ProjectSession;
+  presence?: TabPresence;
+  /** When the autosaved world was last saved (shown on the start menu). */
+  lastEdited?: number | null;
+  onView: (v: CanvasView | null) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useSubscribe(props.prefs);
   const { leftPanel, rightPanel, presetsOpen } = props.prefs.get();
   const [view, setView] = useState<CanvasView | null>(null);
-  // The latest "What's new" opens by itself once, then from the toolbar.
-  const [whatsNew, setWhatsNew] = useState(props.prefs.get().whatsNewSeen !== LATEST_WHATS_NEW.id);
-  const closeWhatsNew = () => {
-    setWhatsNew(false);
-    props.prefs.set({ whatsNewSeen: LATEST_WHATS_NEW.id });
-    view?.canvas.focus();
+  // Each time Omnia opens, the start screen (splash, then menu) comes first
+  // (tests turn it off). The tour opens by itself the first time the map is
+  // shown in a browser, and later from the ? menu.
+  const [popup, setPopup] = useState<HelpChoice | null>(null);
+  const firstRun = () => {
+    if (!props.prefs.get().tourSeen) setPopup('tour');
+  };
+  useEffect(() => {
+    if ((window as unknown as { __omniaNoSplash?: boolean }).__omniaNoSplash) firstRun();
+    else startScreen.start(props.prefs.get().splash);
+  }, []);
+  const closePopup = () => {
+    if (popup === 'tour' || popup === 'shortcuts') props.prefs.set({ tourSeen: true });
+    if (popup === 'whatsNew') props.prefs.set({ whatsNewSeen: LATEST_WHATS_NEW.id });
+    setPopup(null);
+    if (startScreen.open) document.querySelector<HTMLButtonElement>('[data-testid=start-menu] button')?.focus();
+    else view?.canvas.focus();
   };
 
   useEffect(() => {
@@ -45,7 +65,7 @@ export function App(props: { editor: Editor; prefs: PrefsStore; session: Project
 
   return (
     <div class={`app ${leftPanel ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'}`}>
-      <Toolbar editor={props.editor} view={view} prefs={props.prefs} session={props.session} onWhatsNew={() => setWhatsNew(true)} />
+      <Toolbar editor={props.editor} view={view} prefs={props.prefs} session={props.session} onHelp={setPopup} />
       {leftPanel && (
         <aside class="side-panel" aria-label="Layers and outliner">
           <LayersPanel editor={props.editor} />
@@ -85,7 +105,19 @@ export function App(props: { editor: Editor; prefs: PrefsStore; session: Project
       {rightPanel && <Inspector editor={props.editor} prefs={props.prefs} view={view} />}
       <StatusBar editor={props.editor} view={view} />
       <ExportDialog editor={props.editor} view={view} />
-      {whatsNew && <WhatsNew entry={LATEST_WHATS_NEW} onClose={closeWhatsNew} />}
+      <StartScreen
+        editor={props.editor}
+        session={props.session}
+        prefs={props.prefs}
+        lastEdited={props.lastEdited ?? null}
+        onHelp={setPopup}
+        onEnter={() => {
+          view?.canvas.focus();
+          firstRun();
+        }}
+      />
+      {popup === 'whatsNew' && <WhatsNew entry={LATEST_WHATS_NEW} onClose={closePopup} />}
+      {(popup === 'tour' || popup === 'shortcuts') && <Tour start={popup === 'shortcuts' ? 'shortcuts' : undefined} onClose={closePopup} />}
     </div>
   );
 }

@@ -300,18 +300,18 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         body: [
           'Every change is saved in this browser about a second later, so closing the tab or reloading loses nothing. Your map is back as you left it.',
           '- A recovery snapshot is also taken every 5 minutes while you edit, and before New, Open or Recover replace the map. The last 20 are kept.',
-          '- To get one back, open the project menu (top of the left toolbar) and choose Recover.',
+          '- To get one back, open the world menu (top of the left toolbar) and choose Recover.',
         ],
       },
       {
         title: 'Save and Open',
         body: [
-          'Press {file.save} to save the project as a .omnia.json file. The first time, Chrome asks where; after that, {file.save} writes straight to the same file.',
+          'Press {file.save} to save the world as a .omnia.json file. The first time, Chrome asks where; after that, {file.save} writes straight to the same file.',
           '- {file.saveAs} saves to a new file, and {file.open} opens one. Older files are upgraded as they open.',
-          '- A yellow dot on the project menu means there are changes not yet saved to the file.',
+          '- A yellow dot on the world menu means there are changes not yet saved to the file.',
         ],
         image: '/whats-new/step-7/file.png',
-        imageAlt: 'The project menu with the project name, its file, and New, Open, Save, Save As and Recover',
+        imageAlt: "The world menu with the world's name, its file, and New, Load, Save, Save As and Recover",
       },
       {
         title: 'Map sheets',
@@ -328,7 +328,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         body: [
           'Select a room or a group and press {preset.save} to save it as a preset, with its doors, icons, notes and region colours. Type a name and press [Enter].',
           '- Open the drawer with Presets, at the right of the sheet tabs, and drag a card onto the map to place a copy. Doors between its rooms stay connected.',
-          '- Keys and abilities its doors and icons use are added to the project if it does not have them yet.',
+          '- Keys and abilities its doors and icons use are added to the world if it does not have them yet.',
         ],
         image: '/whats-new/step-7/presets.png',
         imageAlt: 'The presets drawer with three saved rooms, one being dragged onto the map',
@@ -336,7 +336,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       {
         title: 'Sharing presets',
         body: [
-          'Export… in the presets drawer saves all of this project\'s presets as a library file. Import… adds a library\'s presets to another project.',
+          'Export… in the presets drawer saves all of this world\'s presets as a library file. Import… adds a library\'s presets to another world.',
           '- If a name is already taken, the imported preset gets a number, like "Boss arena (2)".',
         ],
       },
@@ -378,7 +378,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       {
         title: 'Export an image',
         body: [
-          'Press {file.export}, or choose Export image… in the project menu.',
+          'Press {file.export}, or choose Export image… in the world menu.',
           '- PNG for slides and sharing, at 1×, 2× or 4×, with a transparent background if you like. SVG stays sharp at any size and opens in design tools, with rooms, doors, icons and text in their own groups.',
           '- Export the whole map, just the selection, or exactly what is on screen, in any theme, with or without the grid. Selection, handles and overlap marks are left out.',
         ],

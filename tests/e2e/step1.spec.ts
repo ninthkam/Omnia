@@ -123,7 +123,14 @@ test.describe('pan and zoom', () => {
     expect(c1.x).toBeCloseTo(c0.x + 30);
     // A real mouse notch is detected by its wheelDeltaY, which synthetic events
     // cannot set (covered by the unit tests); here, check the forced setting.
+    // Scroll input is in Settings, on the start menu.
+    await page.getByTestId('file-menu').click();
+    await page.getByTestId('file-main-menu').click();
+    await page.getByTestId('start-settings').click();
     await page.getByTestId('wheel-mode').getByText('Zoom').click();
+    await page.getByTestId('settings-close').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('start')).toHaveCount(0);
     await page.waitForTimeout(300);
     const c2 = await hook(page, (o) => o.view.camera);
     await wheel(page, { clientX: 400, clientY: 300, deltaY: -100 });

@@ -368,7 +368,7 @@ describe('autosave and recovery', () => {
     expect(editor.canUndo).toBe(false);
     expect(session.dirty).toBe(false);
     const [snap] = await auto.listSnapshots();
-    expect(snap).toMatchObject({ reason: 'Before starting a new project', rooms: 1 });
+    expect(snap).toMatchObject({ reason: 'Before starting a new world', rooms: 1 });
     expect(saved(store)!.sheets[0]!.rooms).toEqual([]);
     await session.recover(snap!.id);
     expect(editor.doc).toEqual(before);

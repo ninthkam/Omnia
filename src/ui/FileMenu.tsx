@@ -8,6 +8,7 @@ import type { SnapshotInfo } from '../storage/store';
 import { InlineName } from './InlineName';
 import { Menu } from './Menu';
 import { exportDialog } from './ExportDialog';
+import { startScreen } from './StartScreen';
 import { useSubscribe } from './useSubscribe';
 
 const key = (a: ActionId) => shortcutLabel(DEFAULT_KEYMAP, a, IS_MAC);
@@ -35,7 +36,7 @@ export function FileMenu(props: { editor: Editor; session: ProjectSession }) {
         type="button"
         class={`tool file-button ${session.dirty ? 'dirty' : ''}`}
         data-testid="file-menu"
-        aria-label="Project menu"
+        aria-label="World menu"
         title={`${editor.doc.name}${session.dirty ? ' (unsaved changes)' : ''}`}
         onClick={(e) => {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -56,7 +57,7 @@ export function FileMenu(props: { editor: Editor; session: ProjectSession }) {
           onClose={() => setOpen(null)}
           header={
             <div class="file-head">
-              <div class="file-name" title="Double-click to rename the project">
+              <div class="file-name" title="Double-click to rename the world">
                 <InlineName
                   name={editor.doc.name}
                   editing={renaming}
@@ -75,8 +76,10 @@ export function FileMenu(props: { editor: Editor; session: ProjectSession }) {
             </div>
           }
           items={[
-            { label: 'New project', testId: 'file-new', onClick: () => void session.newProject() },
-            { label: 'Open…', shortcut: key('file.open'), testId: 'file-open', onClick: () => void session.open() },
+            { label: 'Main menu', testId: 'file-main-menu', onClick: () => startScreen.show() },
+            'separator',
+            { label: 'New world', testId: 'file-new', onClick: () => void session.newProject() },
+            { label: 'Load world…', shortcut: key('file.open'), testId: 'file-open', onClick: () => void session.open() },
             { label: 'Save', shortcut: key('file.save'), testId: 'file-save', onClick: () => void session.save() },
             { label: 'Save As…', shortcut: key('file.saveAs'), testId: 'file-save-as', onClick: () => void session.saveAs() },
             'separator',
@@ -98,7 +101,7 @@ export function FileMenu(props: { editor: Editor; session: ProjectSession }) {
  * Recovery snapshots, newest first. Restoring one is like opening a file;
  * the project as it is now is kept as a snapshot first.
  */
-function RecoverDialog(props: { session: ProjectSession; onClose: () => void }) {
+export function RecoverDialog(props: { session: ProjectSession; onClose: () => void; onRestored?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [list, setList] = useState<SnapshotInfo[] | null>(null);
   useEffect(() => {
@@ -130,7 +133,7 @@ function RecoverDialog(props: { session: ProjectSession; onClose: () => void }) 
         </button>
       </header>
       <p class="recover-help">
-        Snapshots are taken every 5 minutes while you edit, and before a project is replaced by New, Open or Recover. The last 20 are kept in this browser.
+        Snapshots are taken every 5 minutes while you edit, and before a world is replaced by New, Load, Sample or Recover. The last 20 are kept in this browser.
       </p>
       {list === null && <p class="recover-help">Loading…</p>}
       {list?.length === 0 && <p class="recover-help">No snapshots yet.</p>}
@@ -148,7 +151,7 @@ function RecoverDialog(props: { session: ProjectSession; onClose: () => void }) 
               data-testid="recover-restore"
               onClick={async () => {
                 props.onClose();
-                await props.session.recover(s.id);
+                if (await props.session.recover(s.id)) props.onRestored?.();
               }}
             >
               Restore

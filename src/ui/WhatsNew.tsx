@@ -1,15 +1,84 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { DEFAULT_KEYMAP, shortcutLabel, type ActionId } from '../input/keymap';
-import { IS_MAC } from '../input/platform';
-import { tokenize, type WhatsNewEntry } from '../tutorial/whatsNew';
+import { useEffect, useRef, useState } from "preact/hooks";
+import { DEFAULT_KEYMAP, shortcutLabel, type ActionId } from "../input/keymap";
+import { IS_MAC } from "../input/platform";
+import { SHORTCUT_GROUPS, TOUR, type TourSlide } from "../tutorial/tour";
+import { tokenize, type WhatsNewEntry } from "../tutorial/whatsNew";
+import {
+  LOGO_HEIGHT,
+  LOGO_LETTERS,
+  LOGO_O_L,
+  LOGO_O_SQUARE,
+  LOGO_WIDTH,
+} from "./logo";
 
-/** A slideshow of the latest features. Arrow keys or the buttons move between slides; Esc closes. */
+interface Chapter {
+  id: string;
+  title: string;
+  slides: TourSlide[];
+}
+
+/** The latest features, as a slideshow. */
 export function WhatsNew(props: { entry: WhatsNewEntry; onClose: () => void }) {
-  const { entry } = props;
+  return (
+    <SlideShow
+      kicker={props.entry.title}
+      chapters={[
+        {
+          id: props.entry.id,
+          title: props.entry.title,
+          slides: props.entry.slides,
+        },
+      ]}
+      testId="whats-new"
+      onClose={props.onClose}
+    />
+  );
+}
+
+/** The Tour of Omnia: every feature, in chapters. `start` opens it at a chapter, or at the shortcut table ('shortcuts'). */
+export function Tour(props: { onClose: () => void; start?: string }) {
+  return (
+    <SlideShow
+      kicker="Tour of Omnia"
+      chapters={TOUR}
+      testId="tour"
+      start={props.start}
+      onClose={props.onClose}
+    />
+  );
+}
+
+/**
+ * A slideshow popup. With several chapters, a list down the side jumps
+ * between them and Next runs on into the next chapter. Arrow keys or the
+ * buttons move between slides; Esc closes.
+ */
+function SlideShow(props: {
+  kicker: string;
+  chapters: readonly Chapter[];
+  testId: string;
+  start?: string;
+  onClose: () => void;
+}) {
+  const { chapters, testId } = props;
   const ref = useRef<HTMLDialogElement>(null);
-  const [index, setIndex] = useState(0);
-  const slide = entry.slides[index]!;
-  const last = index === entry.slides.length - 1;
+  const flat = chapters.flatMap((c, ci) =>
+    c.slides.map((s, si) => ({ slide: s, chapter: ci, inChapter: si })),
+  );
+  const startAt = Math.max(
+    0,
+    flat.findIndex((f) =>
+      props.start === "shortcuts"
+        ? f.slide.shortcuts === true
+        : chapters[f.chapter]!.id === props.start,
+    ),
+  );
+  const [index, setIndex] = useState(props.start ? startAt : 0);
+  const at = flat[index]!;
+  const chapter = chapters[at.chapter]!;
+  const slide = at.slide;
+  const last = index === flat.length - 1;
+  const several = chapters.length > 1;
 
   useEffect(() => {
     const dialog = ref.current!;
@@ -17,21 +86,22 @@ export function WhatsNew(props: { entry: WhatsNewEntry; onClose: () => void }) {
     return () => dialog.close();
   }, []);
 
-  const go = (i: number) => setIndex(Math.max(0, Math.min(entry.slides.length - 1, i)));
+  const go = (i: number) => setIndex(Math.max(0, Math.min(flat.length - 1, i)));
+  const firstOf = (ci: number) => flat.findIndex((f) => f.chapter === ci);
 
   return (
     <dialog
       ref={ref}
-      class="whats-new"
-      data-testid="whats-new"
-      aria-labelledby="whats-new-title"
+      class={`whats-new ${several ? "chaptered" : ""}`}
+      data-testid={testId}
+      aria-labelledby={`${testId}-title`}
       onCancel={(e) => {
         e.preventDefault();
         props.onClose();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') go(index + 1);
-        else if (e.key === 'ArrowLeft') go(index - 1);
+        if (e.key === "ArrowRight") go(index + 1);
+        else if (e.key === "ArrowLeft") go(index - 1);
         else return;
         e.preventDefault();
       }}
@@ -39,52 +109,90 @@ export function WhatsNew(props: { entry: WhatsNewEntry; onClose: () => void }) {
         if (e.target === ref.current) props.onClose(); // click on the backdrop
       }}
     >
+      {several && (
+        <nav class="wn-chapters" aria-label="Chapters">
+          <div class="wn-chapters-title">{props.kicker}</div>
+          {chapters.map((c, ci) => (
+            <button
+              type="button"
+              class={`wn-chapter ${ci === at.chapter ? "on" : ""}`}
+              data-testid={`${testId}-chapter`}
+              aria-current={ci === at.chapter}
+              onClick={() => go(firstOf(ci))}
+            >
+              <span class="wn-chapter-no">{ci + 1}</span>
+              {c.title}
+            </button>
+          ))}
+        </nav>
+      )}
       <div class="wn-inner">
         <header class="wn-head">
-          <span class="wn-kicker" id="whats-new-title">
-            {entry.title}
+          <span class="wn-kicker" id={`${testId}-title`}>
+            {several ? `${at.chapter + 1} · ${chapter.title}` : props.kicker}
           </span>
-          <button type="button" class="icon-btn" data-testid="whats-new-close" aria-label="Close" onClick={props.onClose}>
+          <button
+            type="button"
+            class="icon-btn"
+            data-testid={`${testId}-close`}
+            aria-label="Close"
+            onClick={props.onClose}
+          >
             ×
           </button>
         </header>
-        {slide.image && (
-          <div class="wn-image">
-            <img src={slide.image} alt={slide.imageAlt ?? ''} />
+        {slide.logo && (
+          <div class="wn-image wn-logo">
+            <Logo />
           </div>
         )}
-        <h2 class="wn-title" data-testid="whats-new-slide-title">
+        {slide.image && (
+          <div class="wn-image">
+            <img src={slide.image} alt={slide.imageAlt ?? ""} />
+          </div>
+        )}
+        <h2 class="wn-title" data-testid={`${testId}-slide-title`}>
           {slide.title}
         </h2>
-        <SlideBody lines={slide.body} />
+        <SlideBody lines={slide.body} short={slide.shortcuts} />
+        {slide.shortcuts && <Shortcuts />}
         <footer class="wn-foot">
           <div class="wn-dots" role="tablist" aria-label="Slides">
-            {entry.slides.map((s, i) => (
+            {chapter.slides.map((s, si) => (
               <button
                 type="button"
                 role="tab"
-                class={`wn-dot ${i === index ? 'on' : ''}`}
-                aria-selected={i === index}
+                class={`wn-dot ${si === at.inChapter ? "on" : ""}`}
+                aria-selected={si === at.inChapter}
                 aria-label={s.title}
                 title={s.title}
-                onClick={() => go(i)}
+                onClick={() => go(firstOf(at.chapter) + si)}
               />
             ))}
           </div>
           <span class="muted wn-count">
-            {index + 1} of {entry.slides.length}
+            {at.inChapter + 1} of {chapter.slides.length}
           </span>
-          <button type="button" class="btn" disabled={index === 0} onClick={() => go(index - 1)}>
+          <button
+            type="button"
+            class="btn"
+            disabled={index === 0}
+            onClick={() => go(index - 1)}
+          >
             Back
           </button>
           <button
             type="button"
             class="btn primary"
-            data-testid="whats-new-next"
+            data-testid={`${testId}-next`}
             autofocus
             onClick={() => (last ? props.onClose() : go(index + 1))}
           >
-            {last ? 'Done' : 'Next'}
+            {last
+              ? "Done"
+              : several && at.inChapter === chapter.slides.length - 1
+                ? "Next chapter"
+                : "Next"}
           </button>
         </footer>
       </div>
@@ -92,11 +200,79 @@ export function WhatsNew(props: { entry: WhatsNewEntry; onClose: () => void }) {
   );
 }
 
-function SlideBody(props: { lines: string[] }) {
-  const paras = props.lines.filter((l) => !l.startsWith('- '));
-  const bullets = props.lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
+/** The Omnia logo (the same shapes as the splash screen). */
+export function Logo() {
+  const pad = 10;
   return (
-    <div class="wn-body">
+    <svg
+      class="logo"
+      viewBox={`${-pad} ${-pad} ${LOGO_WIDTH + pad * 2} ${LOGO_HEIGHT + pad * 2}`}
+      role="img"
+      aria-label="Omnia"
+    >
+      <path d={LOGO_O_L} />
+      <path d={LOGO_O_SQUARE} />
+      {LOGO_LETTERS.map((l) => (
+        <path d={l.d} fill-rule="evenodd" />
+      ))}
+    </svg>
+  );
+}
+
+/** Every shortcut, from the keymap, in groups. */
+function Shortcuts() {
+  // Two columns: each group goes into the shorter one.
+  const cols: (typeof SHORTCUT_GROUPS)[] = [[], []];
+  const size = [0, 0];
+  for (const g of SHORTCUT_GROUPS) {
+    const c = size[0]! <= size[1]! ? 0 : 1;
+    cols[c]!.push(g);
+    size[c]! += g.rows.length + 2;
+  }
+  return (
+    <div class="wn-shortcuts" data-testid="shortcut-table">
+      {cols.map((col) => (
+        <div>
+          {col.map((g) => (
+            <section>
+              <h3>{g.title}</h3>
+              <dl>
+                {g.rows.map((r) => (
+                  <div class="wn-shortcut">
+                    <dt>{r.label}</dt>
+                    <dd>
+                      {r.keys
+                        ? r.keys
+                            .split(/\s{2,}/)
+                            .map((k) => (
+                              <kbd>
+                                {k.replace(/Mod\+/g, IS_MAC ? "⌘" : "Ctrl+")}
+                              </kbd>
+                            ))
+                        : r.actions!.map((a) => (
+                            <kbd>
+                              {shortcutLabel(DEFAULT_KEYMAP, a, IS_MAC)}
+                            </kbd>
+                          ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SlideBody(props: { lines: string[]; short?: boolean }) {
+  const paras = props.lines.filter((l) => !l.startsWith("- "));
+  const bullets = props.lines
+    .filter((l) => l.startsWith("- "))
+    .map((l) => l.slice(2));
+  return (
+    <div class={`wn-body ${props.short ? "short" : ""}`}>
       {paras.map((p) => (
         <p>
           <Rich text={p} />
@@ -119,7 +295,15 @@ function Rich(props: { text: string }) {
   return (
     <>
       {tokenize(props.text).map((t) =>
-        t.kind === 'text' ? t.text : <kbd>{t.kind === 'key' ? keyText(t.text) : shortcutLabel(DEFAULT_KEYMAP, t.action as ActionId, IS_MAC)}</kbd>,
+        t.kind === "text" ? (
+          t.text
+        ) : (
+          <kbd>
+            {t.kind === "key"
+              ? keyText(t.text)
+              : shortcutLabel(DEFAULT_KEYMAP, t.action as ActionId, IS_MAC)}
+          </kbd>
+        ),
       )}
     </>
   );
@@ -127,5 +311,5 @@ function Rich(props: { text: string }) {
 
 /** "Mod" is Cmd on Mac and Ctrl elsewhere. */
 function keyText(text: string): string {
-  return text === 'Mod' ? (IS_MAC ? '⌘' : 'Ctrl') : text;
+  return text === "Mod" ? (IS_MAC ? "⌘" : "Ctrl") : text;
 }

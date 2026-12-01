@@ -17,10 +17,14 @@ export interface Prefs {
   presetsOpen: boolean;
   /** Whether the minimap is shown in the corner of the map (M). */
   minimap: boolean;
+  /** Whether the Tour of Omnia has opened by itself once in this browser. */
+  tourSeen: boolean;
+  /** Play the splash animation before the start menu (off: the menu shows at once). */
+  splash: boolean;
 }
 
 const STORAGE_KEY = 'omnia.prefs.v1';
-const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, presetsOpen: false, minimap: true };
+const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, presetsOpen: false, minimap: true, tourSeen: false, splash: true };
 
 export class PrefsStore {
   private value: Prefs;

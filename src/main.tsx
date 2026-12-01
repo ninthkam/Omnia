@@ -105,6 +105,7 @@ render(
     prefs={prefs}
     session={session}
     presence={presence}
+    lastEdited={start.saved?.savedAt ?? null}
     onView={(v) => {
       view = v;
     }}

@@ -21,9 +21,9 @@ export function parseProject(text: string): Project {
   } catch {
     throw new ProjectFileError('This file is not valid JSON.');
   }
-  if (!isObject(data)) throw new ProjectFileError('This file is not an Omnia project.');
+  if (!isObject(data)) throw new ProjectFileError('This file is not an Omnia world.');
   if (data.format !== undefined && data.format !== FILE_FORMAT) {
-    throw new ProjectFileError('This file is not an Omnia project.');
+    throw new ProjectFileError('This file is not an Omnia world.');
   }
   return deepFreeze(normalize(migrate(data)));
 }
@@ -50,7 +50,7 @@ function normalize(raw: RawProject): Project {
     sheet.screenFrame = withDefaults(sheet.screenFrame, DEFAULT_SCREEN_FRAME);
     return sheet;
   });
-  if (sheets.length === 0) throw new ProjectFileError('This project has no map sheets.');
+  if (sheets.length === 0) throw new ProjectFileError('This world has no map sheets.');
 
   return {
     ...raw,

@@ -10,7 +10,7 @@ const shot = (page: Parameters<typeof shotTo>[0], name: string, clip: Parameters
 test.describe.configure({ mode: 'serial' });
 
 test.beforeEach(async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { minimap: false });
 });
 
 test('parts', async ({ page }) => {

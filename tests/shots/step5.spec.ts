@@ -22,7 +22,7 @@ async function rightClip(page: Page) {
 test.describe.configure({ mode: 'serial' });
 
 test.beforeEach(async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { minimap: false });
 });
 
 test('placing', async ({ page }) => {

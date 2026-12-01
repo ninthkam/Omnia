@@ -13,7 +13,7 @@ export interface FileKind {
   pickerId: string;
 }
 
-export const PROJECT_FILE: FileKind = { description: 'Omnia project', extension: '.omnia.json', mime: 'application/json', pickerId: 'omnia' };
+export const PROJECT_FILE: FileKind = { description: 'Omnia world', extension: '.omnia.json', mime: 'application/json', pickerId: 'omnia' };
 export const LIBRARY_FILE: FileKind = { description: 'Omnia preset library', extension: '.omnia-presets.json', mime: 'application/json', pickerId: 'omnia' };
 export const PNG_FILE: FileKind = { description: 'PNG image', extension: '.png', mime: 'image/png', pickerId: 'omnia-export' };
 export const SVG_FILE: FileKind = { description: 'SVG image', extension: '.svg', mime: 'image/svg+xml', pickerId: 'omnia-export' };

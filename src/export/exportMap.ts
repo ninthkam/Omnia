@@ -213,7 +213,7 @@ export async function renderPng(doc: Project, plan: ExportPlan, opts: ExportOpti
   return blob;
 }
 
-/** "Hallownest – Upper Caverns" (just the project's name when it has one sheet). */
+/** "Deep Hollow – Upper Caverns" (just the project's name when it has one sheet). */
 export function exportName(doc: Project, sheet: Sheet): string {
   return doc.sheets.length > 1 ? `${doc.name} – ${sheet.name}` : doc.name;
 }

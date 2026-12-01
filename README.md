@@ -57,13 +57,19 @@ npm run test:all     # type check + all of the above
 npm run shots        # remake the "What's new" pictures (public/whats-new); add a file, e.g. tests/shots/step4.spec.ts, for one step
 ```
 
-## What's new popup
+## Start menu, tour and What's new
 
-After each build step, `src/tutorial/whatsNew.ts` gets a new entry: a few
-slides on the new features and how to use them. The newest entry opens by
-itself once (remembered in this browser) and can be reopened from the **?**
-button at the bottom of the toolbar. Its pictures are made by scripted scenes
-in `tests/shots`.
+Each time Omnia opens, a short splash flows into the start menu
+(`src/ui/StartScreen.tsx`; the logo's shapes are in `src/ui/logo.ts`):
+Continue, New world, Load world, Sample world (`src/samples/sampleWorld.ts`),
+Recover, the tour, shortcuts and Settings (this computer's preferences). A
+click or any key skips the splash; World menu → Main menu brings the menu
+back. The Tour of Omnia (`src/tutorial/tour.ts`) walks through every feature
+in chapters and ends with a table of every shortcut, built from the keymap.
+It opens by itself the first time the map is shown in a browser. The **?** button at
+the bottom of the toolbar reopens it, jumps to the shortcut table, or shows
+What's new (`src/tutorial/whatsNew.ts`, one entry per build step). Their
+pictures are made by scripted scenes in `tests/shots` (`npm run shots`).
 
 ## Layout
 
@@ -79,9 +85,10 @@ in `tests/shots`.
 | `src/export` | PNG and SVG export: what an export covers and its size, and the SVG recording context the renderer draws into. |
 | `src/tools` | Tools (Select, Room, Door, Icon, Text). Gestures preview live and commit one command. |
 | `src/dev` | Development-only helpers: the seeded stress-map generator. |
+| `src/samples` | The hand-made sample world offered on the start menu. |
 | `src/icons` | The built-in icon glyphs, as SVG path data (canvas, panels and SVG export share them). |
 | `src/input` | Keymap data, wheel/trackpad handling, platform helpers. |
 | `src/themes` | Themes as data (Classic Draft, Neon Draft, Flat Blocks, Outline). |
-| `src/ui` | Preact panels: toolbar with the project menu, layers, outliner, inspector (map with theme picker, room, region, door, icon, note, keys and abilities), tool option bars, sheet tabs, presets drawer, Recover list, Export dialog, minimap, status bar, What's new popup. |
-| `src/tutorial` | What's new slides for each build step (content as data). |
+| `src/ui` | Preact panels: toolbar with the project menu, layers, outliner, inspector (map with theme picker, room, region, door, icon, note, keys and abilities), tool option bars, sheet tabs, presets drawer, Recover list, Export dialog, minimap, other-tab warning, status bar, start screen (splash and menu) and logo, Settings, help menu, tour and What's new popups. |
+| `src/tutorial` | The Tour of Omnia and What's new slides for each build step (content as data). |
 | `tests/fixtures` | Frozen project files from each schema version. Never edit them. |

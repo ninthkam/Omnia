@@ -10,18 +10,18 @@ const shot = (page: Page, name: string, clip: Parameters<typeof shotTo>[3], keep
 test.describe.configure({ mode: 'serial' });
 
 test.beforeEach(async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { minimap: false });
 });
 
 const SCENE = {
   regions: [
-    { name: 'Greenpath', color: '#7cf29c' },
-    { name: 'Crossroads', color: '#5ad1ff' },
+    { name: 'Mossy Vale', color: '#7cf29c' },
+    { name: 'Sunken Halls', color: '#5ad1ff' },
   ],
   rooms: [
-    { name: 'Moss Hall', parts: [[1, 2, 6, 4]] as [number, number, number, number][], region: 'Greenpath' },
-    { name: 'Lake', parts: [[7, 3, 4, 3]] as [number, number, number, number][], region: 'Greenpath' },
-    { name: 'Well', parts: [[11, 1, 3, 6]] as [number, number, number, number][], region: 'Crossroads' },
+    { name: 'Moss Hall', parts: [[1, 2, 6, 4]] as [number, number, number, number][], region: 'Mossy Vale' },
+    { name: 'Lake', parts: [[7, 3, 4, 3]] as [number, number, number, number][], region: 'Mossy Vale' },
+    { name: 'Well', parts: [[11, 1, 3, 6]] as [number, number, number, number][], region: 'Sunken Halls' },
   ],
   doors: [
     { room: 'Moss Hall', side: 'e' as const, offset: 2 },
@@ -39,11 +39,11 @@ async function rename(page: Page, name: string) {
 
 test('file', async ({ page }) => {
   await load(page, SCENE);
-  await rename(page, 'Hallow Depths');
+  await rename(page, 'Deep Hollow');
   await page.evaluate(() => {
     const o = (window as any).__omnia;
     // As if the project had been saved to a file and then edited.
-    (o.session as any)._fileName = 'Hallow Depths.omnia.json';
+    (o.session as any)._fileName = 'Deep Hollow.omnia.json';
   });
   const c = await canvasBox(page);
   await place(page, 0, 0, c.x + 60, c.y + 60, 1.2);

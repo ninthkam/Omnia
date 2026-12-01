@@ -114,7 +114,7 @@ export function migrate(
 ): RawProject {
   const version = data.schemaVersion;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
-    throw new ProjectFileError('This file has no valid schemaVersion, so it is not an Omnia project.');
+    throw new ProjectFileError('This file has no valid schemaVersion, so it is not an Omnia world.');
   }
   if (version > target) {
     throw new ProjectFileError(

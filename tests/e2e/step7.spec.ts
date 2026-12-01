@@ -207,7 +207,7 @@ test.describe('autosave, recovery and files', () => {
     await page.getByTestId('file-recover').click();
     await expect(page.getByTestId('recover')).toBeVisible();
     await expect(page.getByTestId('recover-restore')).toHaveCount(1);
-    await expect(page.getByTestId('recover')).toContainText('Before starting a new project');
+    await expect(page.getByTestId('recover')).toContainText('Before starting a new world');
     await page.getByTestId('recover-restore').click();
     await expect.poll(() => hook(page, (o) => o.editor.doc.sheets[0].rooms.length)).toBe(1);
     // The empty project it replaced is a snapshot too.

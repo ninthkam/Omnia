@@ -3,7 +3,6 @@ import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { snapPoint } from '../geometry/snap';
 import { IS_MAC } from '../input/platform';
-import type { WheelMode } from '../input/wheel';
 import type { GridSettings, GridStyle, SnapDivision } from '../model/types';
 import { getTheme } from '../themes';
 import type { CanvasView } from '../view/canvasView';
@@ -317,21 +316,6 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
         )}
       </Section>
 
-      <Section title="Input (this computer)">
-        <Row label="Scroll" hint="Pinch always zooms. Auto: trackpad scroll pans, a mouse wheel zooms.">
-          <Segmented<WheelMode>
-            testId="wheel-mode"
-            value={prefs.get().wheelMode}
-            options={[
-              { value: 'auto', label: 'Auto' },
-              { value: 'pan', label: 'Pan' },
-              { value: 'zoom', label: 'Zoom' },
-            ]}
-            onChange={(v) => prefs.set({ wheelMode: v })}
-          />
-        </Row>
-        <p class="hint">Pinch zooms. Space+drag or middle-drag pans. {mod}+scroll zooms.</p>
-      </Section>
     </aside>
   );
 }
