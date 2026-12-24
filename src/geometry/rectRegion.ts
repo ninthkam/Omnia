@@ -96,7 +96,8 @@ function overlap(a: number, aSize: number, b: number, bSize: number): number {
   return Math.min(a + aSize, b + bSize) - Math.max(a, b);
 }
 
-function lines(values: number[]): number[] {
+/** Distinct values in order; those closer than EPS count as one. */
+export function lines(values: number[]): number[] {
   values.sort((a, b) => a - b);
   const out: number[] = [];
   for (const v of values) if (out.length === 0 || v - out[out.length - 1]! > EPS) out.push(v);
@@ -104,7 +105,7 @@ function lines(values: number[]): number[] {
 }
 
 /** Index of the line a value lies on. */
-function lineAt(list: readonly number[], v: number): number {
+export function lineAt(list: readonly number[], v: number): number {
   let lo = 0;
   let hi = list.length - 1;
   while (lo < hi) {

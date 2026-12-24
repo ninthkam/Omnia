@@ -20,6 +20,8 @@ export interface SceneRoom {
     blocks?: [number, number, number, number][][];
     slopes?: [number, number, number, number, 'sw' | 'se' | 'nw' | 'ne'][];
     platforms?: [number, number, number][];
+    /** Rings of points. */
+    shapes?: [number, number][][];
   };
   /** Layer name (default "Rooms"). */
   layer?: string;
@@ -96,11 +98,16 @@ export async function load(
     for (const g of scene.groups ?? []) groupIds[g] = id();
     const roomIds: Record<string, string> = {};
     const t = cell / 4;
+    const pointsOf = (list: [number, number][]) => list.map(([x, y]) => ({ x: x * t, y: y * t }));
     const levelOf = (r: (typeof scene.rooms)[number]) => {
       if (!r.terrain) return null;
       const elements = [
         ...(r.terrain.blocks ?? []).map((b) => ({ id: id(), type: 'block', rects: b.map(([x, y, w, h]) => ({ x: x * t, y: y * t, width: w * t, height: h * t })) })),
-        ...(r.terrain.slopes ?? []).map(([x, y, w, h, solid]) => ({ id: id(), type: 'slope', x: x * t, y: y * t, width: w * t, height: h * t, solid })),
+        ...(r.terrain.slopes ?? []).map(([x, y, w, h, solid]) => {
+          const [nw, ne, se, sw] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] as [number, number][];
+          return { id: id(), type: 'shape', points: pointsOf({ sw: [sw, nw, se], se: [se, sw, ne], nw: [nw, ne, sw], ne: [ne, se, nw] }[solid] as [number, number][]) };
+        }),
+        ...(r.terrain.shapes ?? []).map((points) => ({ id: id(), type: 'shape', points: pointsOf(points) })),
         ...(r.terrain.platforms ?? []).map(([x, y, w]) => ({ id: id(), type: 'platform', x: x * t, y: y * t, width: w * t })),
       ];
       return { x: Math.min(...r.parts.map((p) => p[0])) * cell, y: Math.min(...r.parts.map((p) => p[1])) * cell, elements };

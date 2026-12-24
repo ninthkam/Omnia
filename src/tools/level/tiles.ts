@@ -62,6 +62,14 @@ export function snapCorner(f: LevelFrame, world: Vec): Vec {
   return { x: clamp(near(p.x), b.x, b.x + b.width), y: clamp(near(p.y), b.y, b.y + b.height) };
 }
 
+/** Where a dragged point lands: on the nearest crossing of tile lines, or anywhere in the room's box when `free`. */
+export function placePoint(f: LevelFrame, world: Vec, free: boolean): Vec {
+  if (!free) return snapCorner(f, world);
+  const p = toLocal(f, world);
+  const b = localBounds(f);
+  return { x: clamp(p.x, b.x, b.x + b.width), y: clamp(p.y, b.y, b.y + b.height) };
+}
+
 /** The part of some boxes that is inside the room. */
 export function trimToRoom(f: LevelFrame, rects: readonly Rect[]): Rect[] {
   return combineRects(rects, { within: roomRects(f.room.parts, f.origin) });

@@ -271,6 +271,16 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | Copied terrain pastes at the same place in another level, moved inside if the room is smaller. Terrain pastes only in levels and rooms only on the map, with a notice otherwise | Claude Code, v2 step 2 |
 | 2026-12-24 | A level whose last piece is removed becomes empty again, as if never drawn in, so opening and undoing leave no trace in the file | Claude Code, v2 step 2 |
 | 2026-12-24 | What's New opens by itself again, once per new build step, after the start menu and never over the tour (asked for by the user; replaces the v1 step 8 decision that it only opens from the ? menu). It lists every v2 step as a chapter and starts at the first one not seen; someone new gets only the tour | Claude Code, v2 step 2 |
+| 2026-12-24 | Slopes become free shapes edited by their points (drag, add, remove), as a small step of its own before step 3, because freehand needs the same shapes. Not in the design document's build order | User (accepted Claude Code's plan, v2 step 2b) |
+| 2026-12-24 | One element type, `shape` (a ring of points), replaces `slope`; a slope is a shape with three points. The file goes to schema 7, and slopes in older worlds, presets and copied terrain are converted when opened or pasted | Claude Code, v2 step 2b |
+| 2026-12-24 | The Select tool shows the points of a shape as soon as it is the only piece selected, with no separate mode to enter; points replace the resize box, so shapes are not stretched | Claude Code, v2 step 2b |
+| 2026-12-24 | Dragging the small dot in the middle of an edge adds a point there (a click adds one without moving it); Delete removes selected points, never below three; Shift+click selects several, to drag or nudge together | Claude Code, v2 step 2b |
+| 2026-12-24 | Points land on the tile grid; holding Mod while dragging places one anywhere in the room. This is the only way terrain leaves the grid until freehand (step 3) | Claude Code, v2 step 2b |
+| 2026-12-24 | A shape may not cross, touch or fold back on itself: a dragged point stays at its last good spot, and a nudge or delete that would do it is refused with a notice. This keeps later cutting and joining reliable | Claude Code, v2 step 2b |
+| 2026-12-24 | F turns a shape half round in its own box, which for a plain slope is the same floor and ceiling flip as before | Claude Code, v2 step 2b |
+| 2026-12-24 | Edit points in the inspector turns a block into a shape, one way (undo brings the block back); not offered when the block has a hole or parts that only meet at a corner, because one ring of points cannot describe it | Claude Code, v2 step 2b |
+| 2026-12-24 | The eraser still takes a shape whole, and detaching a part still sends it whole to the room holding its middle; cutting through shapes is left for step 3, where freehand needs it too | Claude Code, v2 step 2b |
+| 2026-12-24 | Esc in a level lets go of selected points before the selection | Claude Code, v2 step 2b |
 
 ## Open questions
 

@@ -421,6 +421,8 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Block, Slope, Platform, Eraser', actions: ['tool.block', 'tool.slope', 'tool.platform', 'tool.eraser'] },
       { label: 'Paint blocks, or erase a box', keys: 'Shift+drag' },
       { label: 'Flip a slope: floor or ceiling', actions: ['terrain.flip'] },
+      { label: 'Add a point to a shape', keys: 'Drag a dot' },
+      { label: 'Place a point off the grid', keys: 'Mod+drag' },
     ],
   },
   {

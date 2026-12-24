@@ -1,4 +1,5 @@
-import type { BlockElement, LevelElement, PlatformElement, Rect, SlopeCorner, SlopeElement, TerrainElement, Vec } from './types';
+import { polygonCentre } from '../geometry/polygon';
+import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, TerrainElement, Vec } from './types';
 
 /**
  * Plain helpers over terrain, the solid parts of a level (no drawing).
@@ -13,8 +14,9 @@ export function isBlock(e: LevelElement): e is BlockElement {
   return e.type === 'block' && Array.isArray(rects) && rects.length > 0 && rects.every((r) => !!r && nums(r, 'x', 'y', 'width', 'height'));
 }
 
-export function isSlope(e: LevelElement): e is SlopeElement {
-  return e.type === 'slope' && nums(e, 'x', 'y', 'width', 'height') && (e as SlopeElement).solid in FLIPPED;
+export function isShape(e: LevelElement): e is ShapeElement {
+  const { points } = e as ShapeElement;
+  return e.type === 'shape' && Array.isArray(points) && points.length >= 3 && points.every((p) => !!p && nums(p, 'x', 'y'));
 }
 
 export function isPlatform(e: LevelElement): e is PlatformElement {
@@ -22,7 +24,7 @@ export function isPlatform(e: LevelElement): e is PlatformElement {
 }
 
 export function isTerrain(e: LevelElement): e is TerrainElement {
-  return isBlock(e) || isSlope(e) || isPlatform(e);
+  return isBlock(e) || isShape(e) || isPlatform(e);
 }
 
 /** Box round an element, or null if this build does not know it. A platform has no height of its own. */
@@ -40,7 +42,12 @@ export function elementBounds(e: LevelElement): Rect | null {
     }
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
-  if (isSlope(e)) return { x: e.x, y: e.y, width: e.width, height: e.height };
+  if (isShape(e)) {
+    const xs = e.points.map((p) => p.x);
+    const ys = e.points.map((p) => p.y);
+    const [x, y] = [Math.min(...xs), Math.min(...ys)];
+    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  }
   if (isPlatform(e)) return { x: e.x, y: e.y, width: e.width, height: 0 };
   return null;
 }
@@ -48,61 +55,53 @@ export function elementBounds(e: LevelElement): Rect | null {
 export function translateElement<T extends LevelElement>(e: T, dx: number, dy: number): T {
   if (dx === 0 && dy === 0) return e;
   if (isBlock(e)) return { ...e, rects: e.rects.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy })) };
+  if (isShape(e)) return { ...e, points: e.points.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })) };
   // Everything else, known or not, is placed by its x and y.
   const at = e as T & Partial<Vec>;
   return typeof at.x === 'number' && typeof at.y === 'number' ? { ...e, x: at.x + dx, y: at.y + dy } : e;
 }
 
-/** What the resize handles can do: blocks that are one box, slopes, and the ends of platforms. */
-export function isResizable(e: LevelElement): boolean {
-  return (isBlock(e) && e.rects.length === 1) || isSlope(e) || isPlatform(e);
+/** What the resize handles can do: blocks that are one box, and the ends of platforms. Shapes are changed by their points. */
+export function isResizable(e: LevelElement): e is BlockElement | PlatformElement {
+  return (isBlock(e) && e.rects.length === 1) || isPlatform(e);
 }
 
-export function resizeElement<T extends TerrainElement>(e: T, r: Rect): T {
+export function resizeElement(e: BlockElement | PlatformElement, r: Rect): TerrainElement {
   if (isBlock(e)) return { ...e, rects: [{ ...e.rects[0], ...r }] };
-  if (isPlatform(e)) return { ...e, x: r.x, width: r.width };
-  return { ...e, x: r.x, y: r.y, width: r.width, height: r.height };
+  return { ...e, x: r.x, width: r.width };
 }
 
-const FLIPPED: Record<SlopeCorner, SlopeCorner> = { se: 'nw', nw: 'se', sw: 'ne', ne: 'sw' };
-
-/** The same sloping line with the ground on its other side: a floor becomes a ceiling. */
-export function flipSlope(e: SlopeElement): SlopeElement {
-  return { ...e, solid: FLIPPED[e.solid] };
+/** Half a turn about the middle of its box. A slope keeps its line, with the ground on the other side. */
+export function flipShape(e: ShapeElement): ShapeElement {
+  const b = elementBounds(e)!;
+  return { ...e, points: e.points.map((p) => ({ ...p, x: 2 * b.x + b.width - p.x, y: 2 * b.y + b.height - p.y })) };
 }
 
 /** The slope drawn from one point to another: ground under the line, or above it for a ceiling. */
-export function slopeBetween(a: Vec, b: Vec, ceiling: boolean): Omit<SlopeElement, 'id'> {
-  const risesRight = b.x > a.x === b.y < a.y;
-  const floor: SlopeCorner = risesRight ? 'se' : 'sw';
-  return {
-    type: 'slope',
-    x: Math.min(a.x, b.x),
-    y: Math.min(a.y, b.y),
-    width: Math.abs(b.x - a.x),
-    height: Math.abs(b.y - a.y),
-    solid: ceiling ? FLIPPED[floor] : floor,
-  };
+export function slopeBetween(a: Vec, b: Vec, ceiling: boolean): Omit<ShapeElement, 'id'> {
+  const [high, low] = a.y < b.y ? [a, b] : [b, a];
+  // The third corner is straight below the high end, or straight above the low one.
+  const corner = ceiling ? { x: low.x, y: high.y } : { x: high.x, y: low.y };
+  return { type: 'shape', points: [{ ...a }, { ...b }, corner] };
 }
 
-/** A slope's three corners, clockwise on screen. */
-export function slopePoints(e: SlopeElement): [Vec, Vec, Vec] {
-  const nw = { x: e.x, y: e.y };
-  const ne = { x: e.x + e.width, y: e.y };
-  const se = { x: e.x + e.width, y: e.y + e.height };
-  const sw = { x: e.x, y: e.y + e.height };
-  if (e.solid === 'sw') return [sw, nw, se];
-  if (e.solid === 'se') return [se, sw, ne];
-  if (e.solid === 'nw') return [nw, ne, sw];
-  return [ne, se, nw];
+/** A shape with some of its points moved. */
+export function movePoints(e: ShapeElement, at: ReadonlySet<number>, dx: number, dy: number): ShapeElement {
+  return { ...e, points: e.points.map((p, i) => (at.has(i) ? { ...p, x: p.x + dx, y: p.y + dy } : p)) };
+}
+
+/** A shape with a new point on the edge that starts at point `edge`; the new one becomes number `edge + 1`. */
+export function insertPoint(e: ShapeElement, edge: number, p: Vec): ShapeElement {
+  return { ...e, points: [...e.points.slice(0, edge + 1), { x: p.x, y: p.y }, ...e.points.slice(edge + 1)] };
+}
+
+export function removePoints(e: ShapeElement, at: ReadonlySet<number>): ShapeElement {
+  return { ...e, points: e.points.filter((_, i) => !at.has(i)) };
 }
 
 /** The middle of an element's mass, or null if it has no place this build knows. */
 export function elementCentre(e: LevelElement): Vec | null {
-  if (isSlope(e)) {
-    const p = slopePoints(e);
-    return { x: (p[0].x + p[1].x + p[2].x) / 3, y: (p[0].y + p[1].y + p[2].y) / 3 };
-  }
+  if (isShape(e)) return polygonCentre(e.points);
   const b = elementBounds(e);
   if (b) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const at = e as Partial<Vec>;

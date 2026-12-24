@@ -64,6 +64,15 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
     sheets: mapArray(data.sheets, (sheet) => ({ ...sheet, rooms: mapArray(sheet.rooms, roomDefaults) })),
     presets: mapArray(data.presets, presetDefaults),
   }),
+  /**
+   * 6 -> 7 (editable shapes): slopes in levels (a box and its solid corner)
+   * become shapes (a ring of points), on sheets and in presets.
+   */
+  6: (data) => ({
+    ...data,
+    sheets: mapArray(data.sheets, (sheet) => ({ ...sheet, rooms: mapArray(sheet.rooms, roomDefaults) })),
+    presets: mapArray(data.presets, presetDefaults),
+  }),
 };
 
 /**
@@ -94,8 +103,19 @@ export function roomDefaults(room: RawProject): RawProject {
     ...room,
     tags: Array.isArray(room.tags) ? room.tags : [],
     notes: typeof room.notes === 'string' ? room.notes : '',
-    level: isRaw(level) ? { x: 0, y: 0, ...level, elements: Array.isArray(level.elements) ? level.elements : [] } : null,
+    level: isRaw(level) ? { x: 0, y: 0, ...level, elements: mapArray(Array.isArray(level.elements) ? level.elements : [], elementDefaults) } : null,
   };
+}
+
+/** Slopes were a type of their own before schema 7. One that is not well formed is left as it is. */
+export function elementDefaults(element: RawProject): RawProject {
+  if (element.type !== 'slope') return element;
+  const { x, y, width, height, solid, ...rest } = element;
+  if (![x, y, width, height].every(Number.isFinite)) return element;
+  const [x0, y0, x1, y1] = [x as number, y as number, (x as number) + (width as number), (y as number) + (height as number)];
+  const [nw, ne, se, sw] = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+  const points = solid === 'sw' ? [sw, nw, se] : solid === 'se' ? [se, sw, ne] : solid === 'nw' ? [nw, ne, sw] : solid === 'ne' ? [ne, se, nw] : null;
+  return points ? { ...rest, type: 'shape', points } : element;
 }
 
 /** Missing icon fields get defaults; anything present is kept. */

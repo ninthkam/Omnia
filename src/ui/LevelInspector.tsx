@@ -1,13 +1,16 @@
 import { setGrid } from '../commands/settings';
 import { outsideIds } from '../commands/levels';
 import type { Editor } from '../editor/editor';
-import { deleteTerrain, flipSelected, placeTerrain, selectedTerrain } from '../editor/levelActions';
-import { isBlock, isPlatform, isSlope } from '../model/terrain';
+import { IS_MAC } from '../input/platform';
+import { blockAsShape, deletePoints, deleteTerrain, editBlockPoints, flipSelected, placeTerrain, selectedTerrain } from '../editor/levelActions';
+import { isBlock, isPlatform, isShape } from '../model/terrain';
 import { openingsOf } from '../geometry/openings';
 import { openingText } from '../render/level';
 import { Row, Section, Segmented, Toggle } from './fields';
 import { levelSizeText } from './LevelBar';
 import { TilesPerCellField } from './TilesPerCellField';
+
+const mod = IS_MAC ? '⌘' : 'Ctrl';
 
 /** Inspector while a level is open: its size, its grid and its openings. */
 export function LevelInspector(props: { editor: Editor; roomId: string }) {
@@ -18,6 +21,10 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
   const openings = openingsOf(roomId, editor.index.doorsOfRoom(roomId));
   const selected = selectedTerrain(editor);
   const outside = outsideIds(room);
+  const shape = editor.selectedShape;
+  const points = editor.pointSelection.size;
+  const block = selected.length === 1 && isBlock(selected[0]!);
+  const canEditPoints = blockAsShape(editor) !== null;
   const reqs = new Map(editor.displayDoc.requirements.map((r) => [r.id, r]));
   return (
     <>
@@ -41,9 +48,14 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
         <Section title="Terrain">
           <p data-testid="terrain-selected">{terrainText(selected)}</p>
           <div class="button-row">
-            {selected.some(isSlope) && (
+            {selected.some(isShape) && (
               <button type="button" class="btn" data-testid="terrain-flip" title="Floor or ceiling (F)" onClick={() => flipSelected(editor)}>
                 Flip
+              </button>
+            )}
+            {block && (
+              <button type="button" class="btn" data-testid="block-points" disabled={!canEditPoints} onClick={() => editBlockPoints(editor)}>
+                Edit points
               </button>
             )}
             <button type="button" class="btn" data-testid="terrain-duplicate" onClick={() => placeTerrain(editor, selected, 1, 'Duplicate')}>
@@ -53,6 +65,26 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
               Delete
             </button>
           </div>
+          {block && (
+            <p class="hint">
+              {canEditPoints ? 'Edit points turns this block into a shape with points you can move.' : 'This block has a hole, or parts that only meet at a corner, so its points can’t be edited.'}
+            </p>
+          )}
+        </Section>
+      )}
+
+      {shape && (
+        <Section title={`Points (${shape.points.length})`}>
+          {points > 0 && (
+            <div class="button-row">
+              <button type="button" class="btn danger" data-testid="points-delete" disabled={shape.points.length - points < 3} onClick={() => deletePoints(editor)}>
+                Delete {points === 1 ? 'point' : `${points} points`}
+              </button>
+            </div>
+          )}
+          <p class="hint" data-testid="points-hint">
+            Drag a point to reshape, or a small dot to add one. Click a point (Shift+click for more), then press Delete to remove it. Hold {mod} to place a point off the grid.
+          </p>
         </Section>
       )}
 
@@ -76,7 +108,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
             onChange={(v) => editor.dispatch(setGrid(editor.doc, { mode: v }))}
           />
         </Row>
-        <p class="hint">Blocks, slopes and platforms always fit the tiles, in either mode.</p>
+        <p class="hint">Terrain always fits the tiles, in either mode.</p>
       </Section>
 
       <Section title={`Openings (${openings.length})`}>
@@ -100,8 +132,8 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
   );
 }
 
-/** "2 blocks, 1 slope". */
+/** "2 blocks, 1 slope". A shape with three points is called a slope. */
 function terrainText(elements: ReturnType<typeof selectedTerrain>): string {
   const n = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
-  return [n(elements.filter(isBlock).length, 'block'), n(elements.filter(isSlope).length, 'slope'), n(elements.filter(isPlatform).length, 'platform')].filter(Boolean).join(', ');
+  return [n(elements.filter(isBlock).length, 'block'), n(elements.filter((e) => isShape(e) && e.points.length === 3).length, 'slope'), n(elements.filter((e) => isShape(e) && e.points.length > 3).length, 'shape'), n(elements.filter(isPlatform).length, 'platform')].filter(Boolean).join(', ');
 }

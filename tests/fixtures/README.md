@@ -24,6 +24,11 @@ each one stands for files people already have on disk.
 - `v6-levels.omnia.json`: schema version 6 (v2 step 1): the v5 presets sample at
   8 level tiles per cell, with a level in the arena, both on the sheet and in the
   preset. Its elements are of a type no build knows, with unknown fields.
+- `v6-slopes.omnia.json`: version 6 as written by v2 step 2: the v6 levels sample
+  plus terrain on the sheet and in the preset: a block, a slope of each kind
+  (one with an unknown field) and a platform.
+- `v7-shapes.omnia.json`: schema version 7 (editable shapes): the same terrain with
+  the slopes as shapes, plus a five-point hill with an unknown field.
 - `v1-unknown-fields.omnia.json`: version 1 with extra fields at every level,
   including a part of a shape type this build does not know. All of them must
   survive opening, editing and saving.

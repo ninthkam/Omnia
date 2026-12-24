@@ -475,12 +475,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       {
         title: 'Change what you drew',
         body: [
-          'Press {tool.select}, then click a piece to move or resize it. Drag on empty space to select several, and hold [Alt] while dragging to make a copy.',
+          'Press {tool.select}, then click a piece to move it, or to resize a block or platform. Drag on empty space to select several, and hold [Alt] while dragging to make a copy.',
           '- Copy and paste work between levels, too.',
           '- {cancel} puts the tool down, then clears the selection, then goes back to the map.',
         ],
         image: '/whats-new/v2-step-2/select.png',
-        imageAlt: 'A selected slope with resize handles, and its buttons in the inspector',
+        imageAlt: 'A selected block with resize handles, and its buttons in the inspector',
       },
       {
         title: 'If the room changes shape',
@@ -490,6 +490,42 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         ],
         image: '/whats-new/v2-step-2/outside.png',
         imageAlt: 'Ground hatched in red beyond the wall of a room that was made smaller',
+      },
+    ],
+  },
+  {
+    id: 'v2-shapes',
+    title: "What's new: reshaping ground",
+    slides: [
+      {
+        title: 'Reshape a slope by its points',
+        body: [
+          'Slopes are now free shapes. Press {tool.select}, click one, and drag any of its points.',
+          '- Points land on the tile grid. Hold [Mod] while dragging to put one anywhere.',
+          '- A shape can’t cross itself: the point stops at its last good spot.',
+        ],
+        image: '/whats-new/v2-shapes/points.png',
+        imageAlt: 'A selected slope with a round point at each corner and a small dot on each edge',
+      },
+      {
+        title: 'Add and remove points',
+        body: [
+          'Drag a small dot between two points to pull out a new one. A ramp becomes a hill, a jagged ceiling or a boulder.',
+          '- To remove a point, click it and press [Delete]. A shape keeps at least three.',
+          '- [Shift]+click selects several points, to drag or nudge together.',
+        ],
+        image: '/whats-new/v2-shapes/hill.png',
+        imageAlt: 'A slope pulled into a hill with seven points, two of them selected',
+      },
+      {
+        title: 'Blocks can do it too',
+        body: [
+          'Select a block and choose Edit points in the inspector to turn it into a shape.',
+          '- Blocks with a hole in them can’t be turned into one shape.',
+          '- The eraser still takes a whole shape away. Cutting through one comes later.',
+        ],
+        image: '/whats-new/v2-shapes/block.png',
+        imageAlt: 'A block turned into a shape, with its points listed in the inspector',
       },
     ],
   },

@@ -112,17 +112,13 @@ export interface BlockElement extends LevelElement {
   rects: Rect[];
 }
 
-/** The corner of a slope's box that is solid ground: sw and se are floors, nw and ne are ceilings. */
-export type SlopeCorner = 'sw' | 'se' | 'nw' | 'ne';
-
-/** A solid right-angled triangle: half of its box, with the square corner at `solid`. */
-export interface SlopeElement extends LevelElement {
-  type: 'slope';
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  solid: SlopeCorner;
+/**
+ * Solid ground of any shape: a ring of points, in either direction, the last
+ * joined to the first. Slopes are shapes with three points.
+ */
+export interface ShapeElement extends LevelElement {
+  type: 'shape';
+  points: Vec[];
 }
 
 /** A thin platform to jump up through. `y` is the surface you stand on. */
@@ -133,7 +129,7 @@ export interface PlatformElement extends LevelElement {
   width: number;
 }
 
-export type TerrainElement = BlockElement | SlopeElement | PlatformElement;
+export type TerrainElement = BlockElement | ShapeElement | PlatformElement;
 
 /**
  * The side-view level inside a room. The room's outline is its boundary and

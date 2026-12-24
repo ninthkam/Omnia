@@ -9,7 +9,8 @@ import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
 import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
 import type { MeasureText } from '../model/items';
-import type { Door, DoorType, IconKind, NoteKind, Project, Rect, Room, Sheet } from '../model/types';
+import { isShape } from '../model/terrain';
+import type { Door, DoorType, IconKind, NoteKind, Project, Rect, Room, ShapeElement, Sheet } from '../model/types';
 import { showsInLevel } from './levelChanges';
 import { LevelIndex } from './levelIndex';
 import { SheetIndex } from './sheetIndex';
@@ -38,6 +39,8 @@ export interface DispatchOptions {
   select?: Iterable<string>;
 }
 
+const NO_POINTS: ReadonlySet<number> = new Set();
+
 /**
  * The one place the document changes. Tools and UI call `dispatch` (or the
  * preview methods during a gesture); everything else reads `displayDoc` and
@@ -60,6 +63,8 @@ export class Editor {
   private _selection: ReadonlySet<string> = new Set();
   private _partSelection: ReadonlySet<string> = new Set();
   private _elementSelection: ReadonlySet<string> = new Set();
+  /** Selected points of the one selected shape. Only good while the shape has the same number of points. */
+  private _points: { id: string; count: number; at: ReadonlySet<number> } | null = null;
   private _slopeCeiling = false;
   private levels = new LevelIndex();
   private _context: EditContext = { kind: 'map' };
@@ -483,6 +488,29 @@ export class Editor {
     const next = new Set(ids);
     if (sameSet(next, this._elementSelection)) return;
     this._elementSelection = next;
+    this._points = null;
+    this.emit();
+  }
+
+  /** The selected shape, if exactly one piece is selected and it is a shape: its points can be edited. */
+  get selectedShape(): ShapeElement | null {
+    if (this._elementSelection.size !== 1) return null;
+    const e = this.levelIndex.element(this._elementSelection.values().next().value as string);
+    return e && isShape(e) ? e : null;
+  }
+
+  /** Numbers of the selected points of the selected shape. */
+  get pointSelection(): ReadonlySet<number> {
+    const p = this._points;
+    const shape = p && this.selectedShape;
+    return shape && shape.id === p.id && shape.points.length === p.count ? p.at : NO_POINTS;
+  }
+
+  setPointSelection(at: Iterable<number>): void {
+    const shape = this.selectedShape;
+    const next = new Set(at);
+    if (!shape || (next.size === 0 && this.pointSelection.size === 0)) return;
+    this._points = next.size ? { id: shape.id, count: shape.points.length, at: next } : null;
     this.emit();
   }
 

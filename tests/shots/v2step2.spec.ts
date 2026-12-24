@@ -123,7 +123,7 @@ test('select', async ({ page }) => {
   const clip = { x: right - width, y: 0, width, height };
   await place(page, HALL.x + 25 / 4, HALL.y + 14 / 4, clip.x + 175, clip.y + height / 2 + 20, 2.6);
   await settle(page);
-  const p = await tile(page, 21, 16);
+  const p = await tile(page, 25, 15);
   await page.mouse.click(p.x, p.y);
   await shot(page, 'select', clip);
 });

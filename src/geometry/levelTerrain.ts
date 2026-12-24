@@ -1,9 +1,11 @@
 import { newId } from '../model/ids';
 import { levelOrigin } from '../model/levels';
 import { partBounds } from '../model/rooms';
-import { elementBounds, elementCentre, isBlock, isPlatform, isSlope, slopePoints } from '../model/terrain';
-import type { Level, LevelElement, Part, PlatformElement, Rect, Room, Vec } from '../model/types';
-import { areaOf, combineRects, connectedRects, EPS, shareArea } from './rectRegion';
+import { elementBounds, elementCentre, isBlock, isPlatform, isShape } from '../model/terrain';
+import type { BlockElement, Level, LevelElement, Part, PlatformElement, Rect, Room, Vec } from '../model/types';
+import { fuseRects } from './outline';
+import { polygonArea } from './polygon';
+import { areaOf, combineRects, connectedRects, EPS, lineAt, lines, shareArea } from './rectRegion';
 
 /** How terrain meets the room it is in, the eraser, and rooms being split. */
 
@@ -51,13 +53,13 @@ function coveredBy(e: LevelElement, area: readonly Rect[]): boolean {
   if (!b) return true;
   if (area.some((r) => b.x >= r.x - EPS && b.y >= r.y - EPS && b.x + b.width <= r.x + r.width + EPS && b.y + b.height <= r.y + r.height + EPS)) return true;
   if (isBlock(e)) return areaOf(combineRects(e.rects, { within: area })) >= areaOf(e.rects) - slack(b);
-  if (isSlope(e)) return area.reduce((sum, r) => sum + sharedArea(slopePoints(e), r), 0) >= (e.width * e.height) / 2 - slack(b);
+  if (isShape(e)) return area.reduce((sum, r) => sum + sharedArea(e.points, r), 0) >= polygonArea(e.points) - slack(b);
   // A platform is a line: it may run along the edge of the area.
   const spans = area.filter((r) => b.y >= r.y - EPS && b.y <= r.y + r.height + EPS).map((r) => [r.x, r.x + r.width] as const);
   return cutSpan(b.x, b.x + b.width, spans).length === 0;
 }
 
-/** Area shared by a convex shape and a box. */
+/** Area shared by a shape and a box. (Clipping a hollow shape leaves edges that run back over each other, which add nothing.) */
 export function sharedArea(points: readonly Vec[], r: Rect): number {
   let poly = [...points];
   const sides: ((p: Vec) => number)[] = [(p) => p.x - r.x, (p) => r.x + r.width - p.x, (p) => p.y - r.y, (p) => r.y + r.height - p.y];
@@ -95,7 +97,7 @@ function cutSpan(from: number, to: number, cuts: readonly (readonly [number, num
 /**
  * Cuts boxes out of terrain. Blocks lose the tiles under them (and fall into
  * separate pieces when cut through), platforms are shortened or split, and a
- * slope that is touched goes whole. Returns the same list if nothing changed.
+ * shape (a slope, for one) that is touched goes whole. Returns the same list if nothing changed.
  */
 export function eraseElements(elements: readonly LevelElement[], cuts: readonly Rect[]): readonly LevelElement[] {
   let changed = false;
@@ -137,7 +139,7 @@ function eraseOne(e: LevelElement, cuts: readonly Rect[]): LevelElement[] | null
     if (hits.length === 0) return null;
     return pieces(e, connectedRects(combineRects(e.rects, { cut: hits })).map((rects) => ({ rects })));
   }
-  if (isSlope(e)) return cuts.some((c) => sharedArea(slopePoints(e), c) > EPS) ? [] : null;
+  if (isShape(e)) return cuts.some((c) => sharedArea(e.points, c) > EPS) ? [] : null;
   if (isPlatform(e)) {
     const spans = cuts.filter((c) => e.y >= c.y - EPS && e.y < c.y + c.height - EPS).map((c) => [c.x, c.x + c.width] as const);
     const left = cutSpan(e.x, e.x + e.width, spans);
@@ -145,6 +147,31 @@ function eraseOne(e: LevelElement, cuts: readonly Rect[]): LevelElement[] | null
     return pieces(e, left.map(([a, b]): Partial<PlatformElement> => ({ x: a, width: b - a })));
   }
   return null;
+}
+
+const rings = new WeakMap<BlockElement, Vec[][]>();
+
+/** The rings of points round a block; more than one if it has holes, or parts that only meet at a corner. */
+export function blockRings(e: BlockElement): readonly Vec[][] {
+  let out = rings.get(e);
+  if (!out) {
+    // Traced on line numbers instead of positions, so rounding never splits an edge in two.
+    const xs = lines(e.rects.flatMap((r) => [r.x, r.x + r.width]));
+    const ys = lines(e.rects.flatMap((r) => [r.y, r.y + r.height]));
+    const grid = e.rects.map((r, i) => {
+      const [x, y] = [lineAt(xs, r.x), lineAt(ys, r.y)];
+      return { id: String(i), x, y, width: lineAt(xs, r.x + r.width) - x, height: lineAt(ys, r.y + r.height) - y };
+    });
+    out = fuseRects(grid).loops.map((l) => l.points.map((p) => ({ x: xs[p.x]!, y: ys[p.y]! })));
+    rings.set(e, out);
+  }
+  return out;
+}
+
+/** The points round a block as one shape, or null if one ring cannot describe it. */
+export function blockPoints(e: BlockElement): Vec[] | null {
+  const found = blockRings(e);
+  return found.length === 1 ? found[0]!.map((p) => ({ ...p })) : null;
 }
 
 /** Copies of an element with different shapes. The first keeps its id. */

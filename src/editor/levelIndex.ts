@@ -1,8 +1,9 @@
+import { polygonContains } from '../geometry/polygon';
 import { shareArea } from '../geometry/rectRegion';
 import { sharedArea } from '../geometry/levelTerrain';
 import { SpatialIndex } from '../geometry/spatialIndex';
 import { rectContains } from '../geometry/rect';
-import { elementBounds, isBlock, isPlatform, isSlope, slopePoints } from '../model/terrain';
+import { elementBounds, isBlock, isPlatform, isShape } from '../model/terrain';
 import type { Level, LevelElement, Rect, Vec } from '../model/types';
 
 /**
@@ -61,21 +62,13 @@ export class LevelIndex {
   /** The topmost element under a point. Platforms are thin, so they can be picked from `reach` away. */
   elementAt(p: Vec, reach: number): LevelElement | null {
     const near = this.elementsIn({ x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2 }).reverse();
-    return near.find(isPlatform) ?? near.find((e) => (isBlock(e) ? e.rects.some((r) => rectContains(r, p)) : isSlope(e) && inSlope(slopePoints(e), p))) ?? null;
+    return near.find(isPlatform) ?? near.find((e) => (isBlock(e) ? e.rects.some((r) => rectContains(r, p)) : isShape(e) && polygonContains(e.points, p))) ?? null;
   }
 
   /** Elements a selection box touches. */
   elementsTouching(area: Rect): LevelElement[] {
-    return this.elementsIn(area).filter((e) => (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isSlope(e) ? sharedArea(slopePoints(e), area) > 0 : true));
+    return this.elementsIn(area).filter((e) => (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(e.points, area) > 0 : true));
   }
 }
 
 const NOTHING: readonly LevelElement[] = [];
-
-/** Whether a point is inside a triangle whose corners run clockwise. */
-function inSlope(points: readonly Vec[], p: Vec): boolean {
-  return points.every((a, i) => {
-    const b = points[(i + 1) % points.length]!;
-    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0;
-  });
-}

@@ -155,6 +155,8 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
         editor.cancelPreview();
       } else if (editor.levelRoomId !== null && view && view.toolId !== 'select') {
         view.setTool('select'); // in a level: put the tool down, then the selection, then go back to the map
+      } else if (editor.pointSelection.size > 0) {
+        editor.setPointSelection([]);
       } else if (editor.elementSelection.size > 0) {
         editor.setElementSelection([]);
       } else if (editor.exitContext()) {

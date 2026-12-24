@@ -37,8 +37,17 @@ const drawn = (page: Page, room = 0): Promise<unknown[]> =>
   page.evaluate((room) => {
     const level = (window as any).__omnia.editor.doc.sheets[0].rooms[room].level;
     const n = (v: number) => Math.round((v / 8) * 1000) / 1000;
+    // Right-angled slopes read as their box and solid corner; other shapes as their points.
+    const shape = (e: any) => {
+      const xs = e.points.map((p: any) => n(p.x));
+      const ys = e.points.map((p: any) => n(p.y));
+      const [x, y, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+      const corner = e.points.findIndex((_: any, i: number) => xs.filter((v: number) => v === xs[i]).length === 2 && ys.filter((v: number) => v === ys[i]).length === 2);
+      if (e.points.length !== 3 || corner < 0) return ['shape', ...e.points.map((p: any) => [n(p.x), n(p.y)])];
+      return ['slope', x, y, w, h, (ys[corner] === y ? 'n' : 's') + (xs[corner] === x ? 'w' : 'e')];
+    };
     return (level?.elements ?? []).map((e: any) =>
-      e.type === 'block' ? ['block', ...e.rects.map((r: any) => [n(r.x), n(r.y), n(r.width), n(r.height)])] : e.type === 'slope' ? ['slope', n(e.x), n(e.y), n(e.width), n(e.height), e.solid] : [e.type, n(e.x), n(e.y), n(e.width)],
+      e.type === 'block' ? ['block', ...e.rects.map((r: any) => [n(r.x), n(r.y), n(r.width), n(r.height)])] : e.type === 'shape' ? shape(e) : [e.type, n(e.x), n(e.y), n(e.width)],
     );
   }, room);
 const depth = (page: Page) => hook(page, (o) => o.editor.undoDepth);
@@ -212,4 +221,97 @@ test('terrain survives a reload, and the map’s tool comes back after a level',
   await page.reload();
   await page.waitForFunction(() => (window as any).__omnia?.view);
   expect(await drawn(page)).toEqual([['block', [0, 14, 32, 2]]]);
+});
+
+test('a slope is reshaped by its points: drag, add on a dot, remove, off the grid with Mod', async ({ page }) => {
+  // A slope with its points at (4, 14), (12, 14) and (12, 8), on a floor.
+  const { errors } = await openHall(page, { blocks: [[[0, 14, 32, 2]]], shapes: [[[4, 14], [12, 8], [12, 14]]] });
+  const at = (col: number, row: number) => mapToPage(page, 10 * C + col * T, 10 * C + row * T);
+  const body = await at(11, 12);
+  await page.mouse.click(body.x, body.y);
+  await expect(page.getByTestId('terrain-selected')).toHaveText('1 slope');
+  // Drag the top point.
+  await drag(page, await at(12, 8), await corner(page, 10, 6));
+  expect((await drawn(page))[1]).toEqual(['shape', [4, 14], [10, 6], [12, 14]]);
+  // Drag the dot between the first two points: a new point.
+  await drag(page, await at(7, 10), await corner(page, 5, 7));
+  expect((await drawn(page))[1]).toEqual(['shape', [4, 14], [5, 7], [10, 6], [12, 14]]);
+  await expect(page.getByTestId('terrain-selected')).toHaveText('1 shape');
+  // The new point is selected; Delete takes it away again.
+  await page.keyboard.press('Delete');
+  expect((await drawn(page))[1]).toEqual(['shape', [4, 14], [10, 6], [12, 14]]);
+  // A shape keeps three points.
+  const top = await at(10, 6);
+  await page.mouse.click(top.x, top.y);
+  await expect(page.getByTestId('points-delete')).toBeDisabled();
+  await page.keyboard.press('Delete');
+  await expect(page.getByTestId('notice')).toContainText('three points');
+  // With Mod, a point goes anywhere.
+  await page.keyboard.down('ControlOrMeta');
+  await drag(page, top, await at(9.4, 6.3));
+  await page.keyboard.up('ControlOrMeta');
+  const [x, y] = ((await drawn(page))[1] as [string, ...number[][]])[2]!;
+  expect(Number.isInteger(x) || Number.isInteger(y)).toBe(false);
+  expect(Math.abs(x! - 9.4)).toBeLessThan(0.2);
+  expect(await depth(page)).toBe(4);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ControlOrMeta+z');
+  expect((await drawn(page))[1]).toEqual(['slope', 4, 8, 8, 6, 'se']);
+  expect(errors).toEqual([]);
+});
+
+test('several points move together, and a point stops before its shape would cross itself', async ({ page }) => {
+  await openHall(page, { shapes: [[[4, 12], [6, 6], [14, 6], [16, 12]]] });
+  const at = (col: number, row: number) => mapToPage(page, 10 * C + col * T, 10 * C + row * T);
+  const click = async (col: number, row: number) => {
+    const p = await at(col, row);
+    await page.mouse.click(p.x, p.y);
+  };
+  await click(10, 9);
+  await click(6, 6);
+  await page.keyboard.down('Shift');
+  await click(14, 6);
+  await page.keyboard.up('Shift');
+  await expect(page.getByTestId('points-delete')).toHaveText('Delete 2 points');
+  await drag(page, await at(6, 6), await corner(page, 7, 3));
+  expect(await drawn(page)).toEqual([['shape', [4, 12], [7, 3], [15, 3], [16, 12]]]);
+  await page.keyboard.press('ArrowDown');
+  expect(await drawn(page)).toEqual([['shape', [4, 12], [7, 4], [15, 4], [16, 12]]]);
+  // One point, dragged down through the bottom edge: it stays at the last good spot.
+  await click(10, 9);
+  await page.keyboard.press('Escape');
+  await click(10, 9);
+  const from = await at(7, 4);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  const to = await at(10, 15);
+  await page.mouse.move(to.x, to.y, { steps: 40 });
+  await page.mouse.up();
+  const points = ((await drawn(page))[0] as [string, ...number[][]]).slice(1) as number[][];
+  expect(points[1]![1]).toBeLessThan(12);
+  expect(points[1]![1]).toBeGreaterThan(9);
+  // Escape during a drag puts the point back.
+  const before = await drawn(page);
+  const corner16 = await at(16, 12);
+  await page.mouse.move(corner16.x, corner16.y);
+  await page.mouse.down();
+  await page.mouse.move(corner16.x + 60, corner16.y - 20, { steps: 4 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect(await drawn(page)).toEqual(before);
+});
+
+test('Edit points turns a block into a shape; a block with a hole says why it cannot', async ({ page }) => {
+  await openHall(page, { blocks: [[[2, 10, 6, 4]], [[12, 4, 6, 1], [12, 5, 1, 3], [17, 5, 1, 3], [12, 8, 6, 1]]] });
+  const a = await tile(page, 4, 12);
+  await page.mouse.click(a.x, a.y);
+  await page.getByTestId('block-points').click();
+  await expect(page.getByTestId('points-hint')).toBeVisible();
+  await drag(page, await mapToPage(page, 10 * C + 2 * T, 10 * C + 10 * T), await corner(page, 4, 9));
+  const [kind, ...points] = (await drawn(page))[0] as [string, ...number[][]];
+  expect(kind).toBe('shape');
+  expect(points).toHaveLength(4);
+  expect(points).toContainEqual([4, 9]);
+  const b = await tile(page, 14, 4);
+  await page.mouse.click(b.x, b.y);
+  await expect(page.getByTestId('block-points')).toBeDisabled();
 });

@@ -10,6 +10,7 @@ import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../inp
 import type { Note, Rect, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
 import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type RenderResult } from '../render/renderer';
+import type { TerrainScene } from '../render/terrain';
 import { renderLevel } from '../render/level';
 import { getTheme } from '../themes';
 import { DoorTool } from '../tools/doorTool';
@@ -560,6 +561,7 @@ export class CanvasView implements ToolHost {
         terrain: this.editor.levelIndex,
         elementSelection: this.editor.elementSelection,
         elementHandles: handles?.kind === 'element' ? handles : null,
+        shapePoints: this.shapePoints(),
       });
       this.finishFrame(t0);
       return;
@@ -599,6 +601,12 @@ export class CanvasView implements ToolHost {
     });
     this.text.layout();
     this.finishFrame(t0);
+  }
+
+  /** The points of the selected shape, for the Select tool; the dots that add one are hidden while dragging. */
+  private shapePoints(): TerrainScene['shapePoints'] {
+    const shape = this.tool.id === 'select' ? this.editor.selectedShape : null;
+    return shape && { points: shape.points, selected: this.editor.pointSelection, dots: !this.tool.active };
   }
 
   /** The tile under the pointer, for the tools that work on tiles. */

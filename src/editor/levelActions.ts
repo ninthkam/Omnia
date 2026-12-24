@@ -1,11 +1,13 @@
-import { addElements, flipSlopes, moveElements, removeElements } from '../commands/levels';
+import { addElements, flipShapes, moveElements, removeElements, replaceElement } from '../commands/levels';
+import { blockPoints } from '../geometry/levelTerrain';
+import { isSimplePolygon } from '../geometry/polygon';
 import { EPS } from '../geometry/rectRegion';
 import type { ActionId } from '../input/keymap';
 import { newId } from '../model/ids';
 import { levelOrigin, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
-import { elementBounds, isSlope, translateElement } from '../model/terrain';
-import type { LevelElement, Rect, Room } from '../model/types';
+import { elementBounds, isBlock, isShape, movePoints, removePoints, translateElement } from '../model/terrain';
+import type { LevelElement, Rect, Room, ShapeElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
 import type { Editor } from './editor';
 
@@ -27,7 +29,8 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   const busy = view?.tool.active ?? false;
   switch (id) {
     case 'edit.delete':
-      if (!busy) deleteTerrain(editor);
+      if (!busy && editor.pointSelection.size > 0) deletePoints(editor);
+      else if (!busy) deleteTerrain(editor);
       return true;
     case 'edit.selectAll':
       if (!busy) editor.setElementSelection(editor.levelIndex.pickable);
@@ -45,6 +48,11 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   const { settings } = editor.doc;
   // Arrow: one tile. Shift+Arrow: one cell of the map.
   const step = id.startsWith('nudgeCell') ? settings.grid.cellSize : tileSize(settings);
+  const shape = editor.selectedShape;
+  if (shape && editor.pointSelection.size > 0) {
+    changeShape(editor, movePoints(shape, editor.pointSelection, ux * step, uy * step), 'Nudge point', repeat);
+    return true;
+  }
   editor.dispatch(moveElements(editor.doc, sheetId, room.id, selected, ux * step, uy * step, 'Nudge'), { merge: repeat });
   return true;
 }
@@ -59,7 +67,50 @@ export function deleteTerrain(editor: Editor, label = 'Delete'): void {
   if (room) editor.dispatch(removeElements(editor.doc, editor.activeSheetId, room.id, editor.elementSelection, label));
 }
 
-/** F: flips the selected slopes; with the Slope tool, the slope being drawn and the ones after it. */
+/** Replaces the selected shape, unless that would make it cross itself. */
+function changeShape(editor: Editor, next: ShapeElement, label: string, merge = false): boolean {
+  const room = openRoom(editor);
+  const was = editor.selectedShape;
+  if (!room || !was) return false;
+  if (!isSimplePolygon(next.points) && isSimplePolygon(was.points)) {
+    editor.say('That would make the shape cross itself');
+    editor.dispatch(null);
+    return false;
+  }
+  return editor.dispatch(replaceElement(editor.doc, editor.activeSheetId, room.id, next, label), { merge });
+}
+
+/** Deletes the selected points; the shape keeps at least three. */
+export function deletePoints(editor: Editor): void {
+  const shape = editor.selectedShape;
+  const at = editor.pointSelection;
+  if (!shape || at.size === 0) return;
+  if (shape.points.length - at.size < 3) {
+    editor.say('A shape needs at least three points');
+    editor.dispatch(null);
+    return;
+  }
+  changeShape(editor, removePoints(shape, at), at.size === 1 ? 'Delete point' : 'Delete points');
+}
+
+/** The selected block as a shape, if exactly one is selected and one ring of points can describe it. */
+export function blockAsShape(editor: Editor): ShapeElement | null {
+  const [e, ...more] = selectedTerrain(editor);
+  if (!e || more.length || !isBlock(e)) return null;
+  const points = blockPoints(e);
+  if (!points) return null;
+  const { rects: _, ...rest } = e;
+  return { ...rest, type: 'shape', points };
+}
+
+/** Turns the selected block into a shape, so its points can be moved. */
+export function editBlockPoints(editor: Editor): void {
+  const room = openRoom(editor);
+  const next = blockAsShape(editor);
+  if (room && next) editor.dispatch(replaceElement(editor.doc, editor.activeSheetId, room.id, next, 'Edit points'));
+}
+
+/** F: flips the selected slopes and other shapes; with the Slope tool, the slope being drawn and the ones after it. */
 function flip(editor: Editor, view: CanvasView | null): void {
   if (view?.toolId === 'slope') {
     editor.slopeCeiling = !editor.slopeCeiling;
@@ -73,12 +124,12 @@ function flip(editor: Editor, view: CanvasView | null): void {
 export function flipSelected(editor: Editor): void {
   const room = openRoom(editor);
   if (!room) return;
-  if (!selectedTerrain(editor).some(isSlope)) {
-    editor.say('Select a slope to flip');
+  if (!selectedTerrain(editor).some(isShape)) {
+    editor.say('Select a slope or shape to flip');
     editor.dispatch(null);
     return;
   }
-  editor.dispatch(flipSlopes(editor.doc, editor.activeSheetId, room.id, editor.elementSelection));
+  editor.dispatch(flipShapes(editor.doc, editor.activeSheetId, room.id, editor.elementSelection));
 }
 
 /**

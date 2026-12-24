@@ -1,8 +1,9 @@
-import { fuseRects, type Outline } from '../geometry/outline';
-import { outsideElements } from '../geometry/levelTerrain';
+import { edgeDots } from '../geometry/pointHandles';
+import { clockwise } from '../geometry/polygon';
+import { blockRings, outsideElements } from '../geometry/levelTerrain';
 import { HANDLE_SIZE, handlePoints, type HandleId } from '../geometry/handles';
-import { isBlock, isPlatform, isSlope, slopePoints } from '../model/terrain';
-import type { BlockElement, LevelElement, PlatformElement, Rect, Vec } from '../model/types';
+import { isBlock, isPlatform, isShape } from '../model/terrain';
+import type { LevelElement, PlatformElement, Rect, Vec } from '../model/types';
 import { worldToScreen } from '../view/camera';
 import { mixColor } from './color';
 import type { LevelScene } from './level';
@@ -20,6 +21,8 @@ export interface TerrainScene {
   terrain: LevelIndex;
   elementSelection: ReadonlySet<string>;
   elementHandles: { bounds: Rect; only?: readonly HandleId[] } | null;
+  /** The points of the one selected shape, measured from the level's origin. */
+  shapePoints: { points: readonly Vec[]; selected: ReadonlySet<number>; dots: boolean } | null;
 }
 
 type Scene = LevelScene & TerrainScene;
@@ -80,6 +83,7 @@ export function drawTerrainSelection(ctx: CanvasRenderingContext2D, s: Scene): v
     ctx.lineWidth = 1.5;
     ctx.stroke(p);
   }
+  drawShapePoints(ctx, s);
   if (s.elementHandles) {
     const at = worldToScreen(s.camera, s.elementHandles.bounds);
     const r = { x: at.x, y: at.y, width: s.elementHandles.bounds.width * s.camera.zoom, height: s.elementHandles.bounds.height * s.camera.zoom };
@@ -92,6 +96,28 @@ export function drawTerrainSelection(ctx: CanvasRenderingContext2D, s: Scene): v
       ctx.strokeRect(h.x - half, h.y - half, HANDLE_SIZE, HANDLE_SIZE);
     }
   }
+}
+
+/** The points of a shape (filled when selected) and the smaller dots that add one. */
+function drawShapePoints(ctx: CanvasRenderingContext2D, s: Scene): void {
+  if (!s.shapePoints) return;
+  const { selection } = s.theme;
+  const at = s.shapePoints.points.map((v) => worldToScreen(s.camera, { x: v.x + s.origin.x, y: v.y + s.origin.y }));
+  const circle = (p: Vec, r: number, fill: string, edge: string) => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 1.5;
+    ctx.fill();
+    ctx.stroke();
+  };
+  if (s.shapePoints.dots) for (const d of edgeDots(at)) circle(d, 3, selection.color, selection.handleFill);
+  at.forEach((p, i) => {
+    const on = s.shapePoints!.selected.has(i);
+    if (on) circle(p, 7, selection.handleFill, selection.color);
+    circle(p, on ? 4 : 5, on ? selection.color : selection.handleFill, selection.color);
+  });
 }
 
 /** The tile a tool would act on. */
@@ -120,7 +146,7 @@ function groundPath(ctx: CanvasRenderingContext2D, s: LevelScene, elements: read
         const b = toScreen(s, { ...r, x: r.x + s.origin.x, y: r.y + s.origin.y });
         p.rect(b.x, b.y, b.width, b.height);
       }
-    } else if (isSlope(e)) addPolygon(p, s, slopePoints(e));
+    } else if (isShape(e)) addPolygon(p, s, clockwise(e.points));
   }
   return p;
 }
@@ -173,14 +199,10 @@ function drawHatch(ctx: CanvasRenderingContext2D, s: LevelScene, color: string):
   ctx.globalAlpha = 1;
 }
 
-const outlines = new WeakMap<BlockElement, Outline>();
-
 function addOutlineOf(p: Path2D, s: LevelScene, e: LevelElement): void {
   if (isBlock(e)) {
-    let o = outlines.get(e);
-    if (!o) outlines.set(e, (o = fuseRects(e.rects.map((r, i) => ({ id: String(i), ...r })))));
-    for (const loop of o.loops) addPolygon(p, s, loop.points);
-  } else if (isSlope(e)) addPolygon(p, s, slopePoints(e));
+    for (const ring of blockRings(e)) addPolygon(p, s, ring);
+  } else if (isShape(e)) addPolygon(p, s, e.points);
   else if (isPlatform(e)) {
     const r = platformRect(s, e);
     p.rect(r.x, r.y, r.width, r.height);

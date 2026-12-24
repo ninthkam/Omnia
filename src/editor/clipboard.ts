@@ -1,5 +1,5 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
-import { doorDefaults, iconDefaults, noteDefaults, roomDefaults } from '../storage/migrate';
+import { doorDefaults, elementDefaults, iconDefaults, noteDefaults, roomDefaults } from '../storage/migrate';
 import { isTerrain } from '../model/terrain';
 import type { Door, Group, Icon, LevelElement, Note, Room } from '../model/types';
 
@@ -61,7 +61,10 @@ export function serializeTerrain(terrain: readonly LevelElement[]): string {
 export function parseTerrain(text: string): LevelElement[] | null {
   const terrain = readPayload(text)?.terrain;
   if (!Array.isArray(terrain)) return null;
-  const known = terrain.filter((e): e is LevelElement => !!e && typeof e === 'object' && typeof e.id === 'string' && isTerrain(e));
+  const known = terrain
+    .filter((e) => !!e && typeof e === 'object' && typeof e.id === 'string')
+    .map((e) => elementDefaults(e as unknown as Record<string, unknown>) as unknown as LevelElement)
+    .filter(isTerrain);
   return known.length ? known : null;
 }
 

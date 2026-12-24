@@ -51,7 +51,7 @@ async function fillLevel(page: Page) {
         const x = col * 4 * t;
         const y = row * 6 * t;
         const key = `${row}-${col}`;
-        if ((row + col) % 4 === 0) elements.push({ id: `s${key}`, type: 'slope', x, y, width: 3 * t, height: 2 * t, solid: 'se' });
+        if ((row + col) % 4 === 0) elements.push({ id: `s${key}`, type: 'shape', points: [{ x: x + 3 * t, y: y + 2 * t }, { x, y: y + 2 * t }, { x: x + 3 * t, y }] });
         else if ((row + col) % 4 === 1) elements.push({ id: `p${key}`, type: 'platform', x, y, width: 3 * t });
         else elements.push({ id: `b${key}`, type: 'block', rects: [{ x, y, width: 3 * t, height: 2 * t }, { x, y: y + 2 * t, width: t, height: t }] });
       }
@@ -120,4 +120,57 @@ test('a level with 4,000 pieces, all in view: panning, painting and erasing are 
   await page.evaluate(() => (window as any).__omnia.view.setTool('eraser'));
   results.push(await run('4,000 pieces, erase', () => strokeFrames(page, false)));
   results.forEach(check);
+});
+
+test('a level with 4,000 pieces: dragging a point of a 200-point shape is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const points = Array.from({ length: 200 }, (_, i) => {
+      const a = (i / 200) * Math.PI * 2;
+      const r = i % 2 ? 700 : 600;
+      return { x: 1600 + Math.cos(a) * r, y: 960 + Math.sin(a) * r };
+    });
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: [...r.level.elements, { id: 'star', type: 'shape', points }] } } : r));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.setTool('select');
+    editor.setElementSelection(['star']);
+  });
+  await settle(page);
+  await startFrames(page);
+  const moved = await page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const { editor, view } = (window as any).__omnia;
+        const c = view.canvas as HTMLCanvasElement;
+        const box = c.getBoundingClientRect();
+        const level = editor.index.room(editor.levelRoomId).level;
+        const p = editor.selectedShape.points[0];
+        const at = view.toScreenRect({ x: level.x + p.x, y: level.y + p.y, width: 0, height: 0 });
+        const send = (type: string, dx: number, dy: number) =>
+          c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, buttons: 1, clientX: box.left + at.x + dx, clientY: box.top + at.y + dy }));
+        c.setPointerCapture = () => {};
+        c.hasPointerCapture = () => false;
+        send('pointerdown', 0, 0);
+        let i = 0;
+        const tick = () => {
+          if (++i < 150) {
+            send('pointermove', 5 + i / 3, 0); // straight out from the middle, so it never crosses
+            requestAnimationFrame(tick);
+          } else {
+            send('pointerup', 55, 0);
+            resolve(editor.selectedShape.points[0].x > p.x + 8);
+          }
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  const r = await stopFrames(page);
+  report('4,000 pieces, drag a point', r);
+  expect(moved).toBe(true);
+  check(r);
 });

@@ -1,6 +1,6 @@
 import { eraseElements, outsideElements } from '../geometry/levelTerrain';
 import { levelOrigin } from '../model/levels';
-import { flipSlope, isSlope, translateElement } from '../model/terrain';
+import { flipShape, isShape, translateElement } from '../model/terrain';
 import type { Level, LevelElement, Project, Rect, Room } from '../model/types';
 import type { Command } from './command';
 import { replaceRooms } from './rooms';
@@ -50,9 +50,9 @@ export function replaceElement(doc: Project, sheetId: string, roomId: string, ne
   return editSome(doc, sheetId, roomId, label, (e) => (e.id === next.id ? next : e));
 }
 
-/** Turns sloped floors into sloped ceilings and back; anything else in `ids` is left alone. */
-export function flipSlopes(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>): Command | null {
-  return editSome(doc, sheetId, roomId, 'Flip slope', (e) => (ids.has(e.id) && isSlope(e) ? flipSlope(e) : e));
+/** Turns shapes half round, so sloped floors become sloped ceilings and back; anything else in `ids` is left alone. */
+export function flipShapes(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>): Command | null {
+  return editSome(doc, sheetId, roomId, 'Flip', (e) => (ids.has(e.id) && isShape(e) ? flipShape(e) : e));
 }
 
 export function eraseTerrain(doc: Project, sheetId: string, roomId: string, cuts: readonly Rect[]): Command | null {

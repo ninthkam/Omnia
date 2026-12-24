@@ -1,18 +1,20 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { addElements, eraseTerrain, flipSlopes, moveElements, outsideIds, removeElements, replaceElement } from '../../src/commands/levels';
+import { addElements, eraseTerrain, flipShapes, moveElements, outsideIds, removeElements, replaceElement } from '../../src/commands/levels';
 import { detachParts, mergeRooms, removeParts, setPartRect } from '../../src/commands/parts';
 import { addRooms, moveRooms } from '../../src/commands/rooms';
 import { setTilesPerCell } from '../../src/commands/settings';
 import { runAction } from '../../src/editor/actions';
 import { parseClip, parseTerrain, serializeClip, serializeTerrain } from '../../src/editor/clipboard';
 import { Editor } from '../../src/editor/editor';
-import { placeTerrain, selectedTerrain } from '../../src/editor/levelActions';
-import { eraseElements, sharedArea } from '../../src/geometry/levelTerrain';
+import { editBlockPoints, placeTerrain, selectedTerrain } from '../../src/editor/levelActions';
+import { clockwise, isSimplePolygon, polygonArea, polygonCentre, polygonContains } from '../../src/geometry/polygon';
+import { blockPoints, eraseElements, sharedArea } from '../../src/geometry/levelTerrain';
 import { areaOf, combineRects, connectedRects, shareArea } from '../../src/geometry/rectRegion';
 import { createProject } from '../../src/model/project';
 import { createRoom } from '../../src/model/rooms';
-import { elementBounds, flipSlope, slopeBetween, slopePoints } from '../../src/model/terrain';
-import type { BlockElement, LevelElement, PlatformElement, Rect, Room, SlopeElement } from '../../src/model/types';
+import { elementBounds, flipShape, insertPoint, isShape, movePoints, slopeBetween } from '../../src/model/terrain';
+import type { BlockElement, LevelElement, PlatformElement, Rect, Room, ShapeElement, Vec } from '../../src/model/types';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 import { TileStroke } from '../../src/tools/level/tiles';
 import { unseenWhatsNew, V2_WHATS_NEW, WHATS_NEW } from '../../src/tutorial/whatsNew';
@@ -22,7 +24,15 @@ const T = 8;
 const cells = (x: number, y: number, w: number, h: number): Rect => ({ x: x * C, y: y * C, width: w * C, height: h * C });
 const tiles = (x: number, y: number, w: number, h: number): Rect => ({ x: x * T, y: y * T, width: w * T, height: h * T });
 const block = (id: string, ...rects: [number, number, number, number][]): BlockElement => ({ id, type: 'block', rects: rects.map((r) => tiles(...r)) });
-const slope = (id: string, x: number, y: number, w: number, h: number, solid: SlopeElement['solid']): SlopeElement => ({ id, type: 'slope', ...tiles(x, y, w, h), solid });
+type Corner = 'sw' | 'se' | 'nw' | 'ne';
+/** A slope filling half of a box, with its square corner at `solid`. */
+const slope = (id: string, x: number, y: number, w: number, h: number, solid: Corner): ShapeElement => {
+  const [nw, ne, se, sw] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] as [number, number][];
+  return shape(id, ...({ sw: [sw, nw, se], se: [se, sw, ne], nw: [nw, ne, sw], ne: [ne, se, nw] }[solid] as [number, number][]));
+};
+const shape = (id: string, ...points: [number, number][]): ShapeElement => ({ id, type: 'shape', points: points.map(([x, y]) => ({ x: x * T, y: y * T })) });
+/** Points as a set, for shapes whose ring may start anywhere. */
+const ring = (e: LevelElement | undefined) => (e as ShapeElement).points.map((p) => `${p.x / T},${p.y / T}`).sort();
 const platform = (id: string, x: number, y: number, w: number): PlatformElement => ({ id, type: 'platform', x: x * T, y: y * T, width: w * T });
 
 /** A hall of 24 × 16 tiles (6 × 4 cells at 2,2) with a side room on its right. */
@@ -86,24 +96,182 @@ describe('areas made of boxes', () => {
 });
 
 describe('slopes', () => {
+  const made = (a: [number, number], b: [number, number], ceiling: boolean) =>
+    ring({ id: 's', ...slopeBetween({ x: a[0] * T, y: a[1] * T }, { x: b[0] * T, y: b[1] * T }, ceiling) } as ShapeElement);
+
   it('are solid under the line, whichever way they are drawn, or above it for a ceiling', () => {
-    const [low, high] = [{ x: 0, y: 40 }, { x: 80, y: 0 }];
-    expect(slopeBetween(low, high, false)).toMatchObject({ x: 0, y: 0, width: 80, height: 40, solid: 'se' });
-    expect(slopeBetween(high, low, false).solid).toBe('se');
-    expect(slopeBetween({ x: 80, y: 40 }, { x: 0, y: 0 }, false).solid).toBe('sw');
-    expect(slopeBetween(low, high, true).solid).toBe('nw');
-    expect(slopeBetween({ x: 80, y: 40 }, { x: 0, y: 0 }, true).solid).toBe('ne');
+    expect(made([0, 5], [10, 0], false)).toEqual(ring(slope('s', 0, 0, 10, 5, 'se')));
+    expect(made([10, 0], [0, 5], false)).toEqual(ring(slope('s', 0, 0, 10, 5, 'se')));
+    expect(made([10, 5], [0, 0], false)).toEqual(ring(slope('s', 0, 0, 10, 5, 'sw')));
+    expect(made([0, 5], [10, 0], true)).toEqual(ring(slope('s', 0, 0, 10, 5, 'nw')));
+    expect(made([10, 5], [0, 0], true)).toEqual(ring(slope('s', 0, 0, 10, 5, 'ne')));
   });
 
-  it('flip about the same line, and back; corners always run clockwise', () => {
+  it('flip about the same line, and back', () => {
     for (const solid of ['sw', 'se', 'nw', 'ne'] as const) {
-      const s = slope('s', 0, 0, 4, 2, solid);
-      expect(flipSlope(flipSlope(s))).toEqual(s);
-      const half = sharedArea(slopePoints(s), tiles(0, 0, 4, 2));
-      expect(half + sharedArea(slopePoints(flipSlope(s)), tiles(0, 0, 4, 2))).toBeCloseTo(4 * 2 * T * T);
-      const [a, b, c] = slopePoints(s);
-      expect((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)).toBeGreaterThan(0);
+      const s = slope('s', 3, 1, 4, 2, solid);
+      expect(flipShape(flipShape(s))).toEqual(s);
+      expect(ring(flipShape(s))).toEqual(ring(slope('s', 3, 1, 4, 2, ({ sw: 'ne', se: 'nw', nw: 'se', ne: 'sw' } as const)[solid])));
     }
+  });
+});
+
+describe('shapes', () => {
+  const pts = (...list: [number, number][]): Vec[] => list.map(([x, y]) => ({ x, y }));
+  /** A wide U: solid at both sides and along the bottom. */
+  const cup = pts([0, 0], [2, 0], [2, 4], [6, 4], [6, 0], [8, 0], [8, 6], [0, 6]);
+
+  it('know their area, middle, inside and direction', () => {
+    expect(polygonArea(cup)).toBe(8 * 6 - 4 * 4);
+    expect(polygonCentre(pts([0, 0], [6, 0], [0, 3]))).toEqual({ x: 2, y: 1 });
+    expect(polygonCentre(cup).x).toBeCloseTo(4);
+    expect([polygonContains(cup, { x: 1, y: 1 }), polygonContains(cup, { x: 4, y: 2 }), polygonContains(cup, { x: 4, y: 5 })]).toEqual([true, false, true]);
+    expect(clockwise(cup)).toBe(cup);
+    expect(clockwise([...cup].reverse())).toEqual(cup);
+  });
+
+  it('share the right area with a box, also when they are hollow', () => {
+    expect(sharedArea(cup, { x: 2, y: 0, width: 4, height: 4 })).toBeCloseTo(0);
+    expect(sharedArea(cup, { x: 1, y: 1, width: 6, height: 2 })).toBeCloseTo(4);
+    expect(sharedArea([...cup].reverse(), { x: -1, y: -1, width: 20, height: 20 })).toBeCloseTo(32);
+  });
+
+  it('are proper only when no edge crosses, touches or folds back', () => {
+    expect(isSimplePolygon(cup)).toBe(true);
+    expect(isSimplePolygon(pts([0, 0], [2, 0], [4, 0], [4, 4]))).toBe(true); // a point along a straight edge is fine
+    expect(isSimplePolygon(pts([0, 0], [4, 4], [4, 0], [0, 4]))).toBe(false); // crosses
+    expect(isSimplePolygon(pts([0, 0], [4, 0], [2, 0]))).toBe(false); // flat
+    expect(isSimplePolygon(pts([0, 0], [6, 0], [3, 0], [3, 4]))).toBe(false); // folds back
+    expect(isSimplePolygon(pts([0, 0], [8, 0], [8, 4], [4, 0], [0, 4]))).toBe(false); // a corner touches another edge
+    expect(isSimplePolygon(pts([0, 0], [0, 0], [4, 0], [4, 4]))).toBe(false); // two points in one place
+  });
+
+  it('a block becomes a shape with the same area, unless it has a hole', () => {
+    const l = block('l', [0, 0, 6, 1], [0, 1, 2, 3]);
+    expect(blockPoints(l)).toHaveLength(6);
+    expect(polygonArea(blockPoints(l)!)).toBe(12 * T * T);
+    expect(blockPoints(block('ring', [0, 0, 3, 1], [0, 1, 1, 1], [2, 1, 1, 1], [0, 2, 3, 1]))).toBeNull();
+    expect(blockPoints(block('corner', [0, 0, 1, 1], [1, 1, 1, 1]))).toBeNull();
+    // Thirds of a cell do not add up exactly; the block is still four corners.
+    const t = C / 3;
+    const thirds: BlockElement = { id: 't', type: 'block', rects: [0, 1, 2, 3, 4].map((i) => ({ x: 0.1 + i * t, y: i * 1e-13, width: t, height: t })) };
+    expect(blockPoints(thirds)).toHaveLength(4);
+  });
+
+  it('erasing takes them whole, only where they are solid; what is outside is judged by the real shape', () => {
+    const big = shape('u', [0, 0], [4, 0], [4, 8], [12, 8], [12, 0], [16, 0], [16, 12], [0, 12]);
+    expect(eraseElements([big], [tiles(5, 0, 6, 7)])).toEqual([big]);
+    expect(eraseElements([big], [tiles(5, 8, 1, 1)])).toEqual([]);
+    const { room } = setup(big);
+    expect(outsideIds(room())).toEqual([]);
+    const { room: other } = setup(shape('u', [20, 0], [26, 0], [20, 8]));
+    expect(outsideIds(other())).toEqual(['u']);
+  });
+});
+
+describe('editing points', () => {
+  const open = (...elements: LevelElement[]) => {
+    const s = setup(...elements);
+    s.editor.openLevel(s.hall.id);
+    s.editor.setElementSelection([elements[0]!.id]);
+    return s;
+  };
+
+  it('points can be moved, added and removed without touching the others', () => {
+    const s = slope('s', 0, 0, 4, 4, 'se');
+    const moved = movePoints(s, new Set([1]), T, 0);
+    expect(moved.points[1]).toEqual({ x: T, y: 4 * T });
+    expect([moved.points[0], moved.points[2]]).toEqual([s.points[0], s.points[2]]);
+    expect(insertPoint(s, 2, { x: 9, y: 9 }).points).toEqual([...s.points, { x: 9, y: 9 }]);
+    expect(insertPoint(s, 0, { x: 9, y: 9 }).points[1]).toEqual({ x: 9, y: 9 });
+  });
+
+  it('Delete removes the selected points as one undo step, and keeps at least three', () => {
+    const { editor, drawn } = open(shape('a', [0, 4], [2, 0], [6, 0], [8, 4]));
+    const before = editor.doc;
+    editor.setPointSelection([1]);
+    runAction('edit.delete', editor, null);
+    expect(ring(drawn()[0])).toEqual(ring(shape('a', [0, 4], [6, 0], [8, 4])));
+    expect(editor.pointSelection.size).toBe(0);
+    editor.setPointSelection([0]);
+    runAction('edit.delete', editor, null);
+    expect(editor.notice).toMatch(/three points/);
+    expect(drawn()).toHaveLength(1);
+    editor.undo();
+    expect(editor.doc).toEqual(before);
+  });
+
+  it('arrows move the selected points; a move that would cross is refused', () => {
+    const { editor, drawn } = open(shape('a', [0, 4], [2, 0], [6, 0], [8, 4]));
+    editor.setPointSelection([1, 2]);
+    runAction('nudge.down', editor, null);
+    runAction('nudge.down', editor, null, true);
+    expect(ring(drawn()[0])).toEqual(ring(shape('a', [0, 4], [2, 2], [6, 2], [8, 4])));
+    expect([...editor.pointSelection]).toEqual([1, 2]);
+    editor.setPointSelection([1]);
+    const doc = editor.doc;
+    runAction('nudgeCell.right', editor, null); // onto its neighbour
+    expect(editor.doc).toBe(doc);
+    expect(editor.notice).toMatch(/cross itself/);
+    editor.undo();
+    expect(ring(drawn()[0])).toEqual(ring(shape('a', [0, 4], [2, 0], [6, 0], [8, 4])));
+  });
+
+  it('Esc lets go of the points, then the shape; another selection lets go too', () => {
+    const { editor } = open(slope('s', 0, 0, 4, 4, 'se'), block('b', [10, 0, 2, 2]));
+    editor.setPointSelection([0]);
+    runAction('cancel', editor, null);
+    expect([editor.pointSelection.size, editor.elementSelection.size]).toEqual([0, 1]);
+    editor.setPointSelection([0]);
+    editor.setElementSelection(['s', 'b']);
+    expect(editor.pointSelection.size).toBe(0);
+    expect(editor.selectedShape).toBeNull();
+    editor.setElementSelection(['b']);
+    editor.setPointSelection([0]); // a block has no points
+    expect(editor.pointSelection.size).toBe(0);
+  });
+
+  it('Edit points turns a block into a shape in one undo step, and stays selected', () => {
+    const { editor, drawn } = open({ ...block('b', [0, 0, 6, 1], [0, 1, 2, 3]), later: 1 } as BlockElement);
+    const before = editor.doc;
+    editBlockPoints(editor);
+    expect(drawn()[0]).toMatchObject({ id: 'b', type: 'shape', later: 1 });
+    expect(drawn()[0]).not.toHaveProperty('rects');
+    expect(editor.selectedShape?.points).toHaveLength(6);
+    editor.undo();
+    expect(editor.doc).toEqual(before);
+  });
+});
+
+describe('slopes in files from before shapes', () => {
+  const file = readFileSync(new URL('../fixtures/v6-slopes.omnia.json', import.meta.url), 'utf8');
+  const expected = [slope('se', 2, 8, 6, 4, 'se'), slope('sw', 8, 8, 4, 4, 'sw'), slope('nw', 0, 0, 5, 3, 'nw'), slope('ne', 11, 0, 5, 3, 'ne')];
+
+  it('become shapes in the same place, on sheets and in presets; everything else is untouched', () => {
+    const doc = parseProject(file);
+    const old = JSON.parse(file);
+    const presetRoom = doc.presets[0]!.rooms.find((r) => r.level)!;
+    for (const level of [doc.sheets[0]!.rooms[0]!.level!, presetRoom.level!]) {
+      const shapes = level.elements.filter(isShape);
+      expect(shapes.map(ring)).toEqual(expected.map(ring));
+      expect(shapes[0]).toMatchObject({ futureSlopeField: 'kept' });
+      expect(shapes[0]).not.toHaveProperty('solid');
+    }
+    const others = (list: { type: string }[]) => list.filter((e) => e.type !== 'slope' && e.type !== 'shape');
+    expect(others(doc.sheets[0]!.rooms[0]!.level!.elements)).toEqual(others(old.sheets[0].rooms[0].level.elements));
+  });
+
+  it('a damaged slope is kept as it is', () => {
+    const old = JSON.parse(file);
+    const broken = { id: 'x', type: 'slope', x: 0, y: 'low', width: 8, height: 8, solid: 'se' };
+    old.sheets[0].rooms[0].level.elements = [broken, { ...broken, y: 0, solid: 'up' }];
+    expect(parseProject(JSON.stringify(old)).sheets[0]!.rooms[0]!.level!.elements).toEqual(old.sheets[0].rooms[0].level.elements);
+  });
+
+  it('terrain copied from the older build still pastes', () => {
+    const clip = JSON.parse(serializeTerrain([])) as Record<string, unknown>;
+    const text = JSON.stringify({ ...clip, schemaVersion: 6, terrain: [{ id: 's', type: 'slope', ...tiles(2, 8, 6, 4), solid: 'se' }] });
+    expect(ring(parseTerrain(text)![0])).toEqual(ring(expected[0]));
   });
 });
 
@@ -122,12 +290,12 @@ describe('terrain commands', () => {
     roundTrip(editor, () => editor.dispatch(moveElements(editor.doc, sheetId, hall.id, new Set(['s', 'p']), T, -T)));
     expect(drawn()[0]).toBe(a);
     expect(drawn().slice(1)).toEqual([slope('s', 5, 3, 4, 2, 'se'), platform('p', 1, 7, 3)]);
-    roundTrip(editor, () => editor.dispatch(flipSlopes(editor.doc, sheetId, hall.id, new Set(['a', 's']))));
-    expect(drawn()[1]).toEqual(slope('s', 5, 3, 4, 2, 'nw'));
+    roundTrip(editor, () => editor.dispatch(flipShapes(editor.doc, sheetId, hall.id, new Set(['a', 's']))));
+    expect(ring(drawn()[1])).toEqual(ring(slope('s', 5, 3, 4, 2, 'nw')));
     roundTrip(editor, () => editor.dispatch(replaceElement(editor.doc, sheetId, hall.id, block('a', [0, 0, 5, 5]), 'Resize')));
     const depth = editor.undoDepth;
     editor.dispatch(moveElements(editor.doc, sheetId, hall.id, new Set(['nothing']), T, T));
-    editor.dispatch(flipSlopes(editor.doc, sheetId, hall.id, new Set(['a'])));
+    editor.dispatch(flipShapes(editor.doc, sheetId, hall.id, new Set(['a'])));
     expect(editor.undoDepth).toBe(depth);
   });
 
@@ -256,7 +424,7 @@ describe('merging and splitting rooms', () => {
     const out = detachParts(editor.doc, sheetId, hall.id, [side.parts[0]!.id])!;
     roundTrip(editor, () => editor.dispatch(out.command));
     expect(world(room())).toEqual([['block', 8, 22, 24, 2], ['platform', 26, 16, 8, 0]]);
-    expect(world(room(out.newRoomId))).toEqual([['block', 32, 22, 16, 2], ['platform', 30, 12, 8, 0], ['slope', 34, 18, 4, 4]]);
+    expect(world(room(out.newRoomId))).toEqual([['block', 32, 22, 16, 2], ['platform', 30, 12, 8, 0], ['shape', 34, 18, 4, 4]]);
     const ids = [...room().level!.elements, ...room(out.newRoomId).level!.elements].map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     // Merging them again puts the floor back together.
@@ -328,7 +496,7 @@ describe('editing in an open level', () => {
     expect(editor.notice).toMatch(/slope/);
     editor.setElementSelection(['a', 's']);
     runAction('terrain.flip', editor, null);
-    expect(drawn()[1]).toMatchObject({ solid: 'nw' });
+    expect(ring(drawn()[1])).toEqual(ring(slope('s', 4, 4, 4, 2, 'nw')));
   });
 
   it('terrain pastes at the same place in another level, and is brought inside a smaller room', () => {
