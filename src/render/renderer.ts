@@ -187,7 +187,10 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
 
 // -------------------------------------------------------------------- grid --
 
-function drawGrid(ctx: CanvasRenderingContext2D, s: Scene, area: Rect): void {
+/** What drawing a grid needs (a level draws one of its own, in tiles). */
+export type GridScene = Pick<Scene, 'grid' | 'theme' | 'camera' | 'dpr'>;
+
+export function drawGrid(ctx: CanvasRenderingContext2D, s: GridScene, area: Rect): void {
   const { grid, theme, camera } = s;
   const opacity = grid.opacity ?? theme.grid.opacity;
   const color = grid.color ?? theme.grid.color;
@@ -214,7 +217,7 @@ function crisp(v: number, dpr: number, lineWidth: number): number {
   return (Math.round(v * dpr - offset) + offset) / dpr;
 }
 
-function drawLineLevel(ctx: CanvasRenderingContext2D, s: Scene, area: Rect, level: GridLevel): void {
+function drawLineLevel(ctx: CanvasRenderingContext2D, s: GridScene, area: Rect, level: GridLevel): void {
   const { camera, dpr } = s;
   const lw = level.major ? 1 : 1 / dpr;
   const sp = level.spacing;
@@ -242,7 +245,7 @@ function drawLineLevel(ctx: CanvasRenderingContext2D, s: Scene, area: Rect, leve
   ctx.stroke();
 }
 
-function drawDotLevel(ctx: CanvasRenderingContext2D, s: Scene, area: Rect, level: GridLevel): void {
+function drawDotLevel(ctx: CanvasRenderingContext2D, s: GridScene, area: Rect, level: GridLevel): void {
   const { camera, dpr } = s;
   const size = (level.major ? 2.5 : 1.5) * Math.max(1, dpr / 2);
   const half = size / 2;
@@ -401,7 +404,7 @@ function drawMarquee(ctx: CanvasRenderingContext2D, s: Scene, r: Rect): void {
 
 // ------------------------------------------------------------- snap marker --
 
-function drawSnapMarker(ctx: CanvasRenderingContext2D, s: Scene, world: Vec): void {
+export function drawSnapMarker(ctx: CanvasRenderingContext2D, s: Pick<Scene, 'theme' | 'camera' | 'dpr'>, world: Vec): void {
   const p = worldToScreen(s.camera, world);
   const x = crisp(p.x, s.dpr, 1);
   const y = crisp(p.y, s.dpr, 1);
@@ -421,7 +424,7 @@ function drawSnapMarker(ctx: CanvasRenderingContext2D, s: Scene, world: Vec): vo
 
 // ---------------------------------------------------------------- helpers --
 
-function intersect(a: Rect, b: Rect): Rect | null {
+export function intersect(a: Rect, b: Rect): Rect | null {
   const x = Math.max(a.x, b.x);
   const y = Math.max(a.y, b.y);
   const r = Math.min(a.x + a.width, b.x + b.width);

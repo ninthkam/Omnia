@@ -71,6 +71,24 @@ export interface Theme {
    * passages a faint dotted line.
    */
   door: { color: string; thickness: number; glyph: number; secretOpacity: number };
+  /**
+   * An open level: thick walls round a clear surface, with the rooms around
+   * it faded back. Sizes are in screen pixels.
+   */
+  level: {
+    wallWidth: number;
+    /** Strength of the room's colour behind the level. */
+    fillOpacity: number;
+    /** How far everything outside the room fades into the background (1 hides it). */
+    outsideFade: number;
+    /** The room's icons, shown as faint markers no larger than `markerMaxPx`. */
+    markerOpacity: number;
+    markerMaxPx: number;
+    /** Door marks in the openings. */
+    doorThickness: number;
+    doorGlyph: number;
+    labelSize: number;
+  };
   /** The selection box (marquee). */
   marquee: { stroke: string; fill: string };
   /**

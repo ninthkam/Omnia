@@ -5,6 +5,7 @@ import type { ProjectSession } from '../editor/projectSession';
 import { LATEST_WHATS_NEW } from '../tutorial/whatsNew';
 import { CanvasView } from '../view/canvasView';
 import { Inspector } from './Inspector';
+import { LevelBar } from './LevelBar';
 import { LayersPanel } from './LayersPanel';
 import { Outliner } from './Outliner';
 import { StatusBar } from './StatusBar';
@@ -17,6 +18,7 @@ import { OtherTabWarning } from './OtherTabWarning';
 import type { TabPresence } from '../storage/tabPresence';
 import { IconToolBar, TextToolBar } from './ItemToolBars';
 import { Toolbar, type HelpChoice } from './Toolbar';
+import { useLevelRoom } from './useLevelRoom';
 import { useSubscribe } from './useSubscribe';
 import { Tour, WhatsNew } from './WhatsNew';
 import { StartScreen, startScreen } from './StartScreen';
@@ -33,6 +35,9 @@ export function App(props: {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useSubscribe(props.prefs);
   const { leftPanel, rightPanel, presetsOpen } = props.prefs.get();
+  // While a level is open, everything that acts on the map is put away.
+  const levelRoom = useLevelRoom(props.editor);
+  const showLeft = leftPanel && levelRoom === null;
   const [view, setView] = useState<CanvasView | null>(null);
   // Each time Omnia opens, the start screen (splash, then menu) comes first
   // (tests turn it off). The tour opens by itself the first time the map is
@@ -64,9 +69,9 @@ export function App(props: {
   }, []);
 
   return (
-    <div class={`app ${leftPanel ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'}`}>
+    <div class={`app ${showLeft ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'}`}>
       <Toolbar editor={props.editor} view={view} prefs={props.prefs} session={props.session} onHelp={setPopup} />
-      {leftPanel && (
+      {showLeft && (
         <aside class="side-panel" aria-label="Layers and outliner">
           <LayersPanel editor={props.editor} />
           <Outliner editor={props.editor} view={view} />
@@ -74,20 +79,28 @@ export function App(props: {
       )}
       <main class="stage">
         <canvas ref={canvasRef} class="map-canvas" tabIndex={0} aria-label="Map canvas" data-testid="canvas" />
-        <DoorToolBar editor={props.editor} view={view} />
-        <IconToolBar editor={props.editor} view={view} />
-        <TextToolBar editor={props.editor} view={view} />
-        <MinimapPanel view={view} prefs={props.prefs} />
+        {levelRoom === null ? (
+          <>
+            <DoorToolBar editor={props.editor} view={view} />
+            <IconToolBar editor={props.editor} view={view} />
+            <TextToolBar editor={props.editor} view={view} />
+            <MinimapPanel view={view} prefs={props.prefs} />
+          </>
+        ) : (
+          <LevelBar editor={props.editor} view={view} roomId={levelRoom} />
+        )}
         {props.presence && <OtherTabWarning presence={props.presence} />}
-        <button
-          type="button"
-          class="panel-toggle left"
-          data-testid="toggle-left"
-          title={leftPanel ? 'Hide layers and outliner' : 'Show layers and outliner'}
-          onClick={() => props.prefs.set({ leftPanel: !leftPanel })}
-        >
-          {leftPanel ? '‹' : '›'}
-        </button>
+        {levelRoom === null && (
+          <button
+            type="button"
+            class="panel-toggle left"
+            data-testid="toggle-left"
+            title={leftPanel ? 'Hide layers and outliner' : 'Show layers and outliner'}
+            onClick={() => props.prefs.set({ leftPanel: !leftPanel })}
+          >
+            {leftPanel ? '‹' : '›'}
+          </button>
+        )}
         <button
           type="button"
           class="panel-toggle right"
@@ -99,8 +112,8 @@ export function App(props: {
         </button>
       </main>
       <div class="bottom-bar">
-        {presetsOpen && <PresetsDrawer editor={props.editor} view={view} />}
-        <SheetTabs editor={props.editor} prefs={props.prefs} />
+        {levelRoom === null && presetsOpen && <PresetsDrawer editor={props.editor} view={view} />}
+        {levelRoom === null && <SheetTabs editor={props.editor} prefs={props.prefs} />}
       </div>
       {rightPanel && <Inspector editor={props.editor} prefs={props.prefs} view={view} />}
       <StatusBar editor={props.editor} view={view} />

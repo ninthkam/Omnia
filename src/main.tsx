@@ -4,8 +4,8 @@ import { Editor } from './editor/editor';
 import { PrefsStore } from './editor/prefs';
 import { parseClip, serializeClip } from './editor/clipboard';
 import { placeCopies } from './editor/paste';
-import { DEFAULT_KEYMAP, matchAction, REPEATING_ACTIONS } from './input/keymap';
-import { IS_MAC, isTypingTarget } from './input/platform';
+import { DEFAULT_KEYMAP, LEVEL_ACTIONS, matchAction, REPEATING_ACTIONS } from './input/keymap';
+import { IS_MAC, isTypingTarget, isPressable } from './input/platform';
 import { App } from './ui/App';
 import type { CanvasView } from './view/canvasView';
 import { Autosaver } from './storage/autosave';
@@ -56,7 +56,10 @@ window.addEventListener('keydown', (e) => {
   }
   const action = matchAction(e, DEFAULT_KEYMAP, IS_MAC);
   if (!action) return;
+  // Enter on a focused button presses that button.
+  if (e.key === 'Enter' && isPressable(e.target)) return;
   e.preventDefault();
+  if (editor.levelRoomId !== null && !LEVEL_ACTIONS.has(action)) return; // acts on the map, which is out of sight
   if (e.repeat && !REPEATING_ACTIONS.has(action)) return;
   if (action === 'file.save') void session.save();
   else if (action === 'file.saveAs') void session.saveAs();
@@ -76,7 +79,8 @@ const copySelection = () => {
   const c = copySource(editor);
   return serializeClip(c.rooms, c.groups, c.doors, c);
 };
-const hasCopyable = () => [...editor.selection].some((id) => editor.index.room(id) || editor.index.isItem(id));
+// Nothing on the map is copied, cut or pasted while a level is open.
+const hasCopyable = () => editor.levelRoomId === null && [...editor.selection].some((id) => editor.index.room(id) || editor.index.isItem(id));
 document.addEventListener('copy', (e) => {
   if (isTypingTarget(e.target) || !hasCopyable() || !e.clipboardData) return;
   e.clipboardData.setData('text/plain', copySelection());
@@ -92,7 +96,7 @@ document.addEventListener('cut', (e) => {
   pasteStep = 0; // the first paste after a cut goes back in place
 });
 document.addEventListener('paste', (e) => {
-  if (isTypingTarget(e.target) || popupOpen() || !e.clipboardData || view?.tool.active) return;
+  if (isTypingTarget(e.target) || popupOpen() || !e.clipboardData || view?.tool.active || editor.levelRoomId !== null) return;
   const clip = parseClip(e.clipboardData.getData('text/plain'));
   if (!clip) return;
   e.preventDefault();

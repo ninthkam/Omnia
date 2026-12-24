@@ -1,14 +1,16 @@
 import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { inflateRect, rectContains } from '../geometry/rect';
-import { isSnapActive, snapPoint, snapStep } from '../geometry/snap';
+import { isSnapActive, snapPoint, snapStep, snapValue } from '../geometry/snap';
 import { alignmentGuides, nearestGaps, smartSnap, type Gap, type Guide, type Probes } from '../geometry/smartSnap';
+import { clampTilesPerCell, levelOrigin, tileSize } from '../model/levels';
 import { isSingleRect, partBounds, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
-import type { Note, Rect, Vec } from '../model/types';
+import type { Note, Rect, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
 import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type RenderResult } from '../render/renderer';
+import { renderLevel } from '../render/level';
 import { getTheme } from '../themes';
 import { DoorTool } from '../tools/doorTool';
 import { IconTool } from '../tools/iconTool';
@@ -24,6 +26,10 @@ import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScree
 const FRAME_GRAB_PX = 6;
 /** How close (screen px) an edge must come to another room's edge to snap to it. */
 const SMART_SNAP_PX = 6;
+/** Room left round a level when it is fitted to the window, for the labels at its openings. */
+const LEVEL_PADDING = { x: 160, y: 84 };
+/** A fitted level is not magnified past this many screen pixels a tile. */
+const LEVEL_MAX_TILE_PX = 64;
 const WHEEL_GESTURE_MS = 220;
 const STATS_SIZE = 600;
 
@@ -75,7 +81,10 @@ export class CanvasView implements ToolHost {
   private lastWheel: { time: number; action: WheelAction } | null = null;
   private initialised = false;
   private cameras = new Map<string, Camera>();
-  private shownSheet: string;
+  /** What the canvas shows: a sheet, or the level inside one of its rooms. */
+  private shown: { sheetId: string; levelRoomId: string | null };
+  /** The camera that fitted the open level, kept while the user has not moved it. */
+  private levelFit: Camera | null = null;
   private shownGeneration: number;
   private listeners = new Set<() => void>();
   private cleanup: (() => void)[] = [];
@@ -93,7 +102,7 @@ export class CanvasView implements ToolHost {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Canvas 2D is not available');
     this.ctx = ctx;
-    this.shownSheet = editor.activeSheetId;
+    this.shown = { sheetId: editor.activeSheetId, levelRoomId: editor.levelRoomId };
     this.shownGeneration = editor.generation;
     this.text = new TextOverlay(
       canvas.parentElement ?? document.body,
@@ -123,7 +132,23 @@ export class CanvasView implements ToolHost {
   // ------------------------------------------------------------ ToolHost --
 
   snap(world: Vec, mod: boolean): Vec {
+    const level = this.levelRoom();
+    if (level) return this.snapToTiles(level, world, mod);
     return snapPoint(world, this.editor.displayDoc.settings.grid, mod);
+  }
+
+  /** The room whose level is open, or null on the map. */
+  private levelRoom(): Room | null {
+    const id = this.editor.levelRoomId;
+    return id === null ? null : (this.editor.index.room(id) ?? null);
+  }
+
+  private snapToTiles(room: Room, p: Vec, mod: boolean): Vec {
+    const { settings } = this.editor.displayDoc;
+    if (!isSnapActive(settings.grid, mod)) return p;
+    const o = levelOrigin(room);
+    const tile = tileSize(settings);
+    return { x: o.x + snapValue(p.x - o.x, tile), y: o.y + snapValue(p.y - o.y, tile) };
   }
 
   snapStep(): number {
@@ -367,6 +392,10 @@ export class CanvasView implements ToolHost {
 
   /** Fits the map to the window: the fixed map size if set, otherwise all rooms, icons and notes, otherwise the screen frame. */
   fitToContent(): void {
+    if (this.levelRoom()) {
+      this.fitLevel();
+      return;
+    }
     const doc = this.editor.displayDoc;
     const sheet = this.editor.activeSheet;
     const index = this.editor.index;
@@ -375,6 +404,16 @@ export class CanvasView implements ToolHost {
     );
     const target: Rect = sheet.mapBounds ?? roomsBox ?? screenFrameRect(sheet, doc.settings.grid.cellSize);
     this.setCamera(fitRect(target, { width: this.width, height: this.height }));
+  }
+
+  /** Fits the open level to the window, with space for the labels at its openings. */
+  private fitLevel(): void {
+    const room = this.levelRoom();
+    const bounds = room && roomBounds(room);
+    if (!bounds) return;
+    const maxZoom = LEVEL_MAX_TILE_PX / tileSize(this.editor.displayDoc.settings);
+    this.setCamera(fitRect(bounds, { width: this.width, height: this.height }, LEVEL_PADDING, maxZoom));
+    this.levelFit = this.camera;
   }
 
   /** The map point under a page position, or null if it is not over the map. */
@@ -438,6 +477,28 @@ export class CanvasView implements ToolHost {
     const measureText = this.measureText();
     const showMarker =
       this.pointerScreen !== null && isSnapActive(grid, this.modHeld) && !this.pan && !this.spaceHeld;
+    const snapMarker = showMarker ? this.snap(screenToWorld(this.camera, this.pointerScreen!), this.modHeld) : null;
+    const level = this.levelRoom();
+    if (level) {
+      this.lastRender = renderLevel(this.ctx, {
+        room: level,
+        index: this.editor.index,
+        grid,
+        tile: tileSize(doc.settings),
+        tilesPerCell: clampTilesPerCell(doc.settings.scale.tilesPerCell),
+        origin: levelOrigin(level),
+        theme: getTheme(doc.settings.themeId),
+        camera: this.camera,
+        width: this.width,
+        height: this.height,
+        dpr: this.dpr,
+        requirements: new Map(doc.requirements.map((r) => [r.id, r])),
+        showRoomNames: doc.settings.showRoomNames,
+        snapMarker,
+      });
+      this.finishFrame(t0);
+      return;
+    }
     this.lastRender = renderScene(this.ctx, {
       sheet: this.editor.activeSheet,
       grid,
@@ -447,7 +508,7 @@ export class CanvasView implements ToolHost {
       width: this.width,
       height: this.height,
       dpr: this.dpr,
-      snapMarker: showMarker ? this.snap(screenToWorld(this.camera, this.pointerScreen!), this.modHeld) : null,
+      snapMarker,
       frameHot: this.frameHot,
       index: this.editor.index,
       selection: this.editor.selection,
@@ -472,6 +533,10 @@ export class CanvasView implements ToolHost {
       measureText,
     });
     this.text.layout();
+    this.finishFrame(t0);
+  }
+
+  private finishFrame(t0: number): void {
     this.renderTimes[this.renderCount % STATS_SIZE] = performance.now() - t0;
     this.renderCount++;
     for (const l of this.listeners) l();
@@ -480,25 +545,33 @@ export class CanvasView implements ToolHost {
   /**
    * Each sheet keeps its own camera for the session. A sheet shown for the
    * first time is centred on its screen frame, or fitted to what is on it;
-   * a newly opened project is fitted to its content.
+   * a newly opened project is fitted to its content. A level is fitted each
+   * time it is opened, and leaving it brings the map back as it was.
    */
   private followSheet(): void {
     const { editor } = this;
     if (editor.generation !== this.shownGeneration) {
       this.shownGeneration = editor.generation;
       this.cameras.clear();
-      this.shownSheet = editor.activeSheetId;
+      this.shown = { sheetId: editor.activeSheetId, levelRoomId: editor.levelRoomId };
       this.cancelGesture();
       this.text.destroy();
       if (this.width > 0) this.startCamera();
       return;
     }
-    if (editor.activeSheetId === this.shownSheet) return;
-    if (editor.displayDoc.sheets.some((s) => s.id === this.shownSheet)) this.cameras.set(this.shownSheet, this.camera);
-    this.shownSheet = editor.activeSheetId;
+    const was = this.shown;
+    if (editor.activeSheetId === was.sheetId && editor.levelRoomId === was.levelRoomId) return;
+    if (was.levelRoomId === null && editor.displayDoc.sheets.some((s) => s.id === was.sheetId)) this.cameras.set(was.sheetId, this.camera);
+    this.shown = { sheetId: editor.activeSheetId, levelRoomId: editor.levelRoomId };
     this.cancelGesture();
+    this.tool.leave?.(this);
     queueMicrotask(() => this.text.commit());
-    const saved = this.cameras.get(this.shownSheet);
+    this.levelFit = null;
+    if (editor.levelRoomId !== null) {
+      this.fitLevel();
+      return;
+    }
+    const saved = this.cameras.get(editor.activeSheetId);
     if (saved) this.camera = saved;
     else if (this.width > 0) this.startCamera();
   }
@@ -525,6 +598,8 @@ export class CanvasView implements ToolHost {
       this.initialised = true;
       this.startCamera();
     }
+    // Opening a level hides the side panels, which makes the canvas larger: fit it again.
+    if (this.levelFit && this.camera === this.levelFit) this.fitLevel();
     this.render();
   }
 
@@ -608,7 +683,7 @@ export class CanvasView implements ToolHost {
       this.updateCursor();
       return;
     }
-    if (e.button !== 0) return;
+    if (e.button !== 0 || this.editor.levelRoomId !== null) return; // map tools do not work inside a level
     if (this.tool.down(this.toolPointer(e), this)) {
       this.toolPointerId = e.pointerId;
       this.canvas.setPointerCapture(e.pointerId);
@@ -711,7 +786,7 @@ export class CanvasView implements ToolHost {
     if (this.pan) cursor = 'grabbing';
     else if (this.spaceHeld) cursor = 'grab';
     else if (this.tool.active) cursor = 'move';
-    else if (this.pointerScreen) {
+    else if (this.pointerScreen && this.editor.levelRoomId === null) {
       const screen = this.pointerScreen;
       cursor = this.tool.hoverCursor(
         { screen, world: screenToWorld(this.camera, screen), mod: this.modHeld, shift: false, alt: false },

@@ -123,7 +123,7 @@ export function drawGlyph(ctx: CanvasRenderingContext2D, kind: IconKind | string
   ctx.restore();
 }
 
-function drawIconLabel(ctx: CanvasRenderingContext2D, text: string, c: Vec, px: number, theme: Theme): void {
+export function drawIconLabel(ctx: CanvasRenderingContext2D, text: string, c: Vec, px: number, theme: Theme): void {
   const t = theme.icon;
   ctx.font = fontAt(t.labelFont, t.labelSize);
   ctx.textAlign = 'center';

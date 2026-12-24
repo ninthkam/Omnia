@@ -57,7 +57,7 @@ export function mergeRooms(doc: Project, sheetId: string, ids: Iterable<string>)
   const rooms = sheetLens(sheetId).get(doc).rooms.filter((r) => idSet.has(r.id));
   if (rooms.length < 2) return null;
   const [survivor, ...others] = rooms as [Room, ...Room[]];
-  const merged: Room = { ...survivor, parts: rooms.flatMap((r) => r.parts) };
+  const merged: Room = { ...survivor, parts: rooms.flatMap((r) => r.parts), level: rooms.find((r) => r.level)?.level ?? null };
   const replace = replaceRooms(doc, sheetId, [merged], 'Merge rooms')!;
   const remove = removeRooms(doc, sheetId, others.map((r) => r.id), 'Merge rooms')!;
   return { command: compound('Merge rooms', [replace, remove]), survivorId: survivor.id };
@@ -87,6 +87,7 @@ export function detachParts(
     tags: [],
     notes: '',
     parts: moving,
+    level: null, // the level stays with the room it was drawn in
   };
   const replace = replaceRooms(doc, sheetId, [{ ...room, parts: staying }], 'Detach part')!;
   return { command: compound('Detach part', [replace, addRooms(sheetId, [newRoom], 'Detach part')!]), newRoomId: newRoom.id };

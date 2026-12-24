@@ -11,7 +11,9 @@ import { DoorInspector } from './DoorInspector';
 import { IconInspector, MixedInspector, NoteInspector } from './ItemInspectors';
 import { RegionInspector } from './RegionInspector';
 import { RequirementsSection } from './RequirementsSection';
+import { LevelInspector } from './LevelInspector';
 import { RoomInspector } from './RoomInspector';
+import { TilesPerCellField } from './TilesPerCellField';
 import { ThemePicker } from './ThemePicker';
 import { useSubscribe } from './useSubscribe';
 
@@ -41,6 +43,14 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
   const commitGrid = (patch: Partial<GridSettings>) => editor.dispatch(setGrid(editor.doc, patch));
   const previewGrid = (patch: Partial<GridSettings>) => editor.setPreview(setGrid(editor.doc, patch));
   const mod = IS_MAC ? '⌘' : 'Ctrl';
+
+  if (editor.levelRoomId !== null) {
+    return (
+      <aside class="inspector" aria-label="Inspector">
+        <LevelInspector editor={editor} roomId={editor.levelRoomId} />
+      </aside>
+    );
+  }
 
   const sel = [...editor.selection];
   const hasRooms = sel.some((id) => editor.index.room(id));
@@ -222,6 +232,7 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
             onCommit={(v) => editor.dispatch(setScale(editor.doc, { gamePixelsPerCell: v }))}
           />
         </Row>
+        <TilesPerCellField editor={editor} testId="scale-tiles" />
       </Section>
 
       <Section title="Screen frame">

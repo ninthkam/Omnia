@@ -1,4 +1,5 @@
 import { newId } from './ids';
+import { cloneLevel, translateLevel } from './levels';
 import type { Part, Rect, Room, Sheet } from './types';
 
 /**
@@ -57,7 +58,7 @@ export function translatePart(part: Part, dx: number, dy: number): Part {
 }
 
 export function translateRoom(room: Room, dx: number, dy: number): Room {
-  return { ...room, parts: room.parts.map((p) => translatePart(p, dx, dy)) };
+  return { ...room, parts: room.parts.map((p) => translatePart(p, dx, dy)), level: room.level && translateLevel(room.level, dx, dy) };
 }
 
 /** True when the room is a single rectangle, the only shape step 2 can resize. */
@@ -86,16 +87,16 @@ export function createRoom(rect: Rect, layerId: string, name: string): Room {
     tags: [],
     notes: '',
     parts: [{ id: newId(), type: 'rect', ...rect }],
+    level: null,
   };
 }
 
-/** Copies rooms with fresh room and part ids (pasting and duplicating never reuse ids). */
+/** Copies rooms, with their levels, giving everything fresh ids (pasting and duplicating never reuse ids). */
 export function cloneRooms(rooms: readonly Room[], dx: number, dy: number): Room[] {
-  return rooms.map((r) => ({
-    ...translateRoom(r, dx, dy),
-    id: newId(),
-    parts: r.parts.map((p) => ({ ...translatePart(p, dx, dy), id: newId() })),
-  }));
+  return rooms.map((r) => {
+    const moved = translateRoom(r, dx, dy);
+    return { ...moved, id: newId(), parts: moved.parts.map((p) => ({ ...p, id: newId() })), level: cloneLevel(moved.level) };
+  });
 }
 
 /** True when two rectangles share area (touching edges, a shared wall, is not overlap). */

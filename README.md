@@ -1,6 +1,7 @@
 # Omnia
 
-A browser-based sketchpad for drafting 2D game world maps. See
+A browser-based sketchpad for drafting 2D game world maps and, from v2, the
+side-view levels inside their rooms (select a room and press Enter). See
 `docs/PJTOMNIA_DESIGN.md` (design), `docs/PJTOMNIA_DECISIONS.md` (build
 decisions) and `CLAUDE.md` (working rules).
 

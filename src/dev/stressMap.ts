@@ -82,6 +82,7 @@ export function generateStressMap(opts: StressOptions = {}): Project {
         color: null,
         tags: [],
         notes: '',
+        level: null,
         parts,
       });
     }

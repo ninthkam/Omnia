@@ -120,7 +120,7 @@ function roomMap(sheet: Sheet): Map<string, Room> {
  * change, such as name or layer), a shift when every part moved by the same
  * amount, or null when its shape changed.
  */
-function translation(a: Room, b: Room): 'same' | { dx: number; dy: number } | null {
+export function translation(a: Room, b: Room): 'same' | { dx: number; dy: number } | null {
   if (a.parts === b.parts) return 'same';
   if (a.parts.length !== b.parts.length) return null;
   let dx = 0;

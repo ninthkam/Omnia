@@ -199,6 +199,11 @@ export function RoomInspector(props: { editor: Editor }) {
       <Section title="Actions">
         <div class="button-row">
           {single && (
+            <button type="button" class="btn primary" data-testid="open-level" title="Open the level inside this room (Enter)" onClick={() => editor.openLevel(single.id)}>
+              Open level
+            </button>
+          )}
+          {single && (
             <button type="button" class="btn" data-testid="edit-parts" onClick={() => editor.enterParts(single.id)}>
               Edit parts
             </button>

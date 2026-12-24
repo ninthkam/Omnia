@@ -50,7 +50,7 @@ function toScreen(cam: Camera, r: Rect, dpr: number): Rect {
 }
 
 /** Adds a room's outline loops to a path, with rounded corners. */
-function addOutline(path: Path2D, outline: Outline, cam: Camera, dpr: number, radius: number): void {
+export function addOutline(path: Path2D, outline: Outline, cam: Camera, dpr: number, radius: number): void {
   for (const loop of outline.loops) {
     const pts: Vec[] = loop.points.map((p) => ({ x: px((p.x - cam.x) * cam.zoom, dpr), y: px((p.y - cam.y) * cam.zoom, dpr) }));
     const n = pts.length;
@@ -96,7 +96,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, L: RoomLayer): Room[] {
   return rooms;
 }
 
-function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]): void {
+export function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]): void {
   const { theme, camera, dpr, index } = L;
   const t = theme.room;
   const groups = layerGroups(ctx, 'rooms', index);

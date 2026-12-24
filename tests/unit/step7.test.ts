@@ -12,6 +12,7 @@ import { addPresets, deletePreset, placePreset, presetFromSelection, presetName,
 import { ProjectSession } from '../../src/editor/projectSession';
 import { createProject, createSheet } from '../../src/model/project';
 import { createRoom } from '../../src/model/rooms';
+import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
 import type { Project, Rect, Room } from '../../src/model/types';
 import { Autosaver } from '../../src/storage/autosave';
 import { MIGRATIONS } from '../../src/storage/migrate';
@@ -241,7 +242,7 @@ describe('presets', () => {
     editor.setSelection([a.id]);
     const p = { ...presetFromSelection(editor)!, futureField: 7 } as any;
     const text = serializeLibrary([p]);
-    expect(JSON.parse(text)).toMatchObject({ format: 'omnia-presets', schemaVersion: 5 });
+    expect(JSON.parse(text)).toMatchObject({ format: 'omnia-presets', schemaVersion: CURRENT_SCHEMA_VERSION });
     const back = parseLibrary(text);
     expect(back).toEqual([p]);
     editor.dispatch(addPresets(editor.doc, [p]));
@@ -264,7 +265,7 @@ describe('schema 5', () => {
 
   it('a v4 file opens with an empty preset list that saves and reopens unchanged', () => {
     const doc = parseProject(fixture('v4-icons.omnia.json'));
-    expect(doc.schemaVersion).toBe(5);
+    expect(doc.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(doc.presets).toEqual([]);
     expect(parseProject(serializeProject(doc))).toEqual(doc);
   });

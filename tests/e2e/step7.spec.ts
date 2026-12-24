@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { drag, drawRoom, hook, mapToPage, openApp } from '../support/app';
+import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
 import { load } from '../shots/scene';
 
 const C = 32;
@@ -173,7 +174,7 @@ test.describe('presets', () => {
     await page.getByTestId('presets-export').click();
     await expect.poll(() => page.evaluate(() => Object.keys((window as any).__files))).toEqual(['Untitled world presets.omnia-presets.json']);
     const lib = await page.evaluate(() => JSON.parse(Object.values((window as any).__files)[0] as string));
-    expect(lib).toMatchObject({ format: 'omnia-presets', schemaVersion: 5, presets: [{ name: 'Room 1' }] });
+    expect(lib).toMatchObject({ format: 'omnia-presets', schemaVersion: CURRENT_SCHEMA_VERSION, presets: [{ name: 'Room 1' }] });
     await page.evaluate(() => ((window as any).__nextOpen = 'Untitled world presets.omnia-presets.json'));
     await page.getByTestId('presets-import').click();
     await expect(page.getByTestId('preset-card')).toHaveCount(2);
@@ -223,7 +224,7 @@ test.describe('autosave, recovery and files', () => {
     await page.keyboard.press('ControlOrMeta+s');
     await expect.poll(() => page.evaluate(() => (window as any).__picks)).toEqual(['save Untitled world.omnia.json']);
     const file = await page.evaluate(() => JSON.parse((window as any).__files['Untitled world.omnia.json']));
-    expect(file).toMatchObject({ format: 'omnia-project', schemaVersion: 5 });
+    expect(file).toMatchObject({ format: 'omnia-project', schemaVersion: CURRENT_SCHEMA_VERSION });
     expect(file.sheets[0].rooms).toHaveLength(1);
     await expect(page.getByTestId('dirty-dot')).toHaveCount(0);
     expect(await page.title()).toBe('Untitled world – Omnia');

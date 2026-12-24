@@ -1,0 +1,44 @@
+import type { Editor } from '../editor/editor';
+import { roomBounds } from '../model/rooms';
+import { tileSize } from '../model/levels';
+import type { CanvasView } from '../view/canvasView';
+import { useSubscribe } from './useSubscribe';
+
+/** "24 × 16 tiles": the size of a room's level. */
+export function levelSizeText(editor: Editor, roomId: string): string {
+  const room = editor.index.room(roomId);
+  const b = room && roomBounds(room);
+  if (!b) return '';
+  const tile = tileSize(editor.displayDoc.settings);
+  const n = (v: number) => Math.round((v / tile) * 100) / 100;
+  return `${n(b.width)} × ${n(b.height)} tiles`;
+}
+
+/** The bar over an open level: back to the map, which room this is, and its size. */
+export function LevelBar(props: { editor: Editor; view: CanvasView | null; roomId: string }) {
+  const { editor, view, roomId } = props;
+  useSubscribe(editor);
+  const room = editor.index.room(roomId);
+  if (!room) return null;
+  return (
+    <div class="level-bar" data-testid="level-bar" role="group" aria-label="Level">
+      <button
+        type="button"
+        class="btn"
+        data-testid="level-back"
+        title="Back to the map (Esc)"
+        onClick={() => {
+          view?.cancelGesture();
+          editor.exitContext();
+          view?.canvas.focus();
+        }}
+      >
+        ← Map
+      </button>
+      <strong data-testid="level-name">{room.name || 'Unnamed room'}</strong>
+      <span class="muted" data-testid="level-size">
+        {levelSizeText(editor, roomId)}
+      </span>
+    </div>
+  );
+}

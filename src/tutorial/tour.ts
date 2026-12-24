@@ -411,7 +411,8 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Nudge', actions: ['nudge.left', 'nudge.right', 'nudge.up', 'nudge.down'], keys: 'Arrow keys' },
       { label: 'Nudge one cell', actions: ['nudgeCell.left', 'nudgeCell.right', 'nudgeCell.up', 'nudgeCell.down'], keys: 'Shift+arrow keys' },
       { label: 'Save preset from selection', actions: ['preset.save'] },
-      { label: 'Cancel', actions: ['cancel'] },
+      { label: 'Open the level of the selected room', actions: ['level.open'] },
+      { label: 'Cancel, or step back out', actions: ['cancel'] },
     ],
   },
   {

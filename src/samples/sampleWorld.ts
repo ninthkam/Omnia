@@ -211,6 +211,7 @@ function buildSheet(spec: SheetSpec, cell: number, reqId: (name: string) => stri
     layerId: layer('Rooms'),
     regionId: regionId(r.region),
     groupId: null,
+    level: null,
     color: null,
     tags: r.tags ?? [],
     notes: r.notes ?? '',

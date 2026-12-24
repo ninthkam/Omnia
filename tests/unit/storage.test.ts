@@ -111,7 +111,7 @@ describe('fixtures from earlier builds', () => {
     const doc = parseProject(fixture('v2-requirements.omnia.json'));
     expect(doc.requirements).toEqual(raw.requirements.map((r: object) => ({ ...r, kind: 'ability' })));
     expect(doc.settings.doorResize).toBe('stay');
-    expect(doc.sheets[0]!.rooms).toEqual(raw.sheets[0].rooms);
+    expect(doc.sheets[0]!.rooms).toEqual(raw.sheets[0].rooms.map((r: object) => ({ ...r, level: null })));
   });
 
   it('v3 doors read back attached to their walls, with their connection', () => {

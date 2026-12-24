@@ -6,12 +6,12 @@ import { moveItems, removeItems } from '../commands/items';
 import { compound, type Command } from '../commands/command';
 import { setGrid } from '../commands/settings';
 import { snapStep } from '../geometry/snap';
-import type { ActionId } from '../input/keymap';
+import { LEVEL_ACTIONS, type ActionId } from '../input/keymap';
 import type { CanvasView } from '../view/canvasView';
 import { doorsOfRooms, itemsToCopy, wholeGroups } from './copies';
 import type { Editor } from './editor';
 import { placeCopies } from './paste';
-import { savePresetFromSelection } from './presets';
+import { presetNaming, savePresetFromSelection } from './presets';
 
 const NUDGE: Record<string, [number, number]> = {
   left: [-1, 0],
@@ -25,6 +25,7 @@ const NUDGE: Record<string, [number, number]> = {
  * `repeat` is true when the key is being held down.
  */
 export function runAction(id: ActionId, editor: Editor, view: CanvasView | null, repeat = false): void {
+  if (editor.levelRoomId !== null && !LEVEL_ACTIONS.has(id)) return;
   const grid = editor.doc.settings.grid;
   const sheetId = editor.activeSheetId;
   const selected = [...editor.selection];
@@ -113,6 +114,14 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'grid.toggleSnap':
       editor.dispatch(setGrid(editor.doc, { mode: grid.mode === 'snap' ? 'guide' : 'snap' }));
       return;
+    case 'level.open': {
+      if (busy) return;
+      // A preset was just saved and its name field is about to open: Enter accepts the name, as it does in the field.
+      const naming = presetNaming.get();
+      if (naming !== null && editor.doc.presets.some((p) => p.id === naming)) presetNaming.set(null);
+      else openSelectedLevel(editor);
+      return;
+    }
     case 'view.fit':
       view?.fitToContent();
       return;
@@ -126,12 +135,12 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       return;
     }
     case 'cancel':
-      // Esc steps back one level: gesture, part editing or group, Room tool, selection.
+      // Esc steps back one level: gesture, level, part editing or group, Room tool, selection.
       if (busy || editor.hasPreview) {
         view?.cancelGesture();
         editor.cancelPreview();
       } else if (editor.exitContext()) {
-        // stepped out of part editing or a group
+        // stepped out of a level, part editing or a group
       } else if (view && view.toolId !== 'select') {
         view.setTool('select');
       } else {
@@ -205,6 +214,16 @@ export function copySource(editor: Editor) {
     doors: doorsOfRooms(sheet, roomIds),
     ...itemsToCopy(sheet, roomIds, [...editor.selection].filter((id) => editor.index.isItem(id))),
   };
+}
+
+/** Enter: open the level inside the selected room. */
+export function openSelectedLevel(editor: Editor): void {
+  const [room, ...more] = editor.selectedRooms;
+  if (room && more.length === 0 && editor.selection.size === 1) editor.openLevel(room.id);
+  else {
+    editor.say('Select one room to open its level');
+    editor.dispatch(null);
+  }
 }
 
 /** Mod+E: fuse the selected rooms into one room (the one drawn first keeps its name and settings). */

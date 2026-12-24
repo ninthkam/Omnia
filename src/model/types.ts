@@ -50,6 +50,8 @@ export interface GridSettings {
 export interface ScaleSettings {
   /** Optional mapping of one grid cell to game pixels; null when unset. */
   gamePixelsPerCell: number | null;
+  /** Level tiles along one grid cell (a whole number, 1 to 16). Changing it re-grids levels; nothing drawn moves. */
+  tilesPerCell: number;
 }
 
 export type OverlapPolicy = 'flag' | 'block';
@@ -93,6 +95,30 @@ export type Part = RectPart;
 // Rooms and the item types below are defined minimally now so the file layout
 // is fixed from the start; each build step fills in its own fields.
 
+/**
+ * Something drawn in a level. Tagged by `type`, like parts, so new kinds can
+ * be added without migrating files; positions are in map units from the
+ * level's `x`, `y`. Terrain, the first kind, arrives in v2 step 2. Until
+ * then (and for any type a build does not know) elements are kept as they are.
+ */
+export interface LevelElement {
+  id: Id;
+  type: string;
+}
+
+/**
+ * The side-view level inside a room. The room's outline is its boundary and
+ * the room's doors are its openings, so neither is stored here.
+ *
+ * `x`, `y` is the map point the level's contents are measured from. It moves
+ * with the room, and stays where it is when the room is resized.
+ */
+export interface Level {
+  x: number;
+  y: number;
+  elements: LevelElement[];
+}
+
 export interface Room {
   id: Id;
   name: string;
@@ -106,6 +132,8 @@ export interface Room {
   /** Design notes about the room. */
   notes: string;
   parts: Part[];
+  /** The level inside the room; null until something is drawn in it. */
+  level: Level | null;
 }
 
 /** A named, coloured set of rooms. Regions nest to any depth through parentId. */

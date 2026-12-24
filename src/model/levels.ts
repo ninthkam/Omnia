@@ -1,0 +1,39 @@
+import { newId } from './ids';
+import { roomBounds } from './rooms';
+import type { Level, ProjectSettings, Room, Vec } from './types';
+
+/** Plain helpers over level data (no drawing). A level is the side view inside one room. */
+
+export const MIN_TILES_PER_CELL = 1;
+export const MAX_TILES_PER_CELL = 16;
+
+/** A whole number of tiles per map cell, within the allowed range. */
+export function clampTilesPerCell(n: number): number {
+  if (!Number.isFinite(n)) return MIN_TILES_PER_CELL;
+  return Math.max(MIN_TILES_PER_CELL, Math.min(MAX_TILES_PER_CELL, Math.round(n)));
+}
+
+/** Size of one level tile, in map units. */
+export function tileSize(settings: Pick<ProjectSettings, 'grid' | 'scale'>): number {
+  return settings.grid.cellSize / clampTilesPerCell(settings.scale.tilesPerCell);
+}
+
+/**
+ * The map point a room's level is measured from: its tile grid starts here.
+ * A level with contents has its own, which moves with the room and stays put
+ * when the room is resized; an empty one uses the room's top-left corner.
+ */
+export function levelOrigin(room: Room): Vec {
+  if (room.level) return { x: room.level.x, y: room.level.y };
+  const b = roomBounds(room);
+  return b ? { x: b.x, y: b.y } : { x: 0, y: 0 };
+}
+
+export function translateLevel(level: Level, dx: number, dy: number): Level {
+  return { ...level, x: level.x + dx, y: level.y + dy };
+}
+
+/** An independent copy of a level: everything in it gets a new id. */
+export function cloneLevel(level: Level | null): Level | null {
+  return level && { ...level, elements: level.elements.map((e) => ({ ...e, id: newId() })) };
+}

@@ -1,5 +1,5 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
-import { doorDefaults, iconDefaults, noteDefaults } from '../storage/migrate';
+import { doorDefaults, iconDefaults, noteDefaults, roomDefaults } from '../storage/migrate';
 import type { Door, Group, Icon, Note, Room } from '../model/types';
 
 /**
@@ -63,7 +63,7 @@ export function parseClip(text: string): Clip | null {
   const rooms = (Array.isArray(d.rooms) ? d.rooms : [])
     .filter((r): r is Room => !!r && typeof r === 'object' && typeof r.id === 'string' && Array.isArray(r.parts))
     // Clipboard text from an older build may lack fields added since.
-    .map((r) => ({ ...r, tags: Array.isArray(r.tags) ? r.tags : [], notes: typeof r.notes === 'string' ? r.notes : '' }));
+    .map((r) => roomDefaults(r as unknown as Record<string, unknown>) as unknown as Room);
   const groups = Array.isArray(d.groups)
     ? d.groups.filter((g): g is Group => !!g && typeof g === 'object' && typeof g.id === 'string')
     : [];

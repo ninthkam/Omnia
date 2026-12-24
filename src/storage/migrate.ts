@@ -1,3 +1,4 @@
+import { DEFAULT_SCALE } from '../model/project';
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
 
 export type RawProject = Record<string, unknown>;
@@ -51,6 +52,18 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
    * no way to save a preset, so only empty lists are added.
    */
   4: (data) => ({ ...data, presets: mapArray(data.presets, presetDefaults) }),
+  /**
+   * 5 -> 6 (v2 step 1): rooms gain a level (null: nothing drawn in it), on
+   * sheets and in presets, and the scale settings gain level tiles per cell.
+   */
+  5: (data) => ({
+    ...data,
+    ...(isRaw(data.settings) && {
+      settings: { ...data.settings, scale: { tilesPerCell: DEFAULT_SCALE.tilesPerCell, ...(isRaw(data.settings.scale) ? data.settings.scale : {}) } },
+    }),
+    sheets: mapArray(data.sheets, (sheet) => ({ ...sheet, rooms: mapArray(sheet.rooms, roomDefaults) })),
+    presets: mapArray(data.presets, presetDefaults),
+  }),
 };
 
 /**
@@ -64,13 +77,24 @@ export function presetDefaults(preset: RawProject): RawProject {
   return {
     name: 'Preset',
     ...preset,
-    rooms: mapArray(list(preset.rooms), (r) => ({ ...r, tags: Array.isArray(r.tags) ? r.tags : [], notes: typeof r.notes === 'string' ? r.notes : '' })),
+    rooms: mapArray(list(preset.rooms), roomDefaults),
     groups: list(preset.groups),
     doors: mapArray(list(preset.doors), doorDefaults),
     icons: mapArray(list(preset.icons), iconDefaults),
     notes: mapArray(list(preset.notes), noteDefaults),
     regions: list(preset.regions),
     requirements: list(preset.requirements),
+  };
+}
+
+/** Missing room fields get defaults; anything present is kept. */
+export function roomDefaults(room: RawProject): RawProject {
+  const { level } = room;
+  return {
+    ...room,
+    tags: Array.isArray(room.tags) ? room.tags : [],
+    notes: typeof room.notes === 'string' ? room.notes : '',
+    level: isRaw(level) ? { x: 0, y: 0, ...level, elements: Array.isArray(level.elements) ? level.elements : [] } : null,
   };
 }
 
@@ -100,7 +124,11 @@ export function doorDefaults(door: RawProject): RawProject {
 /** Maps an array of objects, leaving anything that is not an array of objects untouched. */
 function mapArray(value: unknown, fn: (item: RawProject) => RawProject): unknown {
   if (!Array.isArray(value)) return value;
-  return value.map((item) => (item && typeof item === 'object' && !Array.isArray(item) ? fn(item as RawProject) : item));
+  return value.map((item) => (isRaw(item) ? fn(item) : item));
+}
+
+function isRaw(v: unknown): v is RawProject {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 export class ProjectFileError extends Error {

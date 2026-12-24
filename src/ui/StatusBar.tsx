@@ -1,6 +1,8 @@
 import { useEffect, useReducer } from 'preact/hooks';
 import type { Editor } from '../editor/editor';
 import { IS_MAC } from '../input/platform';
+import { levelOrigin, tileSize } from '../model/levels';
+import type { Room, Vec } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
 import { useSubscribe } from './useSubscribe';
 
@@ -28,6 +30,7 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
   const { camera, pointer, snapActive } = view.info;
   const { grid, scale } = editor.displayDoc.settings;
   const division = { 1: 'full cell', 2: '½ cell', 4: '¼ cell' }[grid.snapDivision];
+  const level = editor.levelRoomId === null ? null : (editor.index.room(editor.levelRoomId) ?? null);
   const flipped = (grid.mode === 'snap') !== snapActive;
   const mod = IS_MAC ? '⌘' : 'Ctrl';
 
@@ -35,7 +38,9 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
     <footer class="statusbar" data-testid="status">
       <span data-testid="zoom">{Math.round(camera.zoom * 100)}%</span>
       <span data-testid="pointer">
-        {pointer
+        {pointer && level
+          ? tilePosition(editor, level, pointer)
+          : pointer
           ? `${fmt(pointer.x / grid.cellSize)}, ${fmt(pointer.y / grid.cellSize)} cells` +
             (scale.gamePixelsPerCell
               ? ` · ${fmt((pointer.x / grid.cellSize) * scale.gamePixelsPerCell)}, ${fmt((pointer.y / grid.cellSize) * scale.gamePixelsPerCell)} px`
@@ -43,18 +48,20 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
           : '—'}
       </span>
       <span data-testid="snap" class={snapActive ? 'accent' : ''}>
-        {snapActive ? `Snap: ${division}` : 'Guide only'}
+        {snapActive ? `Snap: ${level ? 'tile' : division}` : 'Guide only'}
         {flipped ? ` (${mod} held)` : ''}
       </span>
-      {selected > 0 && <span data-testid="selected">{selectionText(editor)}</span>}
-      {overlaps > 0 && (
+      {!level && selected > 0 && <span data-testid="selected">{selectionText(editor)}</span>}
+      {!level && overlaps > 0 && (
         <span class="warn" data-testid="overlaps">
           ⚠ {overlaps === 1 ? '1 overlap' : `${overlaps} overlaps`}
         </span>
       )}
       {editor.context.kind !== 'map' && (
         <span class="accent" data-testid="context">
-          {editor.context.kind === 'parts'
+          {level
+            ? `Level of ${level.name || 'room'} · Esc for the map`
+            : editor.context.kind === 'parts'
             ? `Editing parts of ${editor.index.room(editor.context.roomId)?.name ?? 'room'} · Esc to finish`
             : `Inside ${editor.activeSheet.groups.find((g) => g.id === (editor.context as { groupId: string }).groupId)?.name ?? 'group'} · Esc to leave`}
         </span>
@@ -69,6 +76,18 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
       )}
     </footer>
   );
+}
+
+/** "12, 5 tiles": a map point counted in tiles from where the level starts (its top-left corner). */
+function tilePosition(editor: Editor, room: Room, p: Vec): string {
+  const { settings } = editor.displayDoc;
+  const o = levelOrigin(room);
+  const tile = tileSize(settings);
+  const x = (p.x - o.x) / tile;
+  const y = (p.y - o.y) / tile;
+  const px = settings.scale.gamePixelsPerCell;
+  const perTile = px ? (px * tile) / settings.grid.cellSize : 0;
+  return `${fmt(x)}, ${fmt(y)} tiles${px ? ` · ${fmt(x * perTile)}, ${fmt(y * perTile)} px` : ''}`;
 }
 
 /** "2 rooms, 1 icon selected". */

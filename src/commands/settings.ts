@@ -1,3 +1,4 @@
+import { clampTilesPerCell } from '../model/levels';
 import { findSheet } from '../model/project';
 import type { GridSettings, Project, ProjectSettings, ScaleSettings, ScreenFrame, Sheet } from '../model/types';
 import type { Command, Lens } from './command';
@@ -80,7 +81,12 @@ export function setTheme(doc: Project, themeId: string): Command | null {
 }
 
 export function setScale(doc: Project, patch: Partial<ScaleSettings>): Command | null {
-  return patchCommand('Change game pixel scale', scaleLens, doc, patch);
+  return patchCommand('tilesPerCell' in patch ? 'Change level tile size' : 'Change game pixel scale', scaleLens, doc, patch);
+}
+
+/** Level tiles along one map cell. Levels are re-gridded; nothing drawn in them moves. */
+export function setTilesPerCell(doc: Project, tiles: number): Command | null {
+  return setScale(doc, { tilesPerCell: clampTilesPerCell(tiles) });
 }
 
 export function setSheetProps(

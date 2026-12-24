@@ -397,6 +397,49 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-1',
+    title: "What's new: levels inside rooms",
+    slides: [
+      {
+        title: 'Every room has an inside',
+        body: [
+          'Open a room to see it from the side, as a level. Its outline becomes the walls, and the rooms around it show faintly, so passages line up.',
+          '- This first step is the space itself. Tools for drawing ground and slopes come next.',
+        ],
+        image: '/whats-new/v2-step-1/level.png',
+        imageAlt: 'The Great Hall open as a level: walls with gaps at its doors, a grid of tiles inside, and the neighbouring rooms faint around it',
+      },
+      {
+        title: 'Opening and going back',
+        body: [
+          'Select a room and press {level.open}, or choose Open level in the inspector.',
+          '- {cancel} or the ← Map button takes you back to the map as you left it.',
+          '- Double-clicking a room still edits its parts.',
+        ],
+        image: '/whats-new/v2-step-1/open.png',
+        imageAlt: 'A selected room on the map, with the Open level button in the inspector',
+      },
+      {
+        title: 'Doors are openings',
+        body: [
+          "The room's doors are real gaps in the walls, labelled with where they lead and the key or ability they need. Its icons show faintly as reminders.",
+          '- Walls and doors come from the map: change them there and the level follows.',
+        ],
+        image: '/whats-new/v2-step-1/doors.png',
+        imageAlt: 'A locked door to the Vault and a breakable floor to the Well, each labelled beside its gap in the wall',
+      },
+      {
+        title: 'Tiles',
+        body: [
+          'One cell of the map is 4 × 4 level tiles. Change that for the whole world here or in Map settings, from 1 to 16. The grid is redrawn and nothing you have drawn moves.',
+          '- Stronger lines mark the cells of the map. {grid.toggleVisible} hides the grid and {grid.toggleSnap} turns snapping on or off, as on the map.',
+        ],
+        image: '/whats-new/v2-step-1/tiles.png',
+        imageAlt: 'The inspector of an open level: tiles in each map cell, the grid settings, and the list of openings',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

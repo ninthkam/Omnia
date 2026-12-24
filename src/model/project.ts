@@ -15,6 +15,7 @@ export const DEFAULT_GRID: GridSettings = {
 
 export const DEFAULT_SCALE: ScaleSettings = {
   gamePixelsPerCell: null,
+  tilesPerCell: 4,
 };
 
 export const DEFAULT_SETTINGS: ProjectSettings = {

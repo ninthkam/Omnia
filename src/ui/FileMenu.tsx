@@ -83,7 +83,7 @@ export function FileMenu(props: { editor: Editor; session: ProjectSession }) {
             { label: 'Save', shortcut: key('file.save'), testId: 'file-save', onClick: () => void session.save() },
             { label: 'Save As…', shortcut: key('file.saveAs'), testId: 'file-save-as', onClick: () => void session.saveAs() },
             'separator',
-            { label: 'Export image…', shortcut: key('file.export'), testId: 'file-export', onClick: () => exportDialog.set(true) },
+            { label: 'Export image…', shortcut: key('file.export'), testId: 'file-export', disabled: editor.levelRoomId !== null, onClick: () => exportDialog.set(true) },
             'separator',
             { label: 'Recover…', testId: 'file-recover', onClick: () => setRecover(true) },
             'separator',

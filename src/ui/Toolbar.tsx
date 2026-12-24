@@ -39,11 +39,13 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
   const tethers = prefs.get().showTethers;
   const minimap = prefs.get().minimap;
   const current = view?.toolId ?? 'select';
+  // Map tools and map views are put away while a level is open.
+  const onMap = editor.levelRoomId === null;
   return (
     <nav class="toolbar" aria-label="Tools">
       <FileMenu editor={editor} session={props.session} />
       <div class="toolbar-sep" />
-      {TOOLS.map((t) => (
+      {onMap && TOOLS.map((t) => (
         <button
           type="button"
           class={`tool ${t.id === current ? 'on' : ''}`}
@@ -57,28 +59,32 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
         </button>
       ))}
       <div class="spacer" />
-      <button
-        type="button"
-        class={`tool ${tethers ? 'on' : ''}`}
-        data-testid="tethers-toggle"
-        aria-pressed={tethers}
-        title={`${tethers ? 'Showing all tethers' : 'Showing tethers of the selection only'}: lines from locked doors and gates to the icons that give what they need (${key('view.tethers')})`}
-        onClick={() => view?.toggleTethers()}
-        aria-label="Show tethers"
-      >
-        <Glyph d="M5.5 18.5l2-2M10 14l2.5-2.5M15 9l1.5-1.5M18 4a2 2 0 110 4 2 2 0 010-4zM4 18.5h3v3H4z" />
-      </button>
-      <button
-        type="button"
-        class={`tool ${minimap ? 'on' : ''}`}
-        data-testid="minimap-toggle"
-        aria-pressed={minimap}
-        title={`${minimap ? 'Hide' : 'Show'} the minimap (${key('view.minimap')})`}
-        onClick={() => view?.toggleMinimap()}
-        aria-label="Show minimap"
-      >
-        <Glyph d="M3 5h18v14H3zM12 10h6v6h-6z" />
-      </button>
+      {onMap && (
+        <button
+          type="button"
+          class={`tool ${tethers ? 'on' : ''}`}
+          data-testid="tethers-toggle"
+          aria-pressed={tethers}
+          title={`${tethers ? 'Showing all tethers' : 'Showing tethers of the selection only'}: lines from locked doors and gates to the icons that give what they need (${key('view.tethers')})`}
+          onClick={() => view?.toggleTethers()}
+          aria-label="Show tethers"
+        >
+          <Glyph d="M5.5 18.5l2-2M10 14l2.5-2.5M15 9l1.5-1.5M18 4a2 2 0 110 4 2 2 0 010-4zM4 18.5h3v3H4z" />
+        </button>
+      )}
+      {onMap && (
+        <button
+          type="button"
+          class={`tool ${minimap ? 'on' : ''}`}
+          data-testid="minimap-toggle"
+          aria-pressed={minimap}
+          title={`${minimap ? 'Hide' : 'Show'} the minimap (${key('view.minimap')})`}
+          onClick={() => view?.toggleMinimap()}
+          aria-label="Show minimap"
+        >
+          <Glyph d="M3 5h18v14H3zM12 10h6v6h-6z" />
+        </button>
+      )}
       <button
         type="button"
         class="tool"
@@ -107,19 +113,21 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
       >
         <Glyph d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h2" />
       </button>
-      <button type="button" class="tool" title={`Fit map to window (${key('view.fit')})`} onClick={() => view?.fitToContent()} aria-label="Fit">
+      <button type="button" class="tool" title={`Fit ${onMap ? 'map' : 'level'} to window (${key('view.fit')})`} onClick={() => view?.fitToContent()} aria-label="Fit">
         <Glyph d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
       </button>
-      <button
-        type="button"
-        class="tool"
-        data-testid="fit-selection"
-        title={`Zoom to selection (${key('view.fitSelection')})`}
-        onClick={() => view?.fitToSelection()}
-        aria-label="Zoom to selection"
-      >
-        <Glyph d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 9h6v6H9z" />
-      </button>
+      {onMap && (
+        <button
+          type="button"
+          class="tool"
+          data-testid="fit-selection"
+          title={`Zoom to selection (${key('view.fitSelection')})`}
+          onClick={() => view?.fitToSelection()}
+          aria-label="Zoom to selection"
+        >
+          <Glyph d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 9h6v6H9z" />
+        </button>
+      )}
       <button
         ref={helpButton}
         type="button"

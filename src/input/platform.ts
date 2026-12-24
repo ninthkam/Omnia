@@ -18,3 +18,8 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   }
   return false;
 }
+
+/** True when Enter already does something on the focused control (a button, link or menu item). */
+export function isPressable(target: EventTarget | null): boolean {
+  return typeof (target as Element | null)?.closest === 'function' && (target as Element).closest('button, a[href], summary, input, [role="button"], [role="menuitem"]') !== null;
+}

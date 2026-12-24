@@ -18,6 +18,8 @@ export interface DoorLayer {
   theme: Theme;
   requirements: ReadonlyMap<string, Requirement>;
   selection: ReadonlySet<string>;
+  /** Doors to leave out (an open level draws its own openings). */
+  skip?: ReadonlySet<string>;
 }
 
 /** The colour a door is drawn in: its requirement's for locked doors and gates, else the theme's. */
@@ -38,6 +40,7 @@ export function drawDoors(ctx: CanvasRenderingContext2D, L: DoorLayer): number {
   const groups = layerGroups(ctx, 'doors', index);
   let drawn = 0;
   for (const entry of index.doorsIn(L.view)) {
+    if (L.skip?.has(entry.door.id)) continue;
     const a = toScreen(camera, entry.seg.a);
     const b = toScreen(camera, entry.seg.b);
     const len = Math.hypot(b.x - a.x, b.y - a.y);

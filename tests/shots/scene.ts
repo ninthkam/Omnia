@@ -99,6 +99,7 @@ export async function load(
         color: r.color ?? null,
         tags: r.tags ?? [],
         notes: r.notes ?? '',
+        level: null,
         parts: r.parts.map(([x, y, w, h]) => ({ id: id(), type: 'rect', x: x * cell, y: y * cell, width: w * cell, height: h * cell })),
       };
     });

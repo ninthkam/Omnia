@@ -1,4 +1,5 @@
 import { newId } from '../model/ids';
+import { cloneLevel } from '../model/levels';
 import { createSheet } from '../model/project';
 import type { Project, Sheet } from '../model/types';
 import type { Command, Lens } from './command';
@@ -79,6 +80,7 @@ export function reIdSheet(sheet: Sheet): Sheet {
     regionId: ref(r.regionId),
     groupId: ref(r.groupId),
     parts: r.parts.map((p) => ({ ...p, id: fresh(p.id) })),
+    level: cloneLevel(r.level),
   }));
   const doors = sheet.doors.map((d) => ({
     ...d,

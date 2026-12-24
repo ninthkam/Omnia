@@ -3,12 +3,14 @@ import { patchCommand } from '../commands/patch';
 import { sheetLens } from '../commands/settings';
 import { syncAttachments } from '../geometry/attachments';
 import { syncDoors } from '../geometry/doors';
+import { syncLevels } from '../geometry/syncLevels';
 import { History } from '../commands/history';
 import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
 import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
 import type { MeasureText } from '../model/items';
 import type { Door, DoorType, IconKind, NoteKind, Project, Rect, Room, Sheet } from '../model/types';
+import { showsInLevel } from './levelChanges';
 import { SheetIndex } from './sheetIndex';
 
 type Listener = () => void;
@@ -16,12 +18,12 @@ type Listener = () => void;
 /**
  * Where editing happens. On the map, clicking a grouped room picks the whole
  * group. Inside a group, rooms of that group are picked one by one. In part
- * editing, the parts of one room are picked, moved and resized.
+ * editing, the parts of one room are picked, moved and resized. In a level,
+ * the inside of one room fills the canvas; `from` is where it was opened.
  */
-export type EditContext =
-  | { kind: 'map' }
-  | { kind: 'group'; groupId: string }
-  | { kind: 'parts'; roomId: string; groupId: string | null };
+export type MapContext = { kind: 'map' } | { kind: 'group'; groupId: string } | { kind: 'parts'; roomId: string; groupId: string | null };
+export type LevelContext = { kind: 'level'; roomId: string; from: MapContext };
+export type EditContext = MapContext | LevelContext;
 
 export interface DispatchOptions {
   /** Join the previous undo step (a held key repeating). */
@@ -95,6 +97,7 @@ export class Editor {
   }
 
   private switchTo(id: string): void {
+    this.leaveLevel();
     this.parked.set(this._activeSheetId, { selection: this._selection, context: this._context, layerId: this._activeLayerId });
     this._activeSheetId = id;
     const back = this.parked.get(id);
@@ -256,7 +259,7 @@ export class Editor {
    * in step with the rooms: doors follow their part, are refitted on resize,
    * are deleted with their room, and have their connection worked out again;
    * icons and notes move with their room, are attached to the room they are
-   * dropped in, and are deleted with their room.
+   * dropped in, and are deleted with their room. Levels move with their room.
    */
   private withSync(command: Command): { command: Command; next: Project } {
     const base = this.committed;
@@ -265,6 +268,14 @@ export class Editor {
     for (const original of next.sheets) {
       const before = base.sheets.find((s) => s.id === original.id) ?? null;
       if (before && before.rooms === original.rooms && before.doors === original.doors && before.icons === original.icons && before.notes === original.notes) continue;
+      const rooms = before && syncLevels(before, original);
+      if (rooms) {
+        const fix = patchCommand(command.label, sheetLens(original.id), next, { rooms });
+        if (fix) {
+          fixes.push(fix);
+          next = fix.apply(next);
+        }
+      }
       // On the active sheet, use the shared spatial index (it updates incrementally).
       const active = original.id === this.activeSheetId;
       const sheetNow = () => findSheet(next, original.id);
@@ -272,7 +283,7 @@ export class Editor {
       const nearby = active ? (r: Rect) => index.sync(sheetNow()).allRoomsIn(r) : undefined;
       // Doors on unchanged rooms are where they were, so the index finds exits near the rooms that changed.
       const doorsNear = active ? (r: Rect) => index.sync(sheetNow()).doors.query(r) : undefined;
-      const doors: Door[] | null = syncDoors(before, original, next.settings.doorResize, nearby, doorsNear);
+      const doors: Door[] | null = syncDoors(before, sheetNow(), next.settings.doorResize, nearby, doorsNear);
       if (doors) {
         const fix = patchCommand(command.label, sheetLens(original.id), next, { doors });
         if (fix) {
@@ -314,7 +325,9 @@ export class Editor {
   undo(): void {
     this.clearPreview();
     const before = this.committed;
+    const label = this.history.undoLabel;
     this.committed = deepFreeze(this.history.undo(this.committed));
+    this.showChange(before, `undid “${label}”`);
     this.followSheets(before, true);
     this.pruneSelection();
     this.emit();
@@ -323,10 +336,20 @@ export class Editor {
   redo(): void {
     this.clearPreview();
     const before = this.committed;
+    const label = this.history.redoLabel;
     this.committed = deepFreeze(this.history.redo(this.committed));
+    this.showChange(before, `redid “${label}”`);
     this.followSheets(before, true);
     this.pruneSelection();
     this.emit();
+  }
+
+  /** After an undo or redo inside a level: back to the map if the change cannot be seen from the level. */
+  private showChange(before: Project, what: string): void {
+    const c = this._context;
+    if (c.kind !== 'level' || before === this.committed || showsInLevel(before, this.committed, c.roomId)) return;
+    this.leaveLevel();
+    this.say(`Back on the map: ${what}`);
   }
 
   /**
@@ -429,10 +452,41 @@ export class Editor {
     this.emit();
   }
 
-  /** Steps out one level: parts -> group (if the room is in one) -> map. Returns false at the top. */
+  /** The room whose level is open, or null on the map. */
+  get levelRoomId(): string | null {
+    return this._context.kind === 'level' ? this._context.roomId : null;
+  }
+
+  /** Opens the level inside a room. This only changes what is shown: it is never an edit. */
+  openLevel(roomId: string): void {
+    if (this._context.kind === 'level' || !this.index.room(roomId)) return;
+    this.clearPreview();
+    this._context = { kind: 'level', roomId, from: this._context };
+    this._selection = new Set([roomId]);
+    this._partSelection = new Set();
+    this._region = null;
+    this.emit();
+  }
+
+  /** From a level back to where it was opened, with its room selected. */
+  private leaveLevel(): void {
+    const c = this._context;
+    if (c.kind !== 'level') return;
+    this._context = c.from;
+    this._selection = new Set([c.roomId]);
+    this._partSelection = new Set();
+  }
+
+  /** Steps out one step: level -> where it was opened; parts -> group (if the room is in one) -> map. Returns false at the top. */
   exitContext(): boolean {
     const c = this._context;
     if (c.kind === 'map') return false;
+    if (c.kind === 'level') {
+      this.clearPreview();
+      this.leaveLevel();
+      this.emit();
+      return true;
+    }
     if (c.kind === 'parts') {
       this._context = c.groupId ? { kind: 'group', groupId: c.groupId } : { kind: 'map' };
       this._selection = new Set([c.roomId]);
@@ -531,6 +585,8 @@ export class Editor {
   /** After an edit, undo or redo: forget selections and contexts that no longer exist. */
   private pruneSelection(): void {
     const index = this.index;
+    // A level closes when its room is gone.
+    if (this._context.kind === 'level' && !index.room(this._context.roomId)) this._context = this._context.from;
     const c = this._context;
     if (this._region !== null && !index.region(this._region)) this._region = null;
     if (c.kind === 'parts') {

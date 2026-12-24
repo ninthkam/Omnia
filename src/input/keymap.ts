@@ -22,6 +22,19 @@ export const REPEATING_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'nudgeCell.down',
 ]);
 
+/** Actions that work while a level is open. The rest act on the map, which is out of sight, so they do nothing. */
+export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
+  'edit.undo',
+  'edit.redo',
+  'grid.toggleVisible',
+  'grid.toggleSnap',
+  'view.fit',
+  'file.save',
+  'file.saveAs',
+  'file.open',
+  'cancel',
+]);
+
 export type ActionId =
   | 'tool.select'
   | 'tool.room'
@@ -62,6 +75,7 @@ export type ActionId =
   | 'view.fit'
   | 'view.fitSelection'
   | 'outliner.search'
+  | 'level.open'
   | 'cancel';
 
 export interface KeyBinding {
@@ -110,6 +124,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'view.fit', keys: ['Shift+1'] },
   { action: 'view.fitSelection', keys: ['Shift+2'] },
   { action: 'outliner.search', keys: ['Mod+F'] },
+  // Open the level inside the selected room (an addition to the design's list; Esc goes back).
+  { action: 'level.open', keys: ['Enter'] },
   { action: 'preset.save', keys: ['Mod+Shift+P'] },
   // Mod+O and Mod+Shift+S are additions to the design's list (Open, Save As).
   { action: 'file.save', keys: ['Mod+S'] },
@@ -173,7 +189,7 @@ export function shortcutLabel(keymap: Keymap, action: ActionId, mac: boolean): s
   const first = keymap.find((b) => b.action === action)?.keys[0];
   if (!first) return '';
   const c = parseChord(first);
-  const key = c.key === 'ESCAPE' ? 'Esc' : c.key;
+  const key = c.key === 'ESCAPE' ? 'Esc' : c.key === 'ENTER' ? 'Enter' : c.key;
   if (mac) return `${c.mod ? '⌘' : ''}${c.alt ? '⌥' : ''}${c.shift ? '⇧' : ''}${key}`;
   return [c.mod && 'Ctrl', c.alt && 'Alt', c.shift && 'Shift', key].filter(Boolean).join('+');
 }
