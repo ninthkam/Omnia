@@ -52,6 +52,8 @@ export interface ScaleSettings {
   gamePixelsPerCell: number | null;
   /** Level tiles along one grid cell (a whole number, 1 to 16). Changing it re-grids levels; nothing drawn moves. */
   tilesPerCell: number;
+  /** How tall the player figure is in levels, in tiles. */
+  playerHeight: number;
 }
 
 export type OverlapPolicy = 'flag' | 'block';
@@ -106,8 +108,22 @@ export interface LevelElement {
   type: string;
 }
 
-/** Solid ground: rectangles that never overlap each other. One stroke is one block, whatever its shape. */
-export interface BlockElement extends LevelElement {
+/**
+ * What ground is made of, when it is not plain solid: a kill floor (spikes,
+ * lava), water, blocks that break or crumble, or a bumper that throws the
+ * player off.
+ */
+export type SurfaceKind = 'kill' | 'water' | 'breakable' | 'crumbling' | 'bumper';
+
+/** Ground and platforms can be a special surface; without `surface` they are solid. */
+export interface Surfaced {
+  surface?: SurfaceKind;
+  /** Water only: the way its current runs. */
+  flow?: Side;
+}
+
+/** Ground made of rectangles that never overlap each other. One stroke is one block, whatever its shape. */
+export interface BlockElement extends LevelElement, Surfaced {
   type: 'block';
   rects: Rect[];
 }
@@ -118,18 +134,18 @@ export interface ShapePoint extends Vec {
 }
 
 /**
- * Solid ground of any shape: a ring of points, in either direction, the last
+ * Ground of any shape: a ring of points, in either direction, the last
  * joined to the first, and rings for the holes in it. Slopes are shapes with
  * three sharp points.
  */
-export interface ShapeElement extends LevelElement {
+export interface ShapeElement extends LevelElement, Surfaced {
   type: 'shape';
   points: ShapePoint[];
   holes?: ShapePoint[][];
 }
 
 /** A thin platform to jump up through. `y` is the surface you stand on. */
-export interface PlatformElement extends LevelElement {
+export interface PlatformElement extends LevelElement, Surfaced {
   type: 'platform';
   x: number;
   y: number;
@@ -137,6 +153,33 @@ export interface PlatformElement extends LevelElement {
 }
 
 export type TerrainElement = BlockElement | ShapeElement | PlatformElement;
+
+/**
+ * Something to find in a level (a pickup, an enemy, a lock, an exit). `x`,
+ * `y` is its centre and `size` its width and height. It is only in the level;
+ * one that shows on the map as well is an `Icon` instead.
+ */
+export interface ItemElement extends LevelElement {
+  type: 'item';
+  kind: IconKind;
+  x: number;
+  y: number;
+  size: number;
+  label: string;
+  /** The key or ability the player gets here. */
+  givesRequirementId: Id | null;
+  /** For a lock: the key or ability it asks for. */
+  requirementId: Id | null;
+  /** Colour override as #rrggbb, for one that is or was a map icon. */
+  color?: string | null;
+}
+
+/** The player, to show scale. `x`, `y` is where the feet stand; the height is one setting for the whole world. */
+export interface FigureElement extends LevelElement {
+  type: 'figure';
+  x: number;
+  y: number;
+}
 
 /**
  * The side-view level inside a room. The room's outline is its boundary and
@@ -234,7 +277,16 @@ export type IconKind =
   | 'fastTravel'
   | 'shop'
   | 'npc'
-  | 'hazard';
+  | 'hazard'
+  | 'lock'
+  | 'exit';
+
+/** Where an icon is inside its room's level, on the map (it moves with the room), and how large. */
+export interface IconPlace {
+  x: number;
+  y: number;
+  size: number;
+}
 
 /**
  * A marker on the map (an enemy, an upgrade, a save point). `x`, `y` is its
@@ -257,6 +309,10 @@ export interface Icon {
   label: string;
   roomId: Id | null;
   givesRequirementId: Id | null;
+  /** For a lock: the key or ability it asks for. */
+  requirementId?: Id | null;
+  /** Its own place in the level; without one it is where it sits on the map. */
+  inLevel?: IconPlace;
 }
 
 /** A free text label (an area name, a hint) or a sticky note (design reasoning). */

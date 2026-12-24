@@ -61,3 +61,19 @@ test('every room has a level: dragging 200 rooms', async ({ page }) => {
   expect(await page.evaluate(() => (window as any).__omnia.editor.undoLabel)).toMatch(/Move/);
   check(r);
 });
+
+for (const v of VIEWS.slice(0, 3)) {
+  test(`every room has surfaces and items: panning, ${v.name}`, async ({ page }) => {
+    if (v.size) await page.setViewportSize(v.size);
+    await openStress(page);
+    expect(await fillEveryRoom(page, true)).toBeGreaterThan(50000);
+    await setCamera(page, v.cam);
+    await wheelFrames(page, 'pan', 30);
+    await startFrames(page);
+    await wheelFrames(page, 'pan');
+    const r = await stopFrames(page);
+    report(`mixed ${v.name}`, r);
+    expect((r.items as unknown as { levelsDrawn: number }).levelsDrawn).toBeGreaterThan(v.least);
+    check(r);
+  });
+}

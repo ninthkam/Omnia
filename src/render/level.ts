@@ -1,13 +1,15 @@
 import { DOOR_TYPE_LABELS, doorLabel, usesRequirement } from '../commands/doors';
 import type { SheetIndex } from '../editor/sheetIndex';
+import { outsideElements } from '../geometry/levelTerrain';
 import { openingsOf, wallsWithGaps, type Opening } from '../geometry/openings';
 import { inflateRect } from '../geometry/rect';
 import { roomOutline } from '../geometry/roomOutline';
-import type { GridSettings, Rect, Requirement, Room, Side, Vec } from '../model/types';
+import type { GridSettings, LevelElement, Rect, Requirement, Room, Side, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import { visibleWorldRect, worldToScreen, type Camera } from '../view/camera';
 import { doorColor, drawDoors, drawDoorShape } from './doors';
-import { drawGlyph, drawIconLabel, fontAt, iconColor } from './items';
+import { fontAt, type IconGhost } from './items';
+import { drawGhosts, drawItems } from './levelItems';
 import { newPath } from './paths';
 import { drawGrid, drawMarquee, drawSnapMarker, intersect, type RenderResult } from './renderer';
 import { addOutline, drawMeasure, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
@@ -43,6 +45,13 @@ export interface LevelScene {
   /** The round eraser under the pointer, in map units. */
   eraser: (Vec & { radius: number }) | null;
   measure: { rect: Rect; text: string } | null;
+  /** Everything in the level, the room's map icons too. */
+  contents: readonly LevelElement[];
+  /** The player figure's height, in map units. */
+  player: number;
+  /** What the Item and Player tools would place, on the map. */
+  itemGhost: IconGhost | null;
+  figureGhost: Vec | null;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -117,8 +126,12 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
     ctx.restore();
   }
 
-  const terrainDrawn = drawTerrain(ctx, s, view, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
-  const iconsDrawn = drawMarkers(ctx, s, view);
+  // A margin, so spikes, springs and labels at the edge of the window are not cut off.
+  const near = inflateRect(view, Math.max(s.tile, 24 / camera.zoom));
+  const visible = s.terrain.elementsIn({ ...near, x: near.x - s.origin.x, y: near.y - s.origin.y });
+  const outside = new Set(outsideElements(room, s.contents, s.player));
+  drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
+  const iconsDrawn = drawItems(ctx, s, visible, outside);
 
   // Walls, with a gap at every opening.
   const walls = wallsWithGaps(outline, openings);
@@ -127,7 +140,8 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const shown = openings.filter((o) => onScreen(o, view));
   for (const o of shown) if (drawOpening(ctx, s, o)) doorsDrawn++;
   for (const o of shown) drawOpeningLabel(ctx, s, o);
-  drawTerrainSelection(ctx, s);
+  drawTerrainSelection(ctx, s, visible);
+  drawGhosts(ctx, s, s.itemGhost, s.figureGhost);
   if (s.hoverTile) drawHoverTile(ctx, s, s.hoverTile);
   if (s.ink) drawInk(ctx, s, s.ink, color);
   if (s.eraser) drawEraser(ctx, s, s.eraser);
@@ -146,30 +160,13 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
     notesDrawn: 0,
     tethersDrawn: 0,
     wallsDrawn: walls.length,
-    terrainDrawn,
+    terrainDrawn: visible.length,
   };
 }
 
 function onScreen(o: Opening, view: Rect): boolean {
   const { a, b } = o.seg;
   return b.x >= view.x && a.x <= view.x + view.width && b.y >= view.y && a.y <= view.y + view.height;
-}
-
-/** The room's icons, faint and never large: a reminder of what belongs here. */
-function drawMarkers(ctx: CanvasRenderingContext2D, s: LevelScene, view: Rect): number {
-  const { theme, camera } = s;
-  let drawn = 0;
-  for (const e of s.index.itemsIn(inflateRect(view, theme.level.markerMaxPx / camera.zoom))) {
-    if (e.kind !== 'icon' || e.icon.roomId !== s.room.id) continue;
-    const px = Math.min(e.icon.size * camera.zoom * theme.icon.scale, theme.level.markerMaxPx);
-    const c = worldToScreen(camera, e.icon);
-    ctx.globalAlpha = theme.level.markerOpacity;
-    drawGlyph(ctx, e.icon.kind, c, px, iconColor(e.icon, theme), theme);
-    if (e.icon.label && px >= 14) drawIconLabel(ctx, e.icon.label, c, px, theme);
-    drawn++;
-  }
-  ctx.globalAlpha = 1;
-  return drawn;
 }
 
 function drawWallPieces(ctx: CanvasRenderingContext2D, s: LevelScene, walls: ReturnType<typeof wallsWithGaps>, color: string): void {

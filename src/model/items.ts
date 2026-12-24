@@ -22,6 +22,20 @@ export function iconBounds(icon: Icon): Rect {
   return { x: icon.x - h, y: icon.y - h, width: icon.size, height: icon.size };
 }
 
+/** An item moved with everything it holds: an icon's place in its level goes along. */
+export function shiftItem<T extends Icon | Note>(item: T, dx: number, dy: number): T {
+  const moved = { ...item, x: item.x + dx, y: item.y + dy };
+  const place = (item as Partial<Icon>).inLevel;
+  return place ? { ...moved, inLevel: { ...place, x: place.x + dx, y: place.y + dy } } : moved;
+}
+
+/** An icon without a place of its own in a level (it left the room that place was in). */
+export function withoutPlace<T extends Icon | Note>(item: T): T {
+  if (!('inLevel' in item)) return item;
+  const { inLevel: _, ...rest } = item as T & { inLevel?: unknown };
+  return rest as unknown as T;
+}
+
 export function noteLines(note: Note): string[] {
   return note.text.split('\n');
 }

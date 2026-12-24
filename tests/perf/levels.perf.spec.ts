@@ -104,7 +104,8 @@ test('a level with 4,000 pieces, all in view: panning, painting and erasing are 
   await openStress(page);
   expect(await fillLevel(page)).toBe(4000);
   await settle(page);
-  expect(await page.evaluate(() => (window as any).__omnia.view.lastRender.terrainDrawn)).toBe(4000);
+  // The room's own map icon is drawn too.
+  expect(await page.evaluate(() => (window as any).__omnia.view.lastRender.terrainDrawn)).toBeGreaterThanOrEqual(4000);
   const run = async (name: string, go: () => Promise<unknown>) => {
     await startFrames(page);
     await go();
@@ -208,5 +209,72 @@ test('a level with 4,000 pieces, 1,000 of them curved: panning, drawing by hand 
     editor.eraserSize = 8;
   });
   results.push(await run('curved, round eraser', () => strokeFrames(page, false)));
+  results.forEach(check);
+});
+
+/** The full level with every kind of surface, about 570 items and 40 figures among its pieces, and 300 map icons in the room. */
+test('a level with 4,000 mixed pieces: surfaces, items and figures pan, draw, erase and drag smoothly', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const total = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const kinds = ['kill', 'water', 'breakable', 'crumbling', 'bumper'];
+    const rooms = sheet.rooms.map((r: any) => {
+      if (r.id !== id) return r;
+      const elements = r.level.elements.map((e: any, i: number) => {
+        const { x, y } = e.rects?.[0] ?? e.points?.[0] ?? e;
+        if (i % 100 === 7) return { id: e.id, type: 'figure', x: x + 8, y: y + 16 };
+        if (i % 7 === 3) return { id: e.id, type: 'item', kind: 'collectible', x, y, size: 8, label: i % 21 === 3 ? 'Coin' : '', givesRequirementId: null, requirementId: null };
+        if (e.type === 'platform') return i % 2 ? { ...e, surface: 'crumbling' } : e;
+        const surface = kinds[i % 6];
+        return surface ? { ...e, surface, ...(surface === 'water' && i % 4 === 1 && { flow: 'e' }) } : e;
+      });
+      return { ...r, level: { ...r.level, elements } };
+    });
+    const { x, y } = rooms.find((r: any) => r.id === id).parts[0];
+    const icons = sheet.icons.map((i: any, n: number) => (n < 300 ? { ...i, roomId: id, x: x + 60 + (n % 30) * 100, y: y + 60 + Math.floor(n / 30) * 180 } : i));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms, icons }] });
+    editor.openLevel(id);
+    view.setTool('block');
+    return editor.levelContents.length;
+  });
+  expect(total).toBeGreaterThanOrEqual(4300);
+  await settle(page);
+  const run = async (name: string, go: () => Promise<unknown>) => {
+    await startFrames(page);
+    await go();
+    const r = await stopFrames(page);
+    report(name, r);
+    return r;
+  };
+  const results = [await run('4,300 mixed, pan', () => wheelFrames(page, 'pan')), await run('4,300 mixed, draw a box', () => strokeFrames(page, false))];
+  await page.evaluate(() => (window as any).__omnia.view.setTool('eraser'));
+  results.push(await run('4,300 mixed, erase', () => strokeFrames(page, false)));
+  // Close up, every mark is drawn.
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).parts[0];
+    view.setCamera({ x: x + 200, y: y + 200, zoom: 1.6 });
+    view.setTool('select');
+  });
+  const seen = () => page.evaluate(() => (window as any).__omnia.view.lastRender.terrainDrawn as number);
+  results.push(await run('4,300 mixed, pan close up', () => wheelFrames(page, 'pan')));
+  expect(await seen()).toBeGreaterThan(300);
+  results.push(await run('4,300 mixed, drag a selection box', () => strokeFrames(page, false)));
+  // Everything selected, and all of it dragged. The stroke starts right of the middle, so a block is put there.
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).level;
+    const { rects } = editor.levelContents.find((e: any) => e.type === 'block' && e.rects[0].x > 1200 && e.rects[0].y > 700);
+    const r = view.canvas.getBoundingClientRect();
+    view.setCamera({ x: x + rects[0].x + 6 - (r.width * 0.85) / 1.6, y: y + rects[0].y + 6 - (r.height * 0.5) / 1.6, zoom: 1.6 });
+    editor.setElementSelection(editor.levelIndex.pickable);
+  });
+  const depth = await page.evaluate(() => (window as any).__omnia.editor.undoDepth);
+  results.push(await run('4,300 mixed, move everything', () => strokeFrames(page, false, 90)));
+  expect(await seen()).toBeGreaterThan(300);
+  expect(await page.evaluate(() => (window as any).__omnia.editor.undoDepth)).toBe(depth + 1);
   results.forEach(check);
 });

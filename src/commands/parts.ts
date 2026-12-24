@@ -1,6 +1,7 @@
 import { newId } from '../model/ids';
 import { nextRoomName, translatePart } from '../model/rooms';
 import { splitLevel } from '../geometry/levelTerrain';
+import { playerHeight } from '../model/levels';
 import { translateElement } from '../model/terrain';
 import type { Level, Part, Project, Rect, Room } from '../model/types';
 import { compound, type Command } from './command';
@@ -93,7 +94,7 @@ export function detachParts(
   const moving = room.parts.filter((p) => ids.has(p.id));
   const staying = room.parts.filter((p) => !ids.has(p.id));
   if (moving.length === 0 || staying.length === 0) return null;
-  const split = room.level && splitLevel(room.level, moving);
+  const split = room.level && splitLevel(room.level, moving, playerHeight(doc.settings));
   const newRoom: Room = {
     ...room,
     id: newId(),

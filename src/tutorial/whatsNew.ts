@@ -598,6 +598,56 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-4a',
+    title: "What's new: surfaces, items and the player",
+    slides: [
+      {
+        title: 'Ground with a type',
+        body: [
+          'With the Ground tool ({tool.block}), pick what to draw from the bar at the top, or press [1] to [6]: solid, kill, water, breakable, crumbling or bumper.',
+          '- Every type draws on tiles or freehand, keeps its points, and can be erased.',
+          '- Thin platforms ({tool.platform}) can be solid, breakable or crumbling.',
+        ],
+        image: '/whats-new/v2-step-4a/surfaces.png',
+        imageAlt: 'A level with a spiked kill floor, a pink bumper, water with a current and a cracked wall, under the bar of ground types',
+      },
+      {
+        title: 'Change your mind later',
+        body: [
+          'Select any piece of ground and choose another type in the inspector, or press [1] to [6].',
+          '- Water can have a current: choose which way it runs.',
+        ],
+        image: '/whats-new/v2-step-4a/current.png',
+        imageAlt: 'Selected water with arrows running to the right, and its type and current in the inspector',
+      },
+      {
+        title: 'Items',
+        body: [
+          'Press {tool.item} in a level, choose an item and click to place it. Items can have a name and give a key or ability; a lock can ask for one.',
+          '- Show on the map makes an item a map icon too. It is off to begin with.',
+          '- The icons a room already has on the map are here as well. Each has its own place in the level, so moving it here leaves the map alone. Deleting it here removes it from the map too.',
+        ],
+        image: '/whats-new/v2-step-4a/items.png',
+        imageAlt: 'The bar of items over a level with an ability on a ledge, a lock and an exit',
+      },
+      {
+        title: 'The player, for scale',
+        body: [
+          'Press {tool.figure} and click to stand a player figure anywhere, as many as you like.',
+          '- Player height in the inspector sets how tall they are, in tiles, in every level of the world.',
+        ],
+        image: '/whats-new/v2-step-4a/player.png',
+        imageAlt: 'Stick figures standing on ledges, platforms and a bumper in a level',
+      },
+      {
+        title: 'All of it on the map',
+        body: ['Surfaces show on the world map in their own colours, and items as small dots. Player figures stay in the level.'],
+        image: '/whats-new/v2-step-4a/map.png',
+        imageAlt: 'Three connected rooms on the map with red, blue, brown and pink surfaces and white dots for items',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

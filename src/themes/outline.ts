@@ -32,7 +32,15 @@ export const OUTLINE: Theme = {
     roomSize: 10,
     roomColor: 'rgba(235, 238, 245, 0.5)',
   },
-  level: { ...NEON_DRAFT.level, solidMix: 0.14, solidEdge: 1.25, mapGround: { toward: '#0f1013', amount: 0.78 }, mapEdge: { toward: '#0f1013', amount: 0.45 }, mapEdgeWidth: 0.75 },
+  level: { ...NEON_DRAFT.level, solidMix: 0.14, solidEdge: 1.25, mapGround: { toward: '#0f1013', amount: 0.78 }, mapEdge: { toward: '#0f1013', amount: 0.45 }, mapEdgeWidth: 0.75, mapSurface: 0.5,
+    surfaces: {
+      kill: { color: '#ff6b78', mix: 0.18, opacity: 1 },
+      water: { color: '#6db7ff', mix: 1, opacity: 0.14 },
+      breakable: { color: '#dcb27e', mix: 0.12, opacity: 1 },
+      crumbling: { color: '#c3cad9', mix: 0.08, opacity: 1 },
+      bumper: { color: '#f58fe2', mix: 0.18, opacity: 1 },
+    },
+  },
   door: { color: '#e9edf5', thickness: 4, glyph: 7, secretOpacity: 0.55 },
   icon: {
     ...NEON_DRAFT.icon,

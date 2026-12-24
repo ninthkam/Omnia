@@ -61,6 +61,12 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'tool.eraser':
       view?.setTool('eraser');
       return;
+    case 'tool.item':
+      view?.setTool('item');
+      return;
+    case 'tool.figure':
+      view?.setTool('figure');
+      return;
     case 'view.tethers':
       view?.toggleTethers();
       return;

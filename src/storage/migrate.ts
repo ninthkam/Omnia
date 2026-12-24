@@ -78,6 +78,17 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
    * Both are optional, so older shapes are already right.
    */
   7: (data) => data,
+  /**
+   * 8 -> 9 (v2 step 4a): the scale settings gain the player's height. Ground
+   * may have a surface type, levels hold items and player figures, and icons
+   * may have a place of their own in a level; all of those are optional.
+   */
+  8: (data) => ({
+    ...data,
+    ...(isRaw(data.settings) && {
+      settings: { ...data.settings, scale: { playerHeight: DEFAULT_SCALE.playerHeight, ...(isRaw(data.settings.scale) ? data.settings.scale : {}) } },
+    }),
+  }),
 };
 
 /**

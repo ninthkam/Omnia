@@ -6,6 +6,7 @@ import { LATEST_WHATS_NEW, unseenWhatsNew } from '../tutorial/whatsNew';
 import { CanvasView } from '../view/canvasView';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
+import { GroundToolBar, LevelItemToolBar } from './GroundToolBar';
 import { EraserToolBar } from './EraserToolBar';
 import { SlopeToolBar } from './SlopeToolBar';
 import { LayersPanel } from './LayersPanel';
@@ -98,6 +99,8 @@ export function App(props: {
         ) : (
           <>
             <LevelBar editor={props.editor} view={view} roomId={levelRoom} />
+            <GroundToolBar editor={props.editor} view={view} />
+            <LevelItemToolBar editor={props.editor} view={view} />
             <SlopeToolBar editor={props.editor} view={view} />
             <EraserToolBar editor={props.editor} view={view} />
           </>

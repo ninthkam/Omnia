@@ -176,7 +176,7 @@ test('copy and paste between levels; rooms and terrain each paste only where the
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.keyboard.press('ControlOrMeta+v');
-  await expect(page.getByTestId('notice')).toContainText('inside a level');
+  await expect(page.getByTestId('notice')).toContainText('copied in a level');
   expect(await hook(page, (o) => o.editor.doc.sheets[0].rooms.length)).toBe(2);
   await openLevel(page, ids.Cave!);
   await page.keyboard.press('ControlOrMeta+v');

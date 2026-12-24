@@ -10,7 +10,10 @@ import { findSheet } from '../model/project';
 import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
 import type { MeasureText } from '../model/items';
 import { allPoints, isShape } from '../model/terrain';
-import type { Door, DoorType, IconKind, NoteKind, Project, Rect, Room, ShapeElement, Sheet } from '../model/types';
+import { levelContents } from '../model/levelContents';
+import { playerHeight, tileSize } from '../model/levels';
+import type { GroundKind } from '../model/surfaces';
+import type { Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, ShapeElement, Sheet } from '../model/types';
 import { showsInLevel } from './levelChanges';
 import { LevelIndex } from './levelIndex';
 import { SheetIndex } from './sheetIndex';
@@ -41,6 +44,7 @@ export interface DispatchOptions {
 
 /** Widths of the round eraser, in tiles. */
 export const ERASER_SIZES = { min: 0.5, max: 8 } as const;
+const NOTHING: readonly LevelElement[] = [];
 const NO_POINTS: ReadonlySet<number> = new Set();
 
 /**
@@ -70,6 +74,8 @@ export class Editor {
   private _slopeCeiling = false;
   private _freehand = false;
   private _eraserSize = 2;
+  private _ground: GroundKind = 'solid';
+  private _itemKind: IconKind = 'collectible';
   private levels = new LevelIndex();
   private _context: EditContext = { kind: 'map' };
   private indexes = new Map<string, SheetIndex>();
@@ -196,6 +202,28 @@ export class Editor {
     this.emit();
   }
 
+  /** What the Ground and Platform tools draw with (session state). */
+  get ground(): GroundKind {
+    return this._ground;
+  }
+
+  set ground(k: GroundKind) {
+    if (k === this._ground) return;
+    this._ground = k;
+    this.emit();
+  }
+
+  /** What the Item tool places in a level (session state). */
+  get itemKind(): IconKind {
+    return this._itemKind;
+  }
+
+  set itemKind(k: IconKind) {
+    if (k === this._itemKind) return;
+    this._itemKind = k;
+    this.emit();
+  }
+
   /** The type the Door tool places (session state). */
   get doorType(): DoorType {
     return this._doorType;
@@ -243,8 +271,13 @@ export class Editor {
 
   /** Spatial index of what is drawn in the open level (empty on the map). */
   get levelIndex(): LevelIndex {
-    const id = this.levelRoomId;
-    return this.levels.sync(id === null ? null : (this.index.room(id)?.level ?? null));
+    return this.levels.sync(this.levelContents, playerHeight(this.displayDoc.settings));
+  }
+
+  /** Everything in the open level, with the room's map icons (nothing on the map). */
+  get levelContents(): readonly LevelElement[] {
+    const room = this.levelRoomId === null ? undefined : this.index.room(this.levelRoomId);
+    return room ? levelContents(room, this.activeSheet, tileSize(this.displayDoc.settings)) : NOTHING;
   }
 
   get hasPreview(): boolean {

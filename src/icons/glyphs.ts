@@ -60,6 +60,10 @@ export const GLYPHS: Record<IconKind, string> = {
   npc: circle(12, 7, 4) + 'M4 21C4 15.5 7.5 13 12 13C16.5 13 20 15.5 20 21Z',
   // A warning triangle.
   hazard: 'M12 2.5L22.5 20.5L1.5 20.5Z' + rect(11, 8.5, 13, 14.5, true) + rect(11, 16.3, 13, 18.3, true),
+  // A padlock.
+  lock: 'M6 11L6 8A6 6 0 0 1 18 8L18 11L15.4 11L15.4 8A3.4 3.4 0 0 0 8.6 8L8.6 11Z' + rect(4, 10.5, 20, 21.5) + circle(12, 15, 1.8, true) + rect(11.2, 15.5, 12.8, 19, true),
+  // An arrow leaving through a doorway.
+  exit: 'M3 2.5L13 2.5L13 7L10.6 7L10.6 4.9L5.4 4.9L5.4 19.1L10.6 19.1L10.6 17L13 17L13 21.5L3 21.5Z' + rect(8, 10.6, 16.5, 13.4) + 'M15.5 6.8L22 12L15.5 17.2Z',
 };
 
 /** Drawn for an icon kind this build does not know (from a newer file). */

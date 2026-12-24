@@ -1,4 +1,4 @@
-import { clampTilesPerCell } from '../model/levels';
+import { clampPlayerHeight, clampTilesPerCell } from '../model/levels';
 import { findSheet } from '../model/project';
 import type { GridSettings, Project, ProjectSettings, ScaleSettings, ScreenFrame, Sheet } from '../model/types';
 import type { Command, Lens } from './command';
@@ -87,6 +87,11 @@ export function setScale(doc: Project, patch: Partial<ScaleSettings>): Command |
 /** Level tiles along one map cell. Levels are re-gridded; nothing drawn in them moves. */
 export function setTilesPerCell(doc: Project, tiles: number): Command | null {
   return setScale(doc, { tilesPerCell: clampTilesPerCell(tiles) });
+}
+
+/** How tall the player figure is, in tiles, in every level. */
+export function setPlayerHeight(doc: Project, tiles: number): Command | null {
+  return patchCommand('Change player height', scaleLens, doc, { playerHeight: clampPlayerHeight(tiles) });
 }
 
 export function setSheetProps(

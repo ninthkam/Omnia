@@ -1,8 +1,13 @@
 import { eraseElements, outsideElements } from '../geometry/levelTerrain';
-import { levelOrigin } from '../model/levels';
-import { flipShape, isShape, translateElement } from '../model/terrain';
-import type { Level, LevelElement, Project, Rect, Room } from '../model/types';
-import type { Command } from './command';
+import { iconFromItem, isOnMap, levelContents, type MapItem } from '../model/levelContents';
+import { levelOrigin, tileSize } from '../model/levels';
+import { layerFor } from '../model/project';
+import { withFlow, withSurface, type GroundKind } from '../model/surfaces';
+import { flipShape, isItem, isShape, translateElement } from '../model/terrain';
+import type { Icon, ItemElement, Level, LevelElement, Project, Rect, Room, Sheet, Side } from '../model/types';
+import { compound, type Command } from './command';
+import { createIcon } from './items';
+import { patchCommand } from './patch';
 import { replaceRooms } from './rooms';
 import { sheetLens } from './settings';
 
@@ -14,15 +19,51 @@ export function withElements(level: Level, elements: LevelElement[]): Level | nu
   return elements.length === 0 && plain ? null : { ...level, elements };
 }
 
-function edit(doc: Project, sheetId: string, roomId: string, label: string, fn: (elements: readonly LevelElement[], room: Room) => readonly LevelElement[]): Command | null {
-  const room = sheetLens(sheetId)
-    .get(doc)
-    .rooms.find((r) => r.id === roomId);
+/**
+ * Changes what is in a level. `fn` gets everything in it, the room's map
+ * icons as well (see levelContents), and what it returns is written back:
+ * items marked `onMap` to the icons, the rest to the level.
+ */
+function edit(doc: Project, sheetId: string, roomId: string, label: string, fn: (contents: readonly LevelElement[], room: Room) => readonly LevelElement[]): Command | null {
+  const sheet = sheetLens(sheetId).get(doc);
+  const room = sheet.rooms.find((r) => r.id === roomId);
   if (!room) return null;
   const level: Level = room.level ?? { ...levelOrigin(room), elements: [] };
-  const next = fn(level.elements, room);
-  if (next === level.elements || (next.length === 0 && !room.level)) return null;
-  return replaceRooms(doc, sheetId, [{ ...room, level: withElements(level, [...next]) }], label);
+  const contents = levelContents(room, sheet, tileSize(doc.settings));
+  const next = fn(contents, room);
+  if (next === contents) return null;
+  const elements = next.filter((e) => !isOnMap(e));
+  const same = elements.length === level.elements.length && elements.every((e, i) => e === level.elements[i]);
+  const icons = same && !next.some(isOnMap) && contents === level.elements ? null : settleIcons(doc, sheet, room, level, contents, next);
+  const parts = [
+    same ? null : replaceRooms(doc, sheetId, [{ ...room, level: withElements(level, elements) }], label),
+    icons && patchCommand(label, sheetLens(sheetId), doc, { icons }),
+  ].filter((c): c is Command => c !== null);
+  return parts.length === 2 ? compound(label, parts) : (parts[0] ?? null);
+}
+
+/** The sheet's icons after the items of a level changed: moved, edited, removed, or new. Null if they are as they were. */
+function settleIcons(doc: Project, sheet: Sheet, room: Room, level: Level, contents: readonly LevelElement[], next: readonly LevelElement[]): Icon[] | null {
+  const before = new Map(contents.filter(isOnMap).map((e) => [e.id, e]));
+  const after = new Map(next.filter(isOnMap).map((e) => [e.id, e]));
+  let changed = false;
+  const icons = sheet.icons.flatMap((icon) => {
+    const was = before.get(icon.id);
+    if (!was) return [icon];
+    const now = after.get(icon.id);
+    if (now === was) return [icon];
+    changed = true;
+    return now ? [iconFromItem(icon, was, now, level)] : [];
+  });
+  const cell = doc.settings.grid.cellSize;
+  for (const e of after.values()) {
+    if (before.has(e.id)) continue;
+    changed = true;
+    const { type: _t, onMap: _m, locked: _l, x, y, size, color = null, requirementId, ...rest } = e;
+    const at = { x: x + level.x, y: y + level.y };
+    icons.push(createIcon({ ...rest, ...(requirementId && { requirementId }), color, ...at, size: cell, layerId: layerFor(sheet, 'Icons', room.layerId), roomId: room.id, inLevel: { ...at, size } }));
+  }
+  return changed ? icons : null;
 }
 
 /** Changes some elements in place; null from `fn` removes one. */
@@ -66,6 +107,35 @@ export function setElements(doc: Project, sheetId: string, roomId: string, next:
 }
 
 /** Ids of everything in a level that is partly or wholly outside its room. */
-export function outsideIds(room: Room): string[] {
-  return outsideElements(room).map((e) => e.id);
+export function outsideIds(room: Room, contents?: readonly LevelElement[], player?: number): string[] {
+  return outsideElements(room, contents, player).map((e) => e.id);
+}
+
+/** Makes ground (and platforms, where they can be it) another type. */
+export function setSurface(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, kind: GroundKind): Command | null {
+  return editSome(doc, sheetId, roomId, 'Change ground type', (e) => (ids.has(e.id) ? withSurface(e, kind) : e));
+}
+
+/** Gives water a current, or none. */
+export function setFlow(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, flow: Side | null): Command | null {
+  return editSome(doc, sheetId, roomId, 'Change current', (e) => (ids.has(e.id) ? withFlow(e, flow) : e));
+}
+
+/** Sets the same fields on several items. */
+export function updateLevelItems(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, patch: Partial<Omit<ItemElement, 'id' | 'type'>>, label: string): Command | null {
+  const keys = Object.keys(patch) as (keyof typeof patch)[];
+  return editSome(doc, sheetId, roomId, label, (e) => (ids.has(e.id) && isItem(e) && keys.some((k) => e[k] !== patch[k]) ? { ...e, ...patch } : e));
+}
+
+/**
+ * Shows items on the world map as well, or only in the level. An item shown
+ * on the map becomes one of the sheet's icons, starting where it is in the
+ * level; one that is not loses its place on the map.
+ */
+export function setOnMap(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, on: boolean): Command | null {
+  return editSome(doc, sheetId, roomId, on ? 'Show on the map' : 'Only in the level', (e) => {
+    if (!ids.has(e.id) || !isItem(e) || isOnMap(e) === on) return e;
+    const { onMap: _, ...item } = e as MapItem;
+    return on ? { ...item, onMap: true } : item;
+  });
 }

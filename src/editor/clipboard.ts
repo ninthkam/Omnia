@@ -1,6 +1,6 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
 import { doorDefaults, elementDefaults, iconDefaults, noteDefaults, roomDefaults } from '../storage/migrate';
-import { isTerrain } from '../model/terrain';
+import { isKnown } from '../model/terrain';
 import type { Door, Group, Icon, LevelElement, Note, Room } from '../model/types';
 
 /**
@@ -21,7 +21,7 @@ export interface ClipPayload {
   /** Icons and notes in the copied rooms, and any copied on their own. */
   icons: Icon[];
   notes: Note[];
-  /** Terrain copied inside a level (then there is nothing else). */
+  /** Ground, items and figures copied inside a level (then there is nothing else). */
   terrain?: LevelElement[];
 }
 
@@ -64,7 +64,7 @@ export function parseTerrain(text: string): LevelElement[] | null {
   const known = terrain
     .filter((e) => !!e && typeof e === 'object' && typeof e.id === 'string')
     .map((e) => elementDefaults(e as unknown as Record<string, unknown>) as unknown as LevelElement)
-    .filter(isTerrain);
+    .filter(isKnown);
   return known.length ? known : null;
 }
 

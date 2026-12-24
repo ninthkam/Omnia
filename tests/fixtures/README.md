@@ -38,3 +38,7 @@ each one stands for files people already have on disk.
 When the schema version goes up, add `vN-baseline.omnia.json` saved by the
 old build before changing the layout, and a migration in
 `src/storage/migrate.ts`. `tests/unit/storage.test.ts` opens every fixture.
+- `v9-surfaces.omnia.json`: schema version 9 (v2 step 4a): the v8 freehand sample plus
+  every special surface (and one from a later version), items that give and need
+  something, a player figure, a player height, and a map icon with its own place in
+  its level.

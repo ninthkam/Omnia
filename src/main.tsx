@@ -55,7 +55,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') (e.target as HTMLElement).blur();
     return;
   }
-  const action = matchAction(e, DEFAULT_KEYMAP, IS_MAC);
+  const action = matchAction(e, DEFAULT_KEYMAP, IS_MAC, editor.levelRoomId !== null);
   if (!action) return;
   // Enter on a focused button presses that button.
   if (e.key === 'Enter' && isPressable(e.target)) return;
@@ -109,7 +109,7 @@ document.addEventListener('paste', (e) => {
   e.preventDefault();
   const inLevel = editor.levelRoomId !== null;
   if (inLevel !== (terrain !== null)) {
-    editor.say(terrain ? 'Terrain pastes inside a level: open one first' : 'Rooms paste on the map: go back to it first');
+    editor.say(terrain ? 'That was copied in a level: open one to paste it' : 'Rooms paste on the map: go back to it first');
     editor.dispatch(null);
     return;
   }

@@ -39,6 +39,14 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.slope',
   'tool.platform',
   'tool.eraser',
+  'tool.item',
+  'tool.figure',
+  'ground.type1',
+  'ground.type2',
+  'ground.type3',
+  'ground.type4',
+  'ground.type5',
+  'ground.type6',
   'terrain.flip',
   'edit.delete',
   'edit.selectAll',
@@ -55,7 +63,21 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
 ]);
 
 /** Actions that only mean something inside a level; on the map they do nothing. */
-export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['tool.block', 'tool.slope', 'tool.platform', 'tool.eraser', 'terrain.flip']);
+export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
+  'tool.block',
+  'tool.slope',
+  'tool.platform',
+  'tool.eraser',
+  'tool.item',
+  'tool.figure',
+  'ground.type1',
+  'ground.type2',
+  'ground.type3',
+  'ground.type4',
+  'ground.type5',
+  'ground.type6',
+  'terrain.flip',
+]);
 
 export type ActionId =
   | 'tool.select'
@@ -67,6 +89,14 @@ export type ActionId =
   | 'tool.slope'
   | 'tool.platform'
   | 'tool.eraser'
+  | 'tool.item'
+  | 'tool.figure'
+  | 'ground.type1'
+  | 'ground.type2'
+  | 'ground.type3'
+  | 'ground.type4'
+  | 'ground.type5'
+  | 'ground.type6'
   | 'terrain.flip'
   | 'view.tethers'
   | 'view.levels'
@@ -125,6 +155,17 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.platform', keys: ['P'] },
   { action: 'tool.eraser', keys: ['E'] },
   { action: 'terrain.flip', keys: ['F'] },
+  // Items and the player figure in a level (v2 step 4a). I is the Icon tool on the map.
+  { action: 'tool.item', keys: ['I'] },
+  { action: 'tool.figure', keys: ['C'] },
+  // Types of ground in a level, in the order solid, kill, water, breakable, crumbling, bumper (door types on the map).
+  // In the Ground and Platform tools they pick what is drawn next; otherwise they change the selected pieces.
+  { action: 'ground.type1', keys: ['1'] },
+  { action: 'ground.type2', keys: ['2'] },
+  { action: 'ground.type3', keys: ['3'] },
+  { action: 'ground.type4', keys: ['4'] },
+  { action: 'ground.type5', keys: ['5'] },
+  { action: 'ground.type6', keys: ['6'] },
   // Show every requirement tether, or only those of the selected doors and icons.
   { action: 'view.tethers', keys: ['L'] },
   // Show or hide the levels inside rooms on the world map (an addition to the design's list).
@@ -205,19 +246,25 @@ export function keyName(e: KeyEventLike): string {
   return e.key.length === 1 ? e.key.toUpperCase() : e.key.toUpperCase();
 }
 
-export function matchAction(e: KeyEventLike, keymap: Keymap, mac: boolean): ActionId | null {
+/**
+ * The action a key press stands for. The map and a level can use the same key
+ * for different things (I, 1 to 6), so one that works where the person is
+ * comes first; else the first with that key, so the browser's own shortcut
+ * does not run instead.
+ */
+export function matchAction(e: KeyEventLike, keymap: Keymap, mac: boolean, inLevel = false): ActionId | null {
   const mod = mac ? e.metaKey : e.ctrlKey;
   // The other platform's modifier (Ctrl on Mac) is not part of any shortcut.
   const stray = mac ? e.ctrlKey : e.metaKey;
   if (stray) return null;
   const key = keyName(e);
-  for (const binding of keymap) {
-    for (const k of binding.keys) {
+  const hits = keymap.filter((b) =>
+    b.keys.some((k) => {
       const c = parseChord(k);
-      if (c.key === key && c.mod === mod && c.shift === e.shiftKey && c.alt === e.altKey) return binding.action;
-    }
-  }
-  return null;
+      return c.key === key && c.mod === mod && c.shift === e.shiftKey && c.alt === e.altKey;
+    }),
+  );
+  return (hits.find((b) => (inLevel ? LEVEL_ACTIONS.has(b.action) : !LEVEL_ONLY_ACTIONS.has(b.action))) ?? hits[0])?.action ?? null;
 }
 
 /** Human-readable shortcut for tooltips, e.g. "⌘⇧Z" on Mac. */

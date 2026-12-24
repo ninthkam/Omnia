@@ -1,10 +1,12 @@
-import { addElements, flipShapes, moveElements, removeElements, replaceElement } from '../commands/levels';
+import { addElements, flipShapes, moveElements, removeElements, replaceElement, setSurface } from '../commands/levels';
 import { blockPoints } from '../geometry/levelTerrain';
 import { EPS } from '../geometry/rectRegion';
 import type { ActionId } from '../input/keymap';
 import { newId } from '../model/ids';
-import { levelOrigin, tileSize } from '../model/levels';
+import { isOnMap, levelContents } from '../model/levelContents';
+import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
+import { GROUND_KINDS, GROUND_LABELS, kindsFor, PLATFORM_KINDS, type GroundKind } from '../model/surfaces';
 import { elementBounds, isBlock, isProperShape, isShape, movePoints, removePoints, roundPoints, translateElement } from '../model/terrain';
 import type { LevelElement, Rect, Room, ShapeElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
@@ -44,6 +46,14 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
     case 'terrain.flip':
       flip(editor, view);
       return true;
+    case 'ground.type1':
+    case 'ground.type2':
+    case 'ground.type3':
+    case 'ground.type4':
+    case 'ground.type5':
+    case 'ground.type6':
+      pickGround(editor, view, GROUND_KINDS[Number(id.slice(-1)) - 1]!);
+      return true;
   }
   if (!id.startsWith('nudge')) return false;
   if (busy || selected.size === 0) return true;
@@ -60,14 +70,41 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   return true;
 }
 
-/** The selected terrain, in drawing order. */
+/** 1 to 6: what the Ground or Platform tool draws with; with another tool, the type of the selected ground. */
+function pickGround(editor: Editor, view: CanvasView | null, kind: GroundKind): void {
+  const room = openRoom(editor);
+  if (!room) return;
+  const label = GROUND_LABELS[kind].toLowerCase();
+  const platform = view?.toolId === 'platform';
+  if (view?.toolId === 'block' || platform) {
+    if (platform && !PLATFORM_KINDS.includes(kind)) {
+      editor.say(`A thin platform can’t be ${label}`);
+      editor.dispatch(null);
+    } else {
+      editor.ground = kind;
+      view.refreshGesture();
+    }
+    return;
+  }
+  if (view?.tool.active) return;
+  const pieces = selectedTerrain(editor).filter((e) => kindsFor(e).length > 0);
+  if (!pieces.some((e) => kindsFor(e).includes(kind))) editor.say(pieces.length ? `A thin platform can’t be ${label}` : 'Select some ground to change its type');
+  editor.dispatch(setSurface(editor.doc, editor.activeSheetId, room.id, editor.elementSelection, kind));
+}
+
+/** Everything selected in the level, in drawing order. */
 export function selectedTerrain(editor: Editor): LevelElement[] {
-  return (openRoom(editor)?.level?.elements ?? []).filter((e) => editor.elementSelection.has(e.id));
+  const room = openRoom(editor);
+  if (!room) return [];
+  return levelContents(room, editor.activeSheet, tileSize(editor.doc.settings)).filter((e) => editor.elementSelection.has(e.id));
 }
 
 export function deleteTerrain(editor: Editor, label = 'Delete'): void {
   const room = openRoom(editor);
-  if (room) editor.dispatch(removeElements(editor.doc, editor.activeSheetId, room.id, editor.elementSelection, label));
+  if (!room) return;
+  const icons = selectedTerrain(editor).filter(isOnMap).length;
+  if (icons > 0) editor.say(icons === 1 ? 'Its icon is gone from the map too' : 'Their icons are gone from the map too');
+  editor.dispatch(removeElements(editor.doc, editor.activeSheetId, room.id, editor.elementSelection, label));
 }
 
 /** Replaces the selected shape, unless that would make it cross itself. */
@@ -143,14 +180,14 @@ export function flipSelected(editor: Editor): void {
 }
 
 /**
- * Adds copies of terrain to the open level as one undo step and selects
+ * Adds copies of ground, items and figures to the open level as one undo step and selects
  * them. They land where the originals are in their own level, moved by `step`
  * tiles (0 = in place, for the first paste after a cut), and are brought
  * inside the room if that spot is outside it.
  */
 export function placeTerrain(editor: Editor, source: readonly LevelElement[], step: number, label: string): boolean {
   const room = openRoom(editor);
-  const bounds = unionRects(source.map(elementBounds).filter((b): b is Rect => b !== null));
+  const bounds = unionRects(source.map((e) => elementBounds(e, playerHeight(editor.doc.settings))).filter((b): b is Rect => b !== null));
   const box = room && roomBounds(room);
   if (!room || !bounds || !box) return false;
   const tile = tileSize(editor.doc.settings);

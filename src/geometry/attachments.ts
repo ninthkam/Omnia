@@ -1,4 +1,4 @@
-import { attachPoint } from '../model/items';
+import { attachPoint, shiftItem, withoutPlace } from '../model/items';
 import { roomContainsPoint } from '../model/rooms';
 import type { Icon, Note, Room, Sheet } from '../model/types';
 
@@ -13,6 +13,8 @@ import type { Icon, Note, Room, Sheet } from '../model/types';
  * - when its room is deleted, it is deleted too;
  * - when its room is resized, it stays where it is on the map (and stays
  *   attached, even if it is now outside the room).
+ * An icon's own place in its room's level moves with the room too, and is
+ * forgotten when the icon goes to a room that does not hold it.
  *
  * Returns the new lists, or null when nothing needs to change.
  */
@@ -54,20 +56,32 @@ export function syncAttachments(
     if (now) {
       const d = translation(old, now);
       if (d === 'same') return item;
-      if (d) return { ...item, x: item.x + d.dx, y: item.y + d.dy };
+      if (d) return shiftItem(item, d.dx, d.dy);
     }
     const candidates = holdersOf(old);
     if (now && !candidates.includes(now)) candidates.unshift(now);
     if (candidates.length === 0) return null;
     const p = attachPoint(item);
     const pick = candidates.find((r) => roomContainsPoint(r, p.x, p.y)) ?? now ?? candidates[0]!;
-    return pick.id === item.roomId ? item : { ...item, roomId: pick.id };
+    const place = (item as Partial<Icon>).inLevel;
+    const kept = place && candidates.length > 1 && !roomContainsPoint(pick, place.x, place.y) ? withoutPlace(item) : item;
+    return pick.id === item.roomId ? kept : { ...kept, roomId: pick.id };
   };
 
   const attach = <T extends Icon | Note>(item: T): T => {
     const p = attachPoint(item);
     const id = roomAt(p.x, p.y)?.id ?? null;
-    return id === item.roomId ? item : { ...item, roomId: id };
+    return id === item.roomId ? item : { ...withoutPlace(item), roomId: id };
+  };
+
+  /** Moved on the map by hand. If its room moved as well (both were selected), its place in the level goes with the room. */
+  const moved = <T extends Icon | Note>(item: T, prev: T): T => {
+    const out = attach(item);
+    const place = (out as Partial<Icon>).inLevel;
+    if (!place || place !== (prev as Partial<Icon>).inLevel || !out.roomId || !changed.has(out.roomId)) return out;
+    const [a, b] = [beforeRooms.get(out.roomId), afterRooms!.get(out.roomId)];
+    const d = a && b ? translation(a, b) : null;
+    return d && d !== 'same' ? { ...out, inLevel: { ...place, x: place.x + d.dx, y: place.y + d.dy } } : out;
   };
 
   const fix = <T extends Icon | Note>(list: readonly T[], beforeList: readonly T[] | undefined): T[] | null => {
@@ -84,7 +98,7 @@ export function syncAttachments(
         // Placed or pasted: copies of attached items arrive attached to the copied room.
         out = item.roomId === null || (afterRooms ?? roomMap(after)).get(item.roomId) === undefined ? attach(item) : item;
       } else if (prev !== item && (prev.x !== item.x || prev.y !== item.y)) {
-        out = attach(item);
+        out = moved(item, prev);
       } else if (item.roomId !== null && changed.has(item.roomId)) {
         out = follow(item);
       }

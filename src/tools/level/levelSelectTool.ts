@@ -2,7 +2,7 @@ import { addElements, moveElements, replaceElement } from '../../commands/levels
 import { hitPoint, type PointHit } from '../../geometry/pointHandles';
 import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeRect, type HandleId } from '../../geometry/handles';
 import { newId } from '../../model/ids';
-import { allPoints, elementBounds, insertPoint, isProperShape, isResizable, movePoints, resizeElement, roundPoints, translateElement } from '../../model/terrain';
+import { allPoints, elementBounds, insertPoint, isFigure, isProperShape, isResizable, movePoints, resizeElement, roundPoints, translateElement } from '../../model/terrain';
 import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, Vec } from '../../model/types';
 import type { LevelFrame, Tool, ToolHost, ToolPointer } from '../tool';
 import { boxBetween, drawsFree, placePoint, toLocal, toWorldRect } from './tiles';
@@ -228,8 +228,10 @@ export class LevelSelectTool implements Tool {
       return { kind: 'marquee', from: s.world, base };
     }
     const ids = editor.elementSelection;
-    const b = editor.levelIndex.boundsOf(s.id)!;
-    const copies = s.alt ? (f.room.level?.elements ?? []).filter((e) => ids.has(e.id)).map((e) => ({ ...e, id: newId() })) : null;
+    // A figure stands on its feet, in the middle of a tile.
+    const grabbed = editor.levelIndex.element(s.id)!;
+    const b = isFigure(grabbed) ? { x: grabbed.x - f.tile / 2, y: grabbed.y } : editor.levelIndex.boundsOf(s.id)!;
+    const copies = s.alt ? editor.levelContents.filter((e) => ids.has(e.id)).map((e) => ({ ...e, id: newId() })) : null;
     return { kind: 'move', from: s.world, anchor: { x: b.x, y: b.y }, ids, copies };
   }
 }

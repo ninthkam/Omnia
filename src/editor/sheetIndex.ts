@@ -3,8 +3,9 @@ import { SpatialIndex } from '../geometry/spatialIndex';
 import { sharedWalls, type WallSegment } from '../geometry/walls';
 import { depthOf, regionColor, regionMap } from '../model/regions';
 import { partBounds, roomBounds, roomContainsPoint, roomOverlapAreas, unionRects } from '../model/rooms';
+import { isItem } from '../model/terrain';
 import { estimateText, iconBounds, noteBounds, type MeasureText } from '../model/items';
-import type { Door, Icon, Layer, Note, Part, Rect, Region, Room, Sheet, Vec } from '../model/types';
+import type { Door, Icon, Layer, Level, Note, Part, Rect, Region, Room, Sheet, Vec } from '../model/types';
 
 /**
  * Derived, read-only lookups over one sheet: a spatial index of rooms, each
@@ -253,10 +254,16 @@ export class SheetIndex {
     return out;
   }
 
-  /** Requirements that a locked door or gate on this sheet needs but no icon on it gives. */
+  /** Rooms with an item in their level (and not on the map) that gives a requirement. */
+  levelGiversOf(requirementId: string): Room[] {
+    return [...this.byId.values()].filter((r) => givenInLevel(r.level).has(requirementId));
+  }
+
+  /** Requirements that a locked door or gate on this sheet needs but no icon on it, or item in its levels, gives. */
   unsourcedRequirements(): string[] {
     const given = new Set<string>();
     for (const e of this.itemEntries.values()) if (e.kind === 'icon' && e.icon.givesRequirementId) given.add(e.icon.givesRequirementId);
+    for (const r of this.byId.values()) for (const id of givenInLevel(r.level)) given.add(id);
     const out = new Set<string>();
     for (const e of this.doorEntries.values()) {
       const d = e.door;
@@ -659,6 +666,17 @@ export interface DoorEntry {
 export type ItemEntry =
   | { kind: 'icon'; icon: Icon; bounds: Rect; order: number }
   | { kind: 'note'; note: Note; bounds: Rect; order: number };
+
+const givenBy = new WeakMap<Level, ReadonlySet<string>>();
+const NONE_GIVEN: ReadonlySet<string> = new Set();
+
+/** The keys and abilities given by items that are only in a level. */
+function givenInLevel(level: Level | null): ReadonlySet<string> {
+  if (!level) return NONE_GIVEN;
+  let out = givenBy.get(level);
+  if (!out) givenBy.set(level, (out = new Set(level.elements.filter(isItem).flatMap((e) => e.givesRequirementId ?? []))));
+  return out;
+}
 
 /** A line from a locked door or gate (its middle) to an icon that gives what it needs. */
 export interface Tether {

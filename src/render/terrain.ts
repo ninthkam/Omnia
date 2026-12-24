@@ -1,23 +1,26 @@
 import { edgeCurves, runningClockwise } from '../geometry/curves';
 import { edgeDots } from '../geometry/pointHandles';
-import { blockRings, outsideElements } from '../geometry/levelTerrain';
+import { blockRings } from '../geometry/levelTerrain';
 import { HANDLE_SIZE, handlePoints, type HandleId } from '../geometry/handles';
-import { allPoints, isBlock, isPlatform, isShape, ringsOf } from '../model/terrain';
-import type { LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, Vec } from '../model/types';
+import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
+import { allPoints, isBlock, isPlatform, isShape, isTerrain, ringsOf } from '../model/terrain';
+import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, SurfaceKind, Vec } from '../model/types';
 import { worldToScreen } from '../view/camera';
 import { mixColor } from './color';
 import type { LevelScene } from './level';
 import { newPath } from './paths';
 import type { LevelIndex } from '../editor/levelIndex';
 import { themedRoomColors } from './rooms';
+import { addAllAround, isGround, surfaceMarks } from './surfaces';
 
 /**
- * Draws terrain. All solid pieces go into one path: its edge is stroked and
- * then covered by the fill, so pieces that touch look like one mass with a
+ * Draws terrain. All pieces of one type go into one path: its edge is stroked
+ * and then covered by the fill, so pieces that touch look like one mass with a
  * single edge round it. What is outside the room is hatched in the warning
  * colour.
  */
 export interface TerrainScene {
+  /** Everything in the level, items and figures too. */
   terrain: LevelIndex;
   elementSelection: ReadonlySet<string>;
   elementHandles: { bounds: Rect; only?: readonly HandleId[] } | null;
@@ -30,51 +33,126 @@ type Scene = LevelScene & TerrainScene;
 /** Screen px between hatch lines outside the room. */
 const HATCH_PX = 9;
 
-/** `inside` is the room's shape on screen; `color` the room's colour. Returns how many elements were drawn. */
-export function drawTerrain(ctx: CanvasRenderingContext2D, s: Scene, view: Rect, inside: Path2D, addRoom: (p: Path2D) => void, color: string): number {
-  const visible = s.terrain.elementsIn({ ...view, x: view.x - s.origin.x, y: view.y - s.origin.y });
-  if (visible.length === 0) return 0;
+/** `inside` is the room's shape on screen; `color` the room's colour. */
+export function drawTerrain(ctx: CanvasRenderingContext2D, s: Scene, visible: readonly LevelElement[], outside: ReadonlySet<LevelElement>, inside: Path2D, addRoom: (p: Path2D) => void, color: string): void {
+  if (!visible.some(isTerrain)) return;
   const look = s.theme.level;
+  const { background } = s.theme.canvas;
   const edge = themedRoomColors(s.theme, color).stroke;
-  const solid = mixColor(s.theme.canvas.background, color, look.solidMix);
-  const ground = groundPath(newPath(ctx), s, visible);
-  const platforms = visible.filter(isPlatform);
+  const ground = new Map<GroundKind, Ground[]>();
+  const platforms = new Map<GroundKind, PlatformElement[]>();
+  for (const e of visible) {
+    if (isGround(e)) add(ground, groundKind(e), e);
+    else if (isPlatform(e)) add(platforms, groundKind(e), e);
+  }
 
   ctx.save();
   ctx.clip(inside, 'evenodd');
-  drawGround(ctx, s, ground, solid, edge);
-  drawPlatforms(ctx, s, platforms, mixColor(edge, s.theme.level.platformTint, 0.55));
+  const marked = s.tile * s.camera.zoom >= MARKS_FROM_PX;
+  for (const kind of SURFACE_ORDER) {
+    // Spikes and springs go under solid ground, so ones along a wall do not poke into it.
+    if (kind === 'solid' && marked) for (const k of ['kill', 'bumper'] as const) drawEdgeMarks(ctx, s, k, ground.get(k) ?? []);
+    const pieces = ground.get(kind);
+    if (!pieces) continue;
+    const path = groundPath(newPath(ctx), s, pieces);
+    if (kind === 'solid') drawGround(ctx, s, path, mixColor(background, color, look.solidMix), edge);
+    else drawSurface(ctx, s, kind, pieces, path, marked);
+  }
+  for (const [kind, list] of platforms) {
+    const own = kind === 'solid' ? edge : look.surfaces[kind].color;
+    drawPlatforms(ctx, s, list, mixColor(own, look.platformTint, kind === 'solid' ? 0.55 : 0.2), kind);
+  }
   ctx.restore();
 
-  const outside = new Set(outsideElements(s.room));
-  const out = visible.filter((e) => outside.has(e));
-  if (out.length > 0) {
-    const warn = s.theme.overlap.color;
+  const out = visible.filter((e) => outside.has(e) && isTerrain(e));
+  if (out.length === 0) return;
+  const warn = s.theme.overlap.color;
+  ctx.save();
+  const beyond = newPath(ctx);
+  beyond.rect(0, 0, s.width, s.height);
+  addRoom(beyond);
+  ctx.clip(beyond, 'evenodd');
+  const shapes = groundPath(newPath(ctx), s, out);
+  drawGround(ctx, s, shapes, mixColor(background, warn, 0.18), warn);
+  drawPlatforms(ctx, s, out.filter(isPlatform), warn);
+  ctx.clip(shapes, 'nonzero');
+  drawHatch(ctx, s, warn);
+  ctx.restore();
+}
+
+type Ground = BlockElement | ShapeElement;
+
+/** Tiles smaller than this on screen show surfaces by colour alone. */
+const MARKS_FROM_PX = 7;
+
+function add<T>(groups: Map<GroundKind, T[]>, kind: GroundKind, e: T): void {
+  const list = groups.get(kind);
+  if (list) list.push(e);
+  else groups.set(kind, [e]);
+}
+
+/** Runs `draw` with the marks of each piece in place; lines keep their width on screen. */
+function withMarks(ctx: CanvasRenderingContext2D, s: Scene, pieces: readonly Ground[], width: number, draw: (p: Path2D) => void): void {
+  const { camera, origin, dpr } = s;
+  const k = camera.zoom * dpr;
+  ctx.save();
+  ctx.setTransform(k, 0, 0, k, (origin.x - camera.x) * k, (origin.y - camera.y) * k);
+  ctx.lineWidth = width / camera.zoom;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const e of pieces) draw(surfaceMarks(e, s.tile));
+  ctx.restore();
+}
+
+function drawEdgeMarks(ctx: CanvasRenderingContext2D, s: Scene, kind: SurfaceKind, pieces: readonly Ground[]): void {
+  if (pieces.length === 0) return;
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = s.theme.level.surfaces[kind].color;
+  withMarks(ctx, s, pieces, 1, (p) => ctx.fill(p));
+}
+
+/** Ground of a special kind: its colour, and the marks that go inside it or round it. */
+function drawSurface(ctx: CanvasRenderingContext2D, s: Scene, kind: SurfaceKind, pieces: readonly Ground[], path: Path2D, marked: boolean): void {
+  const look = s.theme.level;
+  const { color, mix, opacity, mark = color } = look.surfaces[kind];
+  const fill = mixColor(s.theme.canvas.background, color, mix);
+  ctx.strokeStyle = color;
+  if (kind === 'water') {
+    // See-through, so its edge line is kept outside it instead of being covered by the fill.
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = fill;
+    ctx.fill(path, 'nonzero');
+    ctx.globalAlpha = 0.75;
     ctx.save();
-    const beyond = newPath(ctx);
-    beyond.rect(0, 0, s.width, s.height);
-    addRoom(beyond);
-    ctx.clip(beyond, 'evenodd');
-    const shapes = groundPath(newPath(ctx), s, out);
-    drawGround(ctx, s, shapes, mixColor(s.theme.canvas.background, warn, 0.18), warn);
-    drawPlatforms(ctx, s, out.filter(isPlatform), warn);
-    ctx.clip(shapes, 'nonzero');
-    drawHatch(ctx, s, warn);
+    const around = newPath(ctx);
+    addAllAround(around, { x: -10, y: -10, width: s.width + 20, height: s.height + 20 });
+    around.addPath(path);
+    ctx.clip(around, 'nonzero');
+    ctx.lineWidth = look.solidEdge * 2;
+    ctx.stroke(path);
     ctx.restore();
-  }
-  return visible.length;
+  } else if (kind === 'crumbling' && marked) {
+    ctx.globalAlpha = 1;
+    withMarks(ctx, s, pieces, look.solidEdge * 2 + 1, (p) => ctx.stroke(p));
+    ctx.fillStyle = fill;
+    ctx.fill(path, 'nonzero');
+  } else drawGround(ctx, s, path, fill, color, false);
+  if (!marked || (kind !== 'water' && kind !== 'breakable')) return;
+  ctx.save();
+  ctx.clip(path, 'nonzero');
+  ctx.globalAlpha = kind === 'water' ? 0.55 : 0.85;
+  ctx.strokeStyle = mark;
+  withMarks(ctx, s, pieces, 1.4, (p) => ctx.stroke(p));
+  ctx.restore();
 }
 
 /** Outlines of the selected pieces, and the resize handles. */
-export function drawTerrainSelection(ctx: CanvasRenderingContext2D, s: Scene): void {
+export function drawTerrainSelection(ctx: CanvasRenderingContext2D, s: Scene, visible: readonly LevelElement[]): void {
   const { theme } = s;
   ctx.globalAlpha = 1;
   if (s.elementSelection.size > 0) {
     const p = newPath(ctx);
-    for (const id of s.elementSelection) {
-      const e = s.terrain.element(id);
-      if (e) addOutlineOf(p, s, e);
-    }
+    for (const e of visible) if (s.elementSelection.has(e.id)) addOutlineOf(p, s, e);
     ctx.lineJoin = 'miter';
     ctx.strokeStyle = theme.canvas.background;
     ctx.lineWidth = 4;
@@ -195,9 +273,9 @@ export function groundPath(p: Path2D, s: Placing, elements: readonly LevelElemen
   return p;
 }
 
-function drawGround(ctx: CanvasRenderingContext2D, s: LevelScene, path: Path2D, fill: string, edge: string): void {
+function drawGround(ctx: CanvasRenderingContext2D, s: LevelScene, path: Path2D, fill: string, edge: string, glows = true): void {
   const w = s.theme.level.solidEdge;
-  const { glow } = s.theme.room;
+  const glow = glows ? s.theme.room.glow : null;
   ctx.lineJoin = 'round'; // sharp corners of slopes would stick out past the ground beside them
   ctx.setLineDash([]);
   ctx.strokeStyle = edge;
@@ -213,8 +291,8 @@ function drawGround(ctx: CanvasRenderingContext2D, s: LevelScene, path: Path2D, 
   ctx.fill(path, 'nonzero');
 }
 
-/** A solid top to stand on, with a broken line under it: you can come up through it. */
-function drawPlatforms(ctx: CanvasRenderingContext2D, s: LevelScene, platforms: readonly PlatformElement[], color: string): void {
+/** A solid top to stand on, with a broken line under it: you can come up through it. A crumbling top has gaps in it, a breakable one cracks. */
+function drawPlatforms(ctx: CanvasRenderingContext2D, s: LevelScene, platforms: readonly PlatformElement[], color: string, kind: GroundKind = 'solid'): void {
   if (platforms.length === 0) return;
   const thick = platformPx(s);
   const top = Math.max(2, thick * 0.55);
@@ -223,11 +301,26 @@ function drawPlatforms(ctx: CanvasRenderingContext2D, s: LevelScene, platforms: 
   const p = newPath(ctx);
   for (const e of platforms) {
     const r = platformRect(s, e);
-    p.rect(r.x, r.y, r.width, top);
     const step = Math.max(6, (s.tile * s.camera.zoom) / 2);
+    if (kind === 'crumbling') for (let x = r.x; x < r.x + r.width - 1; x += step) p.rect(x, r.y, Math.min(step * 0.68, r.x + r.width - x), top);
+    else p.rect(r.x, r.y, r.width, top);
     for (let x = r.x; x < r.x + r.width - 1; x += step) p.rect(x, r.y + top, Math.min(step * 0.35, r.x + r.width - x), thick - top);
   }
   ctx.fill(p);
+  if (kind !== 'breakable') return;
+  const cracks = newPath(ctx);
+  for (const e of platforms) {
+    const r = platformRect(s, e);
+    const step = Math.max(8, s.tile * s.camera.zoom);
+    for (let x = r.x + step / 2; x < r.x + r.width - 2; x += step) {
+      cracks.moveTo(x - top * 0.4, r.y);
+      cracks.lineTo(x + top * 0.3, r.y + top * 0.45);
+      cracks.lineTo(x - top * 0.1, r.y + top);
+    }
+  }
+  ctx.strokeStyle = s.theme.canvas.background;
+  ctx.lineWidth = 1.5;
+  ctx.stroke(cracks);
 }
 
 function drawHatch(ctx: CanvasRenderingContext2D, s: LevelScene, color: string): void {
@@ -243,13 +336,18 @@ function drawHatch(ctx: CanvasRenderingContext2D, s: LevelScene, color: string):
   ctx.globalAlpha = 1;
 }
 
-function addOutlineOf(p: Path2D, s: LevelScene, e: LevelElement): void {
+function addOutlineOf(p: Path2D, s: Scene, e: LevelElement): void {
   if (isBlock(e)) {
     for (const ring of blockRings(e)) addRing(p, s, ring);
   } else if (isShape(e)) for (const ring of ringsOf(e)) addRing(p, s, ring);
   else if (isPlatform(e)) {
     const r = platformRect(s, e);
     p.rect(r.x, r.y, r.width, r.height);
+  } else {
+    const b = s.terrain.boundsOf(e.id);
+    if (!b) return;
+    const r = toScreen(s, { ...b, x: b.x + s.origin.x, y: b.y + s.origin.y });
+    p.rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6);
   }
 }
 

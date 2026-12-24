@@ -13,7 +13,7 @@ export interface SnapExclude {
 
 /** Tools of the map, and tools of an open level. Select is in both. */
 export type MapToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
-export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser';
+export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure';
 export type ToolId = MapToolId | LevelToolId;
 
 /** The open level, as tools need it. */
@@ -79,6 +79,8 @@ export interface ToolHost {
   worldPerPixel(): number;
   setDoorGhost(g: DoorGhost | null): void;
   setIconGhost(g: IconGhost | null): void;
+  /** Where the Player tool would place a figure: its feet, on the map. */
+  setFigureGhost(at: Vec | null): void;
   /** Opens the in-place text box on a note. A new note is only added when its text is committed. */
   editText(note: Note, isNew: boolean): void;
 }

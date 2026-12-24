@@ -3,12 +3,14 @@ import { outsideIds } from '../commands/levels';
 import type { Editor } from '../editor/editor';
 import { IS_MAC } from '../input/platform';
 import { blockAsShape, deletePoints, deleteTerrain, editBlockPoints, flipSelected, placeTerrain, selectedTerrain, setRounded } from '../editor/levelActions';
-import { allPoints, isBlock, isPlatform, isShape, isSlope, removePoints } from '../model/terrain';
+import { playerHeight } from '../model/levels';
+import { allPoints, isBlock, isFigure, isItem, isPlatform, isShape, isSlope, removePoints } from '../model/terrain';
 import { openingsOf } from '../geometry/openings';
 import { openingText } from '../render/level';
 import { Row, Section, Toggle } from './fields';
 import { DrawModeToggle, levelSizeText } from './LevelBar';
-import { TilesPerCellField } from './TilesPerCellField';
+import { GroundSection, ItemSection } from './LevelSelection';
+import { PlayerHeightField, TilesPerCellField } from './TilesPerCellField';
 
 const mod = IS_MAC ? '⌘' : 'Ctrl';
 
@@ -20,7 +22,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
   const { grid } = editor.displayDoc.settings;
   const openings = openingsOf(roomId, editor.index.doorsOfRoom(roomId));
   const selected = selectedTerrain(editor);
-  const outside = outsideIds(room);
+  const outside = outsideIds(room, editor.levelContents, playerHeight(editor.displayDoc.settings));
   const shape = editor.selectedShape;
   const points = editor.pointSelection.size;
   const all = shape ? allPoints(shape) : [];
@@ -47,7 +49,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
       )}
 
       {selected.length > 0 && (
-        <Section title="Terrain">
+        <Section title="Selected">
           <p data-testid="terrain-selected">{terrainText(selected)}</p>
           <div class="button-row">
             {selected.some(isShape) && (
@@ -75,6 +77,9 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
         </Section>
       )}
 
+      <GroundSection editor={editor} roomId={roomId} selected={selected} />
+      <ItemSection editor={editor} roomId={roomId} selected={selected} />
+
       {shape && (
         <Section title={`Points (${all.length})`}>
           <div class="button-row">
@@ -98,7 +103,8 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
 
       <Section title="Tiles">
         <TilesPerCellField editor={editor} testId="level-tiles" />
-        <p class="hint">For every level in this world. Changing it redraws the grid; nothing you have drawn moves.</p>
+        <PlayerHeightField editor={editor} testId="level-player" />
+        <p class="hint">Both are for every level in this world. Changing the tiles redraws the grid; nothing you have drawn moves.</p>
       </Section>
 
       <Section title="Grid">
@@ -135,5 +141,5 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
 /** "2 blocks, 1 slope". A shape with three sharp points is called a slope. */
 function terrainText(elements: ReturnType<typeof selectedTerrain>): string {
   const n = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
-  return [n(elements.filter(isBlock).length, 'block'), n(elements.filter(isSlope).length, 'slope'), n(elements.filter((e) => isShape(e) && !isSlope(e)).length, 'shape'), n(elements.filter(isPlatform).length, 'platform')].filter(Boolean).join(', ');
+  return [n(elements.filter(isBlock).length, 'block'), n(elements.filter(isSlope).length, 'slope'), n(elements.filter((e) => isShape(e) && !isSlope(e)).length, 'shape'), n(elements.filter(isPlatform).length, 'platform'), n(elements.filter(isItem).length, 'item'), n(elements.filter(isFigure).length, 'player figure')].filter(Boolean).join(', ');
 }

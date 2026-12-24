@@ -6,6 +6,8 @@ import type { Page } from '@playwright/test';
  * cells), then the camera is placed and part of the window is captured.
  */
 
+export type SceneSurface = 'kill' | 'water' | 'breakable' | 'crumbling' | 'bumper';
+
 export interface SceneRoom {
   name: string;
   parts: [number, number, number, number][];
@@ -19,9 +21,17 @@ export interface SceneRoom {
     /** Each block is a list of boxes. */
     blocks?: [number, number, number, number][][];
     slopes?: [number, number, number, number, 'sw' | 'se' | 'nw' | 'ne'][];
-    platforms?: [number, number, number][];
+    platforms?: [number, number, number, SceneSurface?][];
     /** Rings of points; a third value of 1 makes a point rounded. */
     shapes?: ([number, number] | [number, number, 1])[][];
+    /** Boxes of special ground; water can have a current. */
+    surfaces?: [SceneSurface, number, number, number, number, ('n' | 'e' | 's' | 'w')?][];
+    /** Special ground as rings of points. */
+    surfaceShapes?: [SceneSurface, ([number, number] | [number, number, 1])[]][];
+    /** Items by their centre; the last value names the requirement they give (or, for a lock, ask for). */
+    items?: [kind: string, x: number, y: number, label?: string, requirement?: string][];
+    /** Player figures by their feet. */
+    figures?: [number, number][];
   };
   /** Layer name (default "Rooms"). */
   layer?: string;
@@ -96,6 +106,8 @@ export async function load(
     for (const r of scene.regions ?? []) regionIds[r.name] = id();
     const groupIds: Record<string, string> = {};
     for (const g of scene.groups ?? []) groupIds[g] = id();
+    const reqIds: Record<string, string> = {};
+    const requirements = (scene.requirements ?? []).map((r) => ({ id: (reqIds[r.name] = id()), ...r }));
     const roomIds: Record<string, string> = {};
     const t = cell / 4;
     const pointsOf = (list: ([number, number] | [number, number, 1])[]) => list.map(([x, y, smooth]) => ({ x: x * t, y: y * t, ...(smooth && { smooth: true }) }));
@@ -108,7 +120,21 @@ export async function load(
           return { id: id(), type: 'shape', points: pointsOf({ sw: [sw, nw, se], se: [se, sw, ne], nw: [nw, ne, sw], ne: [ne, se, nw] }[solid] as [number, number][]) };
         }),
         ...(r.terrain.shapes ?? []).map((points) => ({ id: id(), type: 'shape', points: pointsOf(points) })),
-        ...(r.terrain.platforms ?? []).map(([x, y, w]) => ({ id: id(), type: 'platform', x: x * t, y: y * t, width: w * t })),
+        ...(r.terrain.platforms ?? []).map(([x, y, w, surface]) => ({ id: id(), type: 'platform', x: x * t, y: y * t, width: w * t, ...(surface && { surface }) })),
+        ...(r.terrain.surfaces ?? []).map(([surface, x, y, w, h, flow]) => ({ id: id(), type: 'block', rects: [{ x: x * t, y: y * t, width: w * t, height: h * t }], surface, ...(flow && { flow }) })),
+        ...(r.terrain.surfaceShapes ?? []).map(([surface, points]) => ({ id: id(), type: 'shape', points: pointsOf(points), surface })),
+        ...(r.terrain.items ?? []).map(([kind, x, y, label = '', req]) => ({
+          id: id(),
+          type: 'item',
+          kind,
+          x: x * t,
+          y: y * t,
+          size: t,
+          label,
+          givesRequirementId: req && kind !== 'lock' ? reqIds[req] : null,
+          requirementId: req && kind === 'lock' ? reqIds[req] : null,
+        })),
+        ...(r.terrain.figures ?? []).map(([x, y]) => ({ id: id(), type: 'figure', x: x * t, y: y * t })),
       ];
       return { x: Math.min(...r.parts.map((p) => p[0])) * cell, y: Math.min(...r.parts.map((p) => p[1])) * cell, elements };
     };
@@ -135,8 +161,6 @@ export async function load(
     }));
     const groups = (scene.groups ?? []).map((g) => ({ id: groupIds[g], name: g }));
     // Scenes sit away from the origin so the screen frame stays out of the picture.
-    const reqIds: Record<string, string> = {};
-    const requirements = (scene.requirements ?? []).map((r) => ({ id: (reqIds[r.name] = id()), ...r }));
     o.editor.replaceDocument({
       ...doc,
       requirements,

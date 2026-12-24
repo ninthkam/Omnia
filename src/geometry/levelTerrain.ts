@@ -1,7 +1,7 @@
 import { newId } from '../model/ids';
 import { levelOrigin } from '../model/levels';
 import { partBounds } from '../model/rooms';
-import { allPoints, elementBounds, elementCentre, isBlock, isPlatform, isShape } from '../model/terrain';
+import { allPoints, elementBounds, elementCentre, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
 import type { BlockElement, Level, LevelElement, Part, PlatformElement, Rect, Room, ShapeElement, Vec } from '../model/types';
 import { shapeRings } from './curves';
 import { cutGround, trimGround } from './cutShapes';
@@ -23,28 +23,32 @@ export function roomRects(parts: readonly Part[], origin: Vec): Rect[] {
 
 // ------------------------------------------------------------ outside --
 
-const outsideCache = new WeakMap<Room, LevelElement[]>();
+const outsideCache = new WeakMap<Room, { contents: readonly LevelElement[]; player: number; out: LevelElement[] }>();
 /** Whether each element is outside, for one shape of room (the parts list is replaced when the shape changes). */
 const byParts = new WeakMap<readonly Part[], WeakMap<LevelElement, boolean>>();
 
-/** Terrain that is partly or wholly outside the room: kept, and flagged. */
-export function outsideElements(room: Room): readonly LevelElement[] {
-  if (!room.level) return [];
-  let out = outsideCache.get(room);
-  if (out) return out;
+/**
+ * What is partly or wholly outside the room: kept, and flagged. Items and
+ * figures count by their middle. `contents` can add the room's map icons, and
+ * `player` is the figure's height.
+ */
+export function outsideElements(room: Room, contents: readonly LevelElement[] = room.level?.elements ?? [], player = 0): readonly LevelElement[] {
+  if (contents.length === 0) return [];
+  const was = outsideCache.get(room);
+  if (was && was.contents === contents && was.player === player) return was.out;
   let known = byParts.get(room.parts);
   if (!known) byParts.set(room.parts, (known = new WeakMap()));
   let inside: Rect[] | null = null;
-  out = [];
-  for (const e of room.level.elements) {
-    let is = known.get(e);
+  const out: LevelElement[] = [];
+  for (const e of contents) {
+    let is = isFigure(e) ? undefined : known.get(e);
     if (is === undefined) {
       inside ??= combineRects(roomRects(room.parts, levelOrigin(room)));
-      known.set(e, (is = !coveredBy(e, inside)));
+      known.set(e, (is = !coveredBy(e, inside, player)));
     }
     if (is) out.push(e);
   }
-  outsideCache.set(room, out);
+  outsideCache.set(room, { contents, player, out });
   return out;
 }
 
@@ -52,7 +56,11 @@ export function outsideElements(room: Room): readonly LevelElement[] {
 const CURVE_SLACK = 0.25;
 
 /** Whether an element lies wholly in an area (given as boxes that do not overlap). */
-export function coveredBy(e: LevelElement, area: readonly Rect[]): boolean {
+export function coveredBy(e: LevelElement, area: readonly Rect[], player = 0): boolean {
+  if (isItem(e) || isFigure(e)) {
+    const c = elementCentre(e, player)!;
+    return area.some((r) => c.x >= r.x - EPS && c.x <= r.x + r.width + EPS && c.y >= r.y - EPS && c.y <= r.y + r.height + EPS);
+  }
   const slack = (b: Rect) => EPS * (b.width + b.height + 1);
   const b = elementBounds(e);
   if (!b) return true;
@@ -209,9 +217,9 @@ function pieces<T extends LevelElement>(e: T, shapes: Partial<T>[]): T[] {
  * Divides a level when some of its room's parts become a room of their own.
  * Everything stays where it is and goes to the room now holding that spot:
  * blocks and shapes are cut at the join, other elements go whole by their
- * middle. What is outside both stays with the original room.
+ * middle (`player` is the figure's height). What is outside both stays with the original room.
  */
-export function splitLevel(level: Level, moving: readonly Part[]): { stays: LevelElement[]; moves: LevelElement[] } {
+export function splitLevel(level: Level, moving: readonly Part[], player = 0): { stays: LevelElement[]; moves: LevelElement[] } {
   const area = roomRects(moving, level);
   const stays: LevelElement[] = [];
   const moves: LevelElement[] = [];
@@ -238,7 +246,7 @@ export function splitLevel(level: Level, moving: readonly Part[]): { stays: Leve
         continue;
       }
     }
-    const c = elementCentre(e);
+    const c = elementCentre(e, player);
     const goes = c !== null && area.some((r) => c.x >= r.x && c.x <= r.x + r.width && c.y >= r.y && c.y <= r.y + r.height);
     (goes ? moves : stays).push(e);
   }

@@ -1,6 +1,7 @@
 import { outsideElements } from '../geometry/levelTerrain';
 import { roomOutline } from '../geometry/roomOutline';
-import { isPlatform } from '../model/terrain';
+import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
+import { isItem, isPlatform, isTerrain } from '../model/terrain';
 import type { LevelElement, Room } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
@@ -10,8 +11,9 @@ import { addOutline } from './rooms';
 import { groundPath } from './terrain';
 
 /**
- * The levels inside rooms, as the world map shows them: solid ground and
- * platforms in a softer version of the room's colour. Each level's shapes
+ * The levels inside rooms, as the world map shows them: ground and platforms
+ * in a softer version of the room's colour (special surfaces in their own),
+ * and items as dots. Player figures are left out. Each level's shapes
  * are prepared once, measured from the level's origin, and reused until its
  * contents change; moving its room only moves where they are drawn.
  */
@@ -23,6 +25,11 @@ const FADE_TO_PX = 1.6;
 const EDGE_FROM_PX = 16;
 /** Platforms are never thinner than this on screen. */
 const MIN_PLATFORM_PX = 1;
+/** Items are dots this large, as a share of their size, once a tile's worth of dot is this large on screen. */
+const DOT = 0.3;
+const DOT_FROM_PX = 0.6;
+/** Water is see-through on the map too. */
+const MAP_WATER = 0.6;
 
 /** How strongly terrain shows on the map, from 0 (too small to read) to 1. */
 export function mapLevelStrength(cellPx: number): number {
@@ -30,9 +37,11 @@ export function mapLevelStrength(cellPx: number): number {
 }
 
 interface Shapes {
-  ground: Path2D | null;
-  /** The tops of the platforms, as lines. */
-  platforms: Path2D | null;
+  /** Ground and the tops of platforms (as lines), a path for each type, from back to front. */
+  ground: [GroundKind, Path2D][];
+  platforms: [GroundKind, Path2D][];
+  /** Items, as dots. */
+  items: Path2D | null;
 }
 
 /** By the list of elements, which is replaced whenever anything in the level changes. */
@@ -49,19 +58,32 @@ const FINE = 1024;
 
 function shapesAt(ctx: CanvasRenderingContext2D | null, elements: readonly LevelElement[], camera: Camera, origin: { x: number; y: number }, dpr: number): Shapes {
   const make = () => (ctx ? newPath(ctx) : new Path2D());
-  const flat = elements.filter(isPlatform);
-  const solid = elements.some((e) => e.type === 'block' || e.type === 'shape');
-  let platforms: Path2D | null = null;
-  if (flat.length > 0) {
-    platforms = make();
+  const at = (x: number, y: number) => ({ x: (x + origin.x - camera.x) * camera.zoom, y: (y + origin.y - camera.y) * camera.zoom });
+  const ground: Shapes['ground'] = [];
+  const platforms: Shapes['platforms'] = [];
+  for (const kind of SURFACE_ORDER) {
+    const own = elements.filter((e) => isTerrain(e) && groundKind(e) === kind);
+    if (own.length === 0) continue;
+    if (own.some((e) => !isPlatform(e))) ground.push([kind, groundPath(make(), { origin, camera, dpr }, own)]);
+    const flat = own.filter(isPlatform);
+    if (flat.length === 0) continue;
+    const tops = make();
     for (const e of flat) {
-      const x = (e.x + origin.x - camera.x) * camera.zoom;
-      const y = (e.y + origin.y - camera.y) * camera.zoom;
-      platforms.moveTo(x, y);
-      platforms.lineTo(x + e.width * camera.zoom, y);
+      const p = at(e.x, e.y);
+      tops.moveTo(p.x, p.y);
+      tops.lineTo(p.x + e.width * camera.zoom, p.y);
     }
+    platforms.push([kind, tops]);
   }
-  return { ground: solid ? groundPath(make(), { origin, camera, dpr }, elements) : null, platforms };
+  const found = elements.filter(isItem);
+  const items = found.length ? make() : null;
+  for (const e of found) {
+    const p = at(e.x, e.y);
+    const r = e.size * DOT * camera.zoom;
+    items!.moveTo(p.x + r, p.y);
+    items!.arc(p.x, p.y, r, 0, Math.PI * 2);
+  }
+  return { ground, platforms, items };
 }
 
 export interface MapLevelLook {
@@ -89,7 +111,7 @@ export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, ro
   let drawn = 0;
   for (const room of rooms) {
     const { level } = room;
-    if (!level || level.elements.length === 0) continue;
+    if (!level || !level.elements.some((e) => isTerrain(e) || isItem(e))) continue;
     if (drawn++ === 0) beginGroup(ctx, 'levels', 'Levels');
     // Close up, the clip also keeps edge lines within the room's rounded corners.
     const clipped = edged || outsideElements(room).length > 0;
@@ -109,23 +131,32 @@ export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, ro
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, (level.x - camera.x) * scale * dpr, (level.y - camera.y) * scale * dpr);
     }
     ctx.globalAlpha = alpha;
-    if (shapes.ground) {
-      if (edged) {
-        ctx.strokeStyle = edge;
+    const tint = (kind: GroundKind, own: string) => (kind === 'solid' ? own : mixColor(look.surfaces[kind].color, look.mapGround.toward, look.mapSurface));
+    for (const [kind, path] of shapes.ground) {
+      if (edged && kind !== 'water') {
+        ctx.strokeStyle = tint(kind, edge);
         ctx.lineJoin = 'round';
         ctx.lineWidth = (look.mapEdgeWidth * 2) / scale;
-        ctx.stroke(shapes.ground);
+        ctx.stroke(path);
       }
-      ctx.fillStyle = fill;
-      ctx.fill(shapes.ground, 'nonzero');
+      ctx.globalAlpha = kind === 'water' ? alpha * MAP_WATER : alpha;
+      ctx.fillStyle = tint(kind, fill);
+      ctx.fill(path, 'nonzero');
+      ctx.globalAlpha = alpha;
     }
-    if (shapes.platforms) {
+    if (shapes.items && L.tile * camera.zoom * DOT >= DOT_FROM_PX) {
+      ctx.fillStyle = L.theme.icon.color;
+      ctx.fill(shapes.items);
+    }
+    if (shapes.platforms.length > 0) {
       // The line is centred on the platform's top, so it is moved down by half its thickness.
       ctx.translate(0, thick / 2 / scale);
-      ctx.strokeStyle = edge;
       ctx.lineCap = 'butt';
       ctx.lineWidth = thick / scale;
-      ctx.stroke(shapes.platforms);
+      for (const [kind, path] of shapes.platforms) {
+        ctx.strokeStyle = tint(kind, edge);
+        ctx.stroke(path);
+      }
     }
     ctx.restore();
   }

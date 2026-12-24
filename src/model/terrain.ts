@@ -1,9 +1,9 @@
 import { edgeCurves, shapeRings } from '../geometry/curves';
 import { isProperArea, polygonCentre } from '../geometry/polygon';
-import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, TerrainElement, Vec } from './types';
+import type { BlockElement, FigureElement, ItemElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, TerrainElement, Vec } from './types';
 
 /**
- * Plain helpers over terrain, the solid parts of a level (no drawing).
+ * Plain helpers over what is in a level (no drawing).
  * Positions are measured from the level's origin. An element that is not
  * well formed is treated like an unknown type: kept, but never touched.
  */
@@ -32,8 +32,28 @@ export function isTerrain(e: LevelElement): e is TerrainElement {
   return isBlock(e) || isShape(e) || isPlatform(e);
 }
 
-/** Box round an element, or null if this build does not know it. A platform has no height of its own. */
-export function elementBounds(e: LevelElement): Rect | null {
+export function isItem(e: LevelElement): e is ItemElement {
+  return e.type === 'item' && nums(e, 'x', 'y', 'size') && typeof (e as ItemElement).kind === 'string';
+}
+
+export function isFigure(e: LevelElement): e is FigureElement {
+  return e.type === 'figure' && nums(e, 'x', 'y');
+}
+
+/** Whether this build can show and edit an element. */
+export function isKnown(e: LevelElement): boolean {
+  return isTerrain(e) || isItem(e) || isFigure(e);
+}
+
+/** The player figure is this wide, as a share of its height. */
+const FIGURE_WIDTH = 0.42;
+
+/**
+ * Box round an element, or null if this build does not know it. A platform
+ * has no height of its own, and a figure is as tall as the world's player
+ * (`player`, in map units).
+ */
+export function elementBounds(e: LevelElement, player = 0): Rect | null {
   if (isBlock(e)) {
     let x0 = Infinity;
     let y0 = Infinity;
@@ -59,6 +79,8 @@ export function elementBounds(e: LevelElement): Rect | null {
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
   if (isPlatform(e)) return { x: e.x, y: e.y, width: e.width, height: 0 };
+  if (isItem(e)) return { x: e.x - e.size / 2, y: e.y - e.size / 2, width: e.size, height: e.size };
+  if (isFigure(e)) return { x: e.x - (player * FIGURE_WIDTH) / 2, y: e.y - player, width: player * FIGURE_WIDTH, height: player };
   return null;
 }
 
@@ -166,9 +188,9 @@ export function removePoints(e: ShapeElement, at: ReadonlySet<number>): ShapeEle
 }
 
 /** The middle of an element's mass, or null if it has no place this build knows. */
-export function elementCentre(e: LevelElement): Vec | null {
+export function elementCentre(e: LevelElement, player = 0): Vec | null {
   if (isShape(e)) return polygonCentre(shapeRings(e)[0]!);
-  const b = elementBounds(e);
+  const b = elementBounds(e, player);
   if (b) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const at = e as Partial<Vec>;
   return typeof at.x === 'number' && typeof at.y === 'number' ? { x: at.x, y: at.y } : null;

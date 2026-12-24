@@ -2019,3 +2019,42 @@ body.dragging-preset * {
   font-size: 12px;
   text-align: right;
 }
+.tool-options .ground-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tool-options .ground-kind .swatch-sm {
+  margin: 0;
+}
+.kind-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+  margin-bottom: 6px;
+}
+.kind-grid button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.kind-grid button:hover {
+  border-color: var(--accent);
+}
+.kind-grid button.on {
+  border-color: var(--accent);
+  background: #1d2f3d;
+  color: var(--accent);
+}
+.kind-grid .swatch-sm {
+  margin: 0;
+}

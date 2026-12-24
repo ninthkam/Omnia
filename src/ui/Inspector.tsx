@@ -13,7 +13,7 @@ import { RegionInspector } from './RegionInspector';
 import { RequirementsSection } from './RequirementsSection';
 import { LevelInspector } from './LevelInspector';
 import { RoomInspector } from './RoomInspector';
-import { TilesPerCellField } from './TilesPerCellField';
+import { PlayerHeightField, TilesPerCellField } from './TilesPerCellField';
 import { ThemePicker } from './ThemePicker';
 import { useSubscribe } from './useSubscribe';
 
@@ -233,6 +233,7 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
           />
         </Row>
         <TilesPerCellField editor={editor} testId="scale-tiles" />
+        <PlayerHeightField editor={editor} testId="scale-player" />
       </Section>
 
       <Section title="Screen frame">

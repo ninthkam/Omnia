@@ -13,6 +13,19 @@ export function clampTilesPerCell(n: number): number {
   return Math.max(MIN_TILES_PER_CELL, Math.min(MAX_TILES_PER_CELL, Math.round(n)));
 }
 
+export const MIN_PLAYER_HEIGHT = 0.5;
+export const MAX_PLAYER_HEIGHT = 16;
+
+/** The player's height in tiles, within the allowed range. */
+export function clampPlayerHeight(n: number): number {
+  return Number.isFinite(n) ? Math.max(MIN_PLAYER_HEIGHT, Math.min(MAX_PLAYER_HEIGHT, n)) : 2;
+}
+
+/** The player's height in map units. */
+export function playerHeight(settings: Pick<ProjectSettings, 'grid' | 'scale'>): number {
+  return tileSize(settings) * clampPlayerHeight(settings.scale.playerHeight);
+}
+
 /** Size of one level tile, in map units. */
 export function tileSize(settings: Pick<ProjectSettings, 'grid' | 'scale'>): number {
   return settings.grid.cellSize / clampTilesPerCell(settings.scale.tilesPerCell);

@@ -419,6 +419,8 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
     title: 'In a level',
     rows: [
       { label: 'Ground, Slope, Platform, Eraser', actions: ['tool.block', 'tool.slope', 'tool.platform', 'tool.eraser'] },
+      { label: 'Item, Player figure', actions: ['tool.item', 'tool.figure'] },
+      { label: 'Type of ground: solid, kill, water…', actions: ['ground.type1', 'ground.type2', 'ground.type3', 'ground.type4', 'ground.type5', 'ground.type6'] },
       { label: 'Paint blocks, or erase a box', keys: 'Shift+drag' },
       { label: 'Draw on tiles, or freehand', actions: ['grid.toggleSnap'] },
       { label: 'Swap tiles and freehand for one drag', keys: 'Mod+drag' },

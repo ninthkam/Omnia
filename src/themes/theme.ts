@@ -1,4 +1,4 @@
-import type { IconKind } from '../model/types';
+import type { IconKind, SurfaceKind } from '../model/types';
 
 /** A colour mixed part of the way toward another (e.g. muted fills, pale outlines). */
 export interface ColorMix {
@@ -81,9 +81,6 @@ export interface Theme {
     fillOpacity: number;
     /** How far everything outside the room fades into the background (1 hides it). */
     outsideFade: number;
-    /** The room's icons, shown as faint markers no larger than `markerMaxPx`. */
-    markerOpacity: number;
-    markerMaxPx: number;
     /** Door marks in the openings. */
     doorThickness: number;
     doorGlyph: number;
@@ -94,10 +91,16 @@ export interface Theme {
     /** Thin platforms: thickness as a share of a tile, and the colour theirs leans toward. */
     platformThickness: number;
     platformTint: string;
+    /** Special surfaces: each one's colour, how much of it is in the fill, and how solid the fill is. `mark` is the colour of cracks and waves, if not the same. */
+    surfaces: Record<SurfaceKind, { color: string; mix: number; opacity: number; mark?: string }>;
+    /** The player figure. */
+    figure: string;
     /** Levels on the world map: ground is the room's colour moved toward another, and so are its edge and platforms. */
     mapGround: { toward: string; amount: number };
     mapEdge: { toward: string; amount: number };
     mapEdgeWidth: number;
+    /** Special surfaces on the map: how far each one's colour moves toward `mapGround.toward`. */
+    mapSurface: number;
   };
   /** The selection box (marquee). */
   marquee: { stroke: string; fill: string };

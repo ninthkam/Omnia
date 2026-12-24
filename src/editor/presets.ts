@@ -2,6 +2,7 @@ import { compound, type Command } from '../commands/command';
 import { patchCommand } from '../commands/patch';
 import { setSheetList } from '../commands/rooms';
 import { newId } from '../model/ids';
+import { levelRequirements, mapLevelRequirements } from '../model/levelContents';
 import { iconBounds, noteBounds, type MeasureText } from '../model/items';
 import { findSheet } from '../model/project';
 import { regionMap, ancestors } from '../model/regions';
@@ -91,7 +92,8 @@ export function presetFromSelection(editor: Editor, name = presetName(editor)): 
   }
   const reqIds = new Set<string>();
   for (const d of src.doors) if (d.requirementId) reqIds.add(d.requirementId);
-  for (const i of src.icons) if (i.givesRequirementId) reqIds.add(i.givesRequirementId);
+  for (const i of src.icons) for (const id of [i.givesRequirementId, i.requirementId]) if (id) reqIds.add(id);
+  for (const r of src.rooms) for (const id of levelRequirements(r.level)) reqIds.add(id);
 
   return {
     id: newId(),
@@ -180,9 +182,9 @@ export function placePreset(doc: Project, sheetId: string, preset: Preset, dx: n
   if (newReqs.length) add(patchCommand('Place preset', presetsLens, at, { requirements: [...at.requirements, ...newReqs] }));
 
   const req = (id: string | null) => (id ? (reqIds.get(id) ?? (doc.requirements.some((r) => r.id === id) ? id : null)) : null);
-  const rooms = preset.rooms.map((r) => ({ ...r, regionId: r.regionId ? (regionIds.get(r.regionId) ?? null) : null }));
+  const rooms = preset.rooms.map((r) => ({ ...r, regionId: r.regionId ? (regionIds.get(r.regionId) ?? null) : null, level: mapLevelRequirements(r.level, req) }));
   const doors: Door[] = preset.doors.map((d) => ({ ...d, requirementId: req(d.requirementId) }));
-  const icons: Icon[] = preset.icons.map((i) => ({ ...i, givesRequirementId: req(i.givesRequirementId) }));
+  const icons: Icon[] = preset.icons.map((i) => ({ ...i, givesRequirementId: req(i.givesRequirementId), ...(i.requirementId && { requirementId: req(i.requirementId) }) }));
   const copies: Copies = makeCopies(findSheet(at, sheetId), rooms, preset.groups, dx, dy, activeLayerId, doors, { icons, notes: preset.notes });
   add(addCopies(at, sheetId, copies, 'Place preset'));
   if (parts.length === 0) return null;

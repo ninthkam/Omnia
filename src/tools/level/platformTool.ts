@@ -1,5 +1,6 @@
 import { EPS } from '../../geometry/rectRegion';
 import { newId } from '../../model/ids';
+import { PLATFORM_KINDS, surfaceFields } from '../../model/surfaces';
 import type { PlatformElement, Vec } from '../../model/types';
 import type { LevelFrame, ToolHost, ToolPointer } from '../tool';
 import { DrawTool } from './drawTool';
@@ -17,6 +18,7 @@ export class PlatformTool extends DrawTool<Gesture> {
   }
 
   protected shape(g: Gesture, p: ToolPointer, f: LevelFrame, host: ToolHost): PlatformElement | null {
+    const { ground } = host.editor;
     const b = localBounds(f);
     let [from, to] = [0, 0];
     if (drawsFree(host, p.mod)) {
@@ -26,6 +28,6 @@ export class PlatformTool extends DrawTool<Gesture> {
       const r = boxOf(f, g.tile, tileAt(f, p.world));
       [from, to] = [Math.max(r.x, b.x), Math.min(r.x + r.width, b.x + b.width)];
     }
-    return to - from > EPS ? { id: g.id, type: 'platform', x: from, y: g.point.y, width: to - from } : null;
+    return to - from > EPS ? { id: g.id, type: 'platform', x: from, y: g.point.y, width: to - from, ...surfaceFields(PLATFORM_KINDS.includes(ground) ? ground : 'solid') } : null;
   }
 }

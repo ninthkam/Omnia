@@ -1,5 +1,6 @@
 import { newId } from '../model/ids';
 import { findSheet } from '../model/project';
+import { mapLevelRequirements } from '../model/levelContents';
 import type { Door, DoorType, Project, Requirement, Sheet } from '../model/types';
 import type { Command, Lens } from './command';
 import { patchCommand } from './patch';
@@ -105,7 +106,7 @@ export function updateRequirement(doc: Project, id: string, patch: Partial<Omit<
   return patchCommand(label, requirementsLens, doc, { requirements: reqs });
 }
 
-/** Deletes a requirement; doors that asked for it, and icons that gave it, are left without one. */
+/** Deletes a requirement; doors and locks that asked for it, and icons and items that gave it, are left without one. */
 export function deleteRequirement(doc: Project, id: string): Command | null {
   if (!doc.requirements.some((r) => r.id === id)) return null;
   const sheets = doc.sheets.map((s) => {
@@ -116,6 +117,12 @@ export function deleteRequirement(doc: Project, id: string): Command | null {
     if (s.icons.some((i) => i.givesRequirementId === id)) {
       next = { ...next, icons: s.icons.map((i) => (i.givesRequirementId === id ? { ...i, givesRequirementId: null } : i)) };
     }
+    if (next.icons.some((i) => i.requirementId === id)) next = { ...next, icons: next.icons.map((i) => (i.requirementId === id ? { ...i, requirementId: null } : i)) };
+    const rooms = s.rooms.map((r) => {
+      const level = mapLevelRequirements(r.level, (req) => (req === id ? null : req));
+      return level === r.level ? r : { ...r, level };
+    });
+    if (rooms.some((r, i) => r !== s.rooms[i])) next = { ...next, rooms };
     return next;
   });
   return patchCommand('Delete requirement', requirementsLens, doc, { requirements: doc.requirements.filter((r) => r.id !== id), sheets });

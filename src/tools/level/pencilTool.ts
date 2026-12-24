@@ -1,5 +1,6 @@
 import { addElements } from '../../commands/levels';
 import { groundFromStroke } from '../../geometry/freehand';
+import { surfaceFields } from '../../model/surfaces';
 import type { Vec } from '../../model/types';
 import type { LevelFrame, Tool, ToolHost, ToolPointer } from '../tool';
 import { toLocal } from './tiles';
@@ -52,7 +53,8 @@ export class PencilTool implements Tool {
       editor.dispatch(null);
       return;
     }
-    if (editor.dispatch(addElements(editor.doc, editor.activeSheetId, f.room.id, made, 'Draw ground'))) editor.setElementSelection(made.map((e) => e.id));
+    const ground = made.map((e) => ({ ...e, ...surfaceFields(editor.ground) }));
+    if (editor.dispatch(addElements(editor.doc, editor.activeSheetId, f.room.id, ground, 'Draw ground'))) editor.setElementSelection(made.map((e) => e.id));
   }
 
   cancel(host: ToolHost): void {

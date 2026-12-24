@@ -3,7 +3,7 @@ import type { PrefsStore } from '../editor/prefs';
 import { inflateRect, rectContains } from '../geometry/rect';
 import { isSnapActive, snapPoint, snapStep, snapValue } from '../geometry/snap';
 import { alignmentGuides, nearestGaps, smartSnap, type Gap, type Guide, type Probes } from '../geometry/smartSnap';
-import { clampTilesPerCell, levelOrigin, tileSize } from '../model/levels';
+import { clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { isSingleRect, partBounds, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
@@ -26,6 +26,7 @@ import { PlatformTool } from '../tools/level/platformTool';
 import { SlopeTool } from '../tools/level/slopeTool';
 import { boxOf, drawsFree, snapCorner, tileAt, toWorldRect } from '../tools/level/tiles';
 import { EitherTool } from '../tools/level/eitherTool';
+import { FigureTool, ItemTool } from '../tools/level/placeTools';
 import { PencilTool } from '../tools/level/pencilTool';
 import { RoundEraserTool } from '../tools/level/roundEraserTool';
 import type { DoorGhost } from '../render/doors';
@@ -72,6 +73,8 @@ export class CanvasView implements ToolHost {
     slope: new SlopeTool(),
     platform: new PlatformTool(),
     eraser: new EitherTool('eraser', new EraserTool(), new RoundEraserTool()),
+    item: new ItemTool(),
+    figure: new FigureTool(),
   };
   /** The tool to go back to on the map while a level is open. */
   private mapTool: MapToolId = 'select';
@@ -96,6 +99,7 @@ export class CanvasView implements ToolHost {
   private ink: readonly Vec[] | null = null;
   private doorGhost: DoorGhost | null = null;
   private iconGhost: IconGhost | null = null;
+  private figureGhost: Vec | null = null;
   private measureFor: { font: string; fn: MeasureText } | null = null;
   private text: TextOverlay;
   private targetCache: { exclude: SnapExclude; camera: Camera; rects: Rect[] } | null = null;
@@ -294,6 +298,12 @@ export class CanvasView implements ToolHost {
   setIconGhost(g: IconGhost | null): void {
     if (g === null && this.iconGhost === null) return;
     this.iconGhost = g;
+    this.requestRender();
+  }
+
+  setFigureGhost(at: Vec | null): void {
+    if (at === null && this.figureGhost === null) return;
+    this.figureGhost = at;
     this.requestRender();
   }
 
@@ -581,6 +591,10 @@ export class CanvasView implements ToolHost {
         elementSelection: this.editor.elementSelection,
         elementHandles: handles?.kind === 'element' ? handles : null,
         shapePoints: this.shapePoints(),
+        contents: this.editor.levelContents,
+        player: playerHeight(doc.settings),
+        itemGhost: this.tool.id === 'item' ? this.iconGhost : null,
+        figureGhost: this.tool.id === 'figure' ? this.figureGhost : null,
       });
       this.finishFrame(t0);
       return;

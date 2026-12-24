@@ -25,6 +25,8 @@ const LEVEL_TOOLS = [
   { id: 'slope', label: 'Slope', glyph: 'M4 19h16V6z', action: 'tool.slope' },
   { id: 'platform', label: 'Platform', glyph: 'M3 10h18M6 14v1M12 14v1M18 14v1', action: 'tool.platform' },
   { id: 'eraser', label: 'Eraser', glyph: 'M9 19l-5-5 9-9 7 7-7 7zM8.5 9.5l7 7M9 19h11', action: 'tool.eraser' },
+  { id: 'item', label: 'Item', glyph: TOOLS[3].glyph, action: 'tool.item' },
+  { id: 'figure', label: 'Player figure', glyph: 'M12 9a3 3 0 100-6 3 3 0 000 6zM12 9v6M7 13l5-3 5 3M8 21l4-6 4 6', action: 'tool.figure' },
 ] as const;
 
 function Glyph(props: { d: string }) {

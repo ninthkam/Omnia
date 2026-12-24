@@ -18,7 +18,7 @@ export class RoundEraserTool implements Tool {
   down(p: ToolPointer, host: ToolHost): boolean {
     const frame = host.levelFrame();
     if (!frame) return false;
-    const brush = p.shift ? null : new RoundErase(frame.room.level?.elements ?? [], (host.editor.eraserSize * frame.tile) / 2);
+    const brush = p.shift ? null : new RoundErase(host.editor.levelContents, (host.editor.eraserSize * frame.tile) / 2);
     this.gesture = { frame, from: toLocal(frame, p.world), brush };
     this.move(p, host);
     return true;

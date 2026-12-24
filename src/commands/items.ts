@@ -44,7 +44,12 @@ export const ICON_LABELS: Record<IconKind, string> = {
   shop: 'Shop',
   npc: 'NPC',
   hazard: 'Hazard',
+  lock: 'Lock',
+  exit: 'Exit',
 };
+
+/** What the Item tool places in a level: every map icon, and two that only make sense there (doors do their job on the map). */
+export const ITEM_KINDS: readonly IconKind[] = [...ICON_KINDS, 'lock', 'exit'];
 
 /** The name shown for an icon kind (an unknown kind from a newer file is shown as is). */
 export function iconKindLabel(kind: string): string {

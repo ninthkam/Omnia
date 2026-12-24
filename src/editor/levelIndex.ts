@@ -4,8 +4,10 @@ import { shareArea } from '../geometry/rectRegion';
 import { sharedArea } from '../geometry/levelTerrain';
 import { SpatialIndex } from '../geometry/spatialIndex';
 import { rectContains } from '../geometry/rect';
-import { elementBounds, isBlock, isPlatform, isShape } from '../model/terrain';
-import type { Level, LevelElement, Rect, Vec } from '../model/types';
+import { isLocked } from '../model/levelContents';
+import { groundKind, SURFACE_ORDER } from '../model/surfaces';
+import { elementBounds, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
+import type { LevelElement, Rect, Vec } from '../model/types';
 
 /**
  * Spatial index of the open level, for drawing only what is in view and for
@@ -17,17 +19,20 @@ export class LevelIndex {
   private byId = new Map<string, LevelElement>();
   private order = new Map<string, number>();
   private synced: readonly LevelElement[] | null = null;
+  private player = 0;
 
-  sync(level: Level | null): this {
-    const elements = level?.elements ?? NOTHING;
-    if (elements === this.synced) return this;
+  /** `player` is the figure's height in map units. */
+  sync(elements: readonly LevelElement[] = NOTHING, player = 0): this {
+    if (elements === this.synced && player === this.player) return this;
+    const resized = player !== this.player;
+    this.player = player;
     this.synced = elements;
     this.order.clear();
     elements.forEach((e, i) => {
       this.order.set(e.id, i);
-      if (this.byId.get(e.id) === e) return;
+      if (this.byId.get(e.id) === e && !(resized && isFigure(e))) return;
       this.byId.set(e.id, e);
-      const b = elementBounds(e);
+      const b = elementBounds(e, player);
       if (b) this.index.set(e.id, b);
       else this.index.delete(e.id);
     });
@@ -49,7 +54,7 @@ export class LevelIndex {
 
   /** Everything this build can draw and pick, in drawing order. */
   get pickable(): string[] {
-    return (this.synced ?? []).filter((e) => this.index.has(e.id)).map((e) => e.id);
+    return (this.synced ?? []).filter((e) => this.index.has(e.id) && !isLocked(e)).map((e) => e.id);
   }
 
   /** Elements whose box is in an area, in drawing order. */
@@ -60,15 +65,28 @@ export class LevelIndex {
       .map((id) => this.byId.get(id)!);
   }
 
-  /** The topmost element under a point. Platforms are thin, so they can be picked from `reach` away. */
+  /** The topmost element under a point: items and figures, then platforms (thin, so they can be picked from `reach` away), then ground. */
   elementAt(p: Vec, reach: number): LevelElement | null {
-    const near = this.elementsIn({ x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2 }).reverse();
-    return near.find(isPlatform) ?? near.find((e) => (isBlock(e) ? e.rects.some((r) => rectContains(r, p)) : isShape(e) && areaContains(shapeRings(e), p))) ?? null;
+    const near = this.elementsIn({ x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2 })
+      .filter((e) => !isLocked(e))
+      .reverse();
+    const item = near.find((e) => (isItem(e) || isFigure(e)) && rectContains(this.boundsOf(e.id)!, p));
+    if (item) return item;
+    const platform = near.find(isPlatform);
+    if (platform) return platform;
+    let top: LevelElement | null = null;
+    let rank = -1;
+    for (const e of near) {
+      if (!(isBlock(e) ? e.rects.some((r) => rectContains(r, p)) : isShape(e) && areaContains(shapeRings(e), p))) continue;
+      const at = SURFACE_ORDER.indexOf(groundKind(e));
+      if (at > rank) [top, rank] = [e, at];
+    }
+    return top;
   }
 
   /** Elements a selection box touches. */
   elementsTouching(area: Rect): LevelElement[] {
-    return this.elementsIn(area).filter((e) => (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(shapeRings(e), area) > 0 : true));
+    return this.elementsIn(area).filter((e) => !isLocked(e) && (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(shapeRings(e), area) > 0 : true));
   }
 }
 

@@ -4,6 +4,7 @@ import { addGroups } from '../commands/groups';
 import { addRooms } from '../commands/rooms';
 import { compound, type Command } from '../commands/command';
 import { newId } from '../model/ids';
+import { shiftItem, withoutPlace } from '../model/items';
 import { cloneRooms, translateRoom } from '../model/rooms';
 import type { Door, Group, Icon, Note, Project, Room, Sheet } from '../model/types';
 
@@ -38,7 +39,7 @@ export function shiftCopies(c: Copies, dx: number, dy: number): Copies {
   return {
     ...c,
     rooms: c.rooms.map((r) => translateRoom(r, dx, dy)),
-    icons: c.icons.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy })),
+    icons: c.icons.map((i) => shiftItem(i, dx, dy)),
     notes: c.notes.map((n) => ({ ...n, x: n.x + dx, y: n.y + dy })),
   };
 }
@@ -94,10 +95,8 @@ export function makeCopies(
   const itemLayer = (layerId: string, name: string) =>
     layers.has(layerId) ? layerId : (sheet.layers.find((l) => l.name === name)?.id ?? activeLayerId);
   const icons = sourceItems.icons.map((i) => ({
-    ...i,
+    ...shiftItem(i.roomId && roomMap.has(i.roomId) ? i : withoutPlace(i), dx, dy),
     id: newId(),
-    x: i.x + dx,
-    y: i.y + dy,
     roomId: i.roomId ? (roomMap.get(i.roomId) ?? null) : null,
     layerId: itemLayer(i.layerId, 'Icons'),
   }));

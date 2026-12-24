@@ -101,8 +101,8 @@ export const setCamera = (page: Page, cam: { x: number; y: number; zoom: number 
   page.evaluate((cam) => (window as any).__omnia.view.setCamera(cam), cam);
 
 /** Puts about 20 pieces of terrain in every room (40,000 in all), one in ten of them curved; every tenth room has a piece left outside. */
-export async function fillEveryRoom(page: Page): Promise<number> {
-  return page.evaluate(() => {
+export async function fillEveryRoom(page: Page, mixed = false): Promise<number> {
+  return page.evaluate((mixed) => {
     const { editor } = (window as any).__omnia;
     const sheet = editor.doc.sheets[0];
     const t = 8;
@@ -121,10 +121,15 @@ export async function fillEveryRoom(page: Page): Promise<number> {
         else elements.push({ id, type: 'block', rects: [{ x: px, y: py + t, width: w * t, height: 2 * t }] });
       }
       if (n % 10 === 0) elements.push({ id: `${n}-out`, type: 'block', rects: [{ x: -6 * t, y: 0, width: 8 * t, height: 2 * t }] });
+      if (mixed) {
+        const kinds = ['kill', 'water', 'breakable', 'crumbling', 'bumper'];
+        for (const [i, e] of (elements as any[]).entries()) if (i % 2 && (e.type !== 'platform' || i % 5 === 3)) e.surface = e.type === 'platform' ? 'crumbling' : kinds[i % 5];
+        for (let i = 0; i < 5; i++) elements.push({ id: `${n}-i${i}`, type: 'item', kind: 'collectible', x: 20 + i * 24, y: 12, size: t, label: '', givesRequirementId: null, requirementId: null });
+      }
       count += elements.length;
       return { ...room, level: { x, y, elements } };
     });
     editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
     return count;
-  });
+  }, mixed);
 }

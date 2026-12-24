@@ -306,6 +306,27 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | Levels fade out as a map cell goes from 3.2 to 1.6 px on screen (10% to 5% zoom at the usual cell size), and ground has an edge line from 16 px (50%): beyond that they are too small to read | Claude Code, v2 step 3b |
 | 2026-12-24 | Each level's shapes are prepared once and reused until its contents change, so moving a room costs nothing extra; small pictures of levels were not needed, as 2,000 rooms with 40,000 pieces stay within the frame budget | Claude Code, v2 step 3b |
 | 2026-12-24 | How levels look on the map is part of each theme: ground is the room's colour darkened, except in Flat Blocks, where it is lightened so it shows on solid rooms and dark names stay readable | Claude Code, v2 step 3b |
+| 2026-12-24 | A room's icon has its own place in the level: it is one icon (same kind, name and what it gives) that starts where it sits on the map, but moving it in the level does not move it on the map, so levels can be exact while the map stays tidy | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | Special surfaces are ground with a type (solid, kill, water, breakable, crumbling, bumper), picked in the Ground tool like door types: they draw as tiles or freehand, keep editable points, can be erased, and any piece can change type later | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | Moving things are shown still, with their path, arrows and a faint copy at every stop; nothing animates | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | An item placed in a level stays in the level unless its Show on the map switch is on, so small pickups do not crowd the map | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | The player figure starts 2 tiles tall; its height is one setting for the whole world | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | Step 4 is built in two parts, each reviewed and committed on its own: 4a (special surfaces, items, player figure) and 4b (moving things), because it is the largest step; the design's build order lists it as one | User (accepted Claude Code's plan, v2 step 4) |
+| 2026-12-24 | Barrels in a level launch the player, with an arrow for the direction; the design only says barrels | User (accepted Claude Code's plan, v2 step 4) |
+| 2026-12-24 | Deleting a room's map icon inside its level also deletes it from the map, because it is one icon | User (accepted Claude Code's plan, v2 step 4) |
+| 2026-12-24 | Keys inside a level: I items, C player figure, M moving things, and 1 to 6 for the ground types; on the map M is still the minimap and 1 to 6 the door types | User (accepted Claude Code's plan, v2 step 4) |
+| 2026-12-24 | A piece of ground stores its type as an optional `surface`, and water its current as `flow`; solid stores nothing, so ground drawn before this step reads the same. A type this build does not know is kept and drawn as solid | Claude Code, v2 step 4a |
+| 2026-12-24 | Where types overlap they are drawn, and picked, in one fixed order from back to front: water, solid, breakable, crumbling, bumper, kill. Hazards and springs are never hidden behind plain ground | Claude Code, v2 step 4a |
+| 2026-12-24 | Every type is told apart by a mark as well as a colour (spikes, waves or arrows, cracks, a broken outline, springs), so levels read without relying on colour; marks are left out once a tile is under 7 pixels | Claude Code, v2 step 4a |
+| 2026-12-24 | 1 to 6 pick the type of the next piece with the Ground and Platform tools, and change the selected pieces with any other tool; one key does the obvious thing in each case. The Slope tool always draws solid | Claude Code, v2 step 4a |
+| 2026-12-24 | A map icon that has not been moved in its level shows at its map spot, one tile large; its own place in the level is stored on the icon the first time it is moved or resized there, moves with the room, and is forgotten if the icon goes to another room | Claude Code, v2 step 4a |
+| 2026-12-24 | Show on the map turns a level item into a real map icon (one cell large, on the Icons layer) and back, keeping its id, name and what it gives, so there is never a second copy to keep in step | Claude Code, v2 step 4a |
+| 2026-12-24 | Items and player figures count as outside the room by their middle, and the eraser never touches them (Delete removes them); they are single things, not ground to be cut | Claude Code, v2 step 4a |
+| 2026-12-24 | Icons on a hidden layer are hidden in the level too, and ones on a locked layer show but cannot be picked, so layers mean the same in both places | Claude Code, v2 step 4a |
+| 2026-12-24 | An item in a level that gives a key or ability counts as a source of it: it clears the outliner warning, and a locked door's inspector links to that level | Claude Code, v2 step 4a |
+| 2026-12-24 | Player figures are not shown on the world map; they are there to judge scale, which cannot be seen at map size | Claude Code, v2 step 4a |
+| 2026-12-24 | I, C and 1 to 6 mean different things on the map and in a level: a key goes first to the action that works where the person is | Claude Code, v2 step 4a |
+| 2026-12-24 | Only the selected pieces in view are outlined, because outlining every selected piece took moving 4,000 at once over one frame | Claude Code, v2 step 4a |
 
 ## Open questions
 
@@ -313,4 +334,3 @@ Anything Claude Code needs the project owner to answer.
 
 | Date | Question | Step |
 | --- | --- | --- |
-| 2026-12-24 | "icons in the room appear in its level as starting markers". Is it one icon seen in both places (moving it in the level moves it on the map), or does the level get its own position for it? | v2 step 4 |

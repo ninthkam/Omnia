@@ -84,7 +84,8 @@ export function DoorInspector(props: { editor: Editor }) {
                 <p class="hint" data-testid="door-found-at">
                   {(() => {
                     const givers = index.giversOf(req.id);
-                    if (givers.length === 0) return <>Nothing on this map gives {req.name} yet. Pick an icon and set what it gives.</>;
+                    const levels = index.levelGiversOf(req.id);
+                    if (givers.length + levels.length === 0) return <>Nothing on this map gives {req.name} yet. Pick an icon and set what it gives.</>;
                     return (
                       <>
                         Found at{' '}
@@ -101,6 +102,21 @@ export function DoorInspector(props: { editor: Editor }) {
                             >
                               {iconName(g)}
                               {g.roomId && index.room(g.roomId) ? ` in ${index.room(g.roomId)!.name}` : ''}
+                            </button>
+                          </>
+                        ))}
+                        {levels.map((r, i) => (
+                          <>
+                            {givers.length + i > 0 && ', '}
+                            <button
+                              type="button"
+                              class="link"
+                              onClick={() => {
+                                editor.resetContext();
+                                editor.openLevel(r.id);
+                              }}
+                            >
+                              the level of {r.name || 'an unnamed room'}
                             </button>
                           </>
                         ))}
