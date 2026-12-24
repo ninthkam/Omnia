@@ -3,10 +3,11 @@ import { edgeDots, shownPoints } from '../geometry/pointHandles';
 import { blockRings } from '../geometry/levelTerrain';
 import { HANDLE_SIZE, handlePoints, type HandleId } from '../geometry/handles';
 import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
+import { beatPlace, isCallout, isMarkup, isRoute } from '../model/markup';
 import { bodyBox, isMoving } from '../model/moving';
 import type { PointedElement } from '../model/points';
 import { isBlock, isPlatform, isShape, isTerrain, ringsOf } from '../model/terrain';
-import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, SurfaceKind, Vec } from '../model/types';
+import type { BlockElement, CalloutElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, SurfaceKind, Vec } from '../model/types';
 import { worldToScreen } from '../view/camera';
 import { mixColor } from './color';
 import type { LevelScene } from './level';
@@ -14,6 +15,7 @@ import { newPath } from './paths';
 import type { LevelIndex } from '../editor/levelIndex';
 import { themedRoomColors } from './rooms';
 import { addAllAround, isGround, surfaceMarks } from './surfaces';
+import { beatRadius } from './markup';
 
 /**
  * Draws terrain. All pieces of one type go into one path: its edge is stroked
@@ -28,6 +30,10 @@ export interface TerrainScene {
   elementHandles: { bounds: Rect; only?: readonly HandleId[] } | null;
   /** The one selected shape, path or arrow, whose points are shown. */
   shapePoints: { shape: PointedElement; selected: ReadonlySet<number>; dots: boolean } | null;
+  /** The beat being edited. */
+  selectedBeat: string | null;
+  /** The callout whose text is being typed, as typed so far. */
+  calloutTyping: CalloutElement | null;
 }
 
 type Scene = LevelScene & TerrainScene;
@@ -184,6 +190,10 @@ function drawShapePoints(ctx: CanvasRenderingContext2D, s: Scene): void {
   const { selection } = s.theme;
   const { shape } = s.shapePoints;
   const place = (v: Vec) => worldToScreen(s.camera, { x: v.x + s.origin.x, y: v.y + s.origin.y });
+  // Under a beat, a press takes the beat, so its number stays in sight.
+  const reach = isRoute(shape) ? beatRadius(s.tile * s.camera.zoom) / s.camera.zoom : 0;
+  const beats = isRoute(shape) ? shape.beats.map((b) => beatPlace(shape, b)) : [];
+  const free = (v: Vec) => !beats.some((b) => Math.hypot(b.x - v.x, b.y - v.y) <= reach);
   const mark = (v: Vec, r: number, fill: string, edge: string, round = true) => {
     const p = place(v);
     ctx.beginPath();
@@ -195,29 +205,32 @@ function drawShapePoints(ctx: CanvasRenderingContext2D, s: Scene): void {
     ctx.fill();
     ctx.stroke();
   };
-  if (s.shapePoints.dots) for (const d of edgeDots(shape, s.camera.zoom)) mark(d, 3, selection.color, selection.handleFill);
+  if (s.shapePoints.dots) for (const d of edgeDots(shape, s.camera.zoom).filter(free)) mark(d, 3, selection.color, selection.handleFill);
   shownPoints(shape).forEach((p, i) => {
+    if (!free(p)) return;
     const on = s.shapePoints!.selected.has(i);
     if (on) mark(p, 7, selection.handleFill, selection.color, !!p.smooth);
     mark(p, on ? 4 : 5, on ? selection.color : selection.handleFill, selection.color, !!p.smooth);
   });
 }
 
-/** The line being drawn by hand, faintly filled as it will be when the pointer is let go. */
-export function drawInk(ctx: CanvasRenderingContext2D, s: LevelScene, ink: readonly Vec[], color: string): void {
+/** The line being drawn by hand. One that `closes` is ground, faintly filled as it will be when the pointer is let go; the other kind is a route. */
+export function drawInk(ctx: CanvasRenderingContext2D, s: LevelScene, ink: readonly Vec[], color: string, closes: boolean): void {
   if (ink.length < 2) return;
   const at = ink.map((v) => worldToScreen(s.camera, v));
   const p = newPath(ctx);
   at.forEach((q, i) => (i === 0 ? p.moveTo(q.x, q.y) : p.lineTo(q.x, q.y)));
   ctx.globalAlpha = 0.3;
   ctx.fillStyle = color;
-  ctx.fill(p, 'nonzero');
+  if (closes) ctx.fill(p, 'nonzero');
   ctx.globalAlpha = 1;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.strokeStyle = s.theme.cursor.color;
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = closes ? s.theme.cursor.color : color;
+  ctx.lineWidth = closes ? 2 : 3;
   ctx.stroke(p);
+  ctx.lineCap = 'butt';
+  if (!closes) return;
   // How it will close.
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
@@ -226,7 +239,6 @@ export function drawInk(ctx: CanvasRenderingContext2D, s: LevelScene, ink: reado
   ctx.lineTo(at[0]!.x, at[0]!.y);
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.lineCap = 'butt';
 }
 
 export function drawEraser(ctx: CanvasRenderingContext2D, s: LevelScene, e: Vec & { radius: number }): void {
@@ -345,8 +357,9 @@ function addOutlineOf(p: Path2D, s: Scene, e: LevelElement): void {
   else if (isPlatform(e)) {
     const r = platformRect(s, e);
     p.rect(r.x, r.y, r.width, r.height);
-  } else {
-    const b = isMoving(e) ? bodyBox(e) : s.terrain.boundsOf(e.id);
+  } else if (isMarkup(e) && !isCallout(e)) return; // it glows instead
+  else {
+    const b = isCallout(e) ? s.terrain.calloutBox(e) : isMoving(e) ? bodyBox(e) : s.terrain.boundsOf(e.id);
     if (!b) return;
     const r = toScreen(s, { ...b, x: b.x + s.origin.x, y: b.y + s.origin.y });
     p.rect(r.x - 3, r.y - 3, r.width + 6, (r.height || platformPx(s)) + 6);

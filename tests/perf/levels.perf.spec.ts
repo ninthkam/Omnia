@@ -348,3 +348,72 @@ test('a level with 4,000 pieces, most of them moving things: pan, drag a stop an
   expect(await seen()).toBeGreaterThan(200);
   results.forEach(check);
 });
+
+/** The full level with 900 pieces of markup over it: 300 routes with beats, 300 jumps and 300 callouts. */
+test('a level with 4,000 pieces and 900 pieces of markup: pan, slide a beat and move everything smoothly', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const marks = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const rooms = sheet.rooms.map((r: any) => {
+      if (r.id !== id) return r;
+      const elements = r.level.elements.map((e: any, i: number) => {
+        if (i % 4 || i >= 3600) return e;
+        const { x, y } = e.rects?.[0] ?? e.points?.[0] ?? e;
+        const n = i / 4;
+        if (n % 3 === 0) {
+          const points = [[0, 0], [60, -20], [120, 10], [180, -10], [240, 0]].map(([a, b], k) => ({ x: x + a!, y: y + b!, ...(k % 4 && { smooth: true }) }));
+          return { id: e.id, type: 'route', kind: ['intended', 'secret', 'return'][(n / 3) % 3], name: `Route ${n}`, points, beats: [0.4, 1.3, 2.2, 3.5].map((at, k) => ({ id: `${e.id}-${k}`, at, text: `Beat ${k}` })) };
+        }
+        if (n % 3 === 1) return { id: e.id, type: 'arc', from: { x, y }, top: { x: x + 24, y: y - 32 }, to: { x: x + 48, y } };
+        return { id: e.id, type: 'callout', x, y, to: { x: x + 32, y: y - 24 }, text: `Callout ${n}, with enough to say that it goes on to a second line`, size: 4.8, ...(n % 2 && { idea: true }) };
+      });
+      return { ...r, level: { ...r.level, elements } };
+    });
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.setTool('select');
+    return editor.levelContents.filter((e: any) => ['route', 'arc', 'callout'].includes(e.type)).length;
+  });
+  expect(marks).toBe(900);
+  await settle(page);
+  const run = async (name: string, go: () => Promise<unknown>) => {
+    await startFrames(page);
+    await go();
+    const r = await stopFrames(page);
+    report(name, r);
+    return r;
+  };
+  const depth = () => page.evaluate(() => (window as any).__omnia.editor.undoDepth as number);
+  const results = [await run('900 markup, whole level, pan', () => wheelFrames(page, 'pan'))];
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).parts[0];
+    view.setCamera({ x: x + 200, y: y + 200, zoom: 1.6 });
+  });
+  results.push(await run('900 markup, pan close up', () => wheelFrames(page, 'pan')));
+  /** Puts a beat of a route under the start of the stroke, or part of its line. */
+  const aim = (pick: 'beat' | 'all') =>
+    page.evaluate(async (pick) => {
+      const path = '/src/model/markup.ts';
+      const { beatPlace } = await import(/* @vite-ignore */ path);
+      const { editor, view } = (window as any).__omnia;
+      const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).level;
+      const e = editor.levelContents.findLast((e: any) => e.type === 'route' && e.points[0].x > 900 && e.points[0].y > 500);
+      const p = pick === 'beat' ? beatPlace(e, e.beats[1]) : beatPlace(e, { at: 1.8 });
+      const r = view.canvas.getBoundingClientRect();
+      view.setCamera({ x: x + p.x - (r.width * 0.85) / 1.6, y: y + p.y - (r.height * 0.5) / 1.6, zoom: 1.6 });
+      editor.setElementSelection(pick === 'beat' ? [e.id] : editor.levelIndex.pickable);
+    }, pick);
+  await aim('beat');
+  let was = await depth();
+  results.push(await run('900 markup, slide a beat', () => strokeFrames(page, false, 90)));
+  expect(await depth()).toBe(was + 1);
+  await aim('all');
+  was = await depth();
+  results.push(await run('900 markup, move everything', () => strokeFrames(page, false, 90)));
+  expect(await depth()).toBe(was + 1);
+  results.forEach(check);
+});

@@ -37,6 +37,12 @@ export interface SceneRoom {
       | { trapDoor: [number, number, number]; hinge?: 'left' | 'right' }
       | { launchPad: [number, number]; aim: [number, number]; width?: number }
     )[];
+    /** Jumps by take-off, top and landing. */
+    arcs?: [from: [number, number], top: [number, number], to: [number, number]][];
+    /** Routes; a beat is its place along the route (1.5 is half way from point 1 to point 2) and what happens there. */
+    routes?: { kind?: 'intended' | 'secret' | 'return'; name?: string; points: ([number, number] | [number, number, 1])[]; beats?: [number, string?][] }[];
+    /** Callouts by the spot, where the text goes, and the text. */
+    callouts?: [x: number, y: number, tx: number, ty: number, text: string, idea?: boolean][];
     /** Player figures by their feet. */
     figures?: [number, number][];
   };
@@ -149,6 +155,12 @@ export async function load(
           const w = m.width ?? 2;
           return { id: id(), type: 'launchPad', x: (m.launchPad[0] - w / 2) * t, y: m.launchPad[1] * t, width: w * t, aim: { x: m.aim[0] * t, y: m.aim[1] * t } };
         }),
+        ...(r.terrain.arcs ?? []).map((a) => {
+          const [from, top, to] = a.map(([x, y]) => ({ x: x * t, y: y * t }));
+          return { id: id(), type: 'arc', from, top, to };
+        }),
+        ...(r.terrain.routes ?? []).map((m) => ({ id: id(), type: 'route', kind: m.kind ?? 'intended', name: m.name ?? '', points: pointsOf(m.points), beats: (m.beats ?? []).map(([at, text = '']) => ({ id: id(), at, text })) })),
+        ...(r.terrain.callouts ?? []).map(([x, y, tx, ty, text, idea]) => ({ id: id(), type: 'callout', x: x * t, y: y * t, to: { x: tx * t, y: ty * t }, text, size: 0.6 * t, ...(idea && { idea }) })),
         ...(r.terrain.figures ?? []).map(([x, y]) => ({ id: id(), type: 'figure', x: x * t, y: y * t })),
       ];
       return { x: Math.min(...r.parts.map((p) => p[0])) * cell, y: Math.min(...r.parts.map((p) => p[1])) * cell, elements };

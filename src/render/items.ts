@@ -1,6 +1,6 @@
 import type { ItemEntry, SheetIndex, Tether } from '../editor/sheetIndex';
 import { glyphPath } from '../icons/glyphs';
-import { NOTE_LINE_HEIGHT, noteLines, STICKY_PAD, type MeasureText } from '../model/items';
+import { NOTE_LINE_HEIGHT, noteLines, STICKY_PAD, wrapText, type MeasureText } from '../model/items';
 import type { Icon, IconKind, Note, Rect, Requirement, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
@@ -197,19 +197,7 @@ export function wrapSticky(note: Note, measure: MeasureText): string[] {
   const inner = note.width - note.size * STICKY_PAD * 2;
   const hit = wrapCache.get(note);
   if (hit && hit.width === inner) return hit.lines;
-  const out: string[] = [];
-  for (const para of noteLines(note)) {
-    const words = para.split(/(\s+)/);
-    let line = '';
-    for (const w of words) {
-      const next = line + w;
-      if (line && measure(next.trimEnd(), note.size) > inner) {
-        out.push(line.trimEnd());
-        line = w.trimStart();
-      } else line = next;
-    }
-    out.push(line.trimEnd());
-  }
+  const out = wrapText(note.text, note.size, inner, measure);
   wrapCache.set(note, { width: inner, lines: out });
   return out;
 }

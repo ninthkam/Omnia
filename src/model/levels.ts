@@ -1,4 +1,4 @@
-import { newId } from './ids';
+import { copyElement } from './markup';
 import { roomBounds } from './rooms';
 import type { Level, ProjectSettings, Room, Vec } from './types';
 
@@ -48,5 +48,5 @@ export function translateLevel(level: Level, dx: number, dy: number): Level {
 
 /** An independent copy of a level: everything in it gets a new id. */
 export function cloneLevel(level: Level | null): Level | null {
-  return level && { ...level, elements: level.elements.map((e) => ({ ...e, id: newId() })) };
+  return level && { ...level, elements: level.elements.map(copyElement) };
 }

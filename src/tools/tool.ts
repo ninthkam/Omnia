@@ -3,7 +3,7 @@ import type { Probes } from '../geometry/smartSnap';
 import type { DoorGhost } from '../render/doors';
 import type { IconGhost } from '../render/items';
 import type { HandleId } from '../geometry/handles';
-import type { Note, Rect, Room, Vec } from '../model/types';
+import type { CalloutElement, Note, Rect, Room, Vec } from '../model/types';
 
 /** What a gesture must not snap to: the rooms or parts being moved. */
 export interface SnapExclude {
@@ -13,7 +13,7 @@ export interface SnapExclude {
 
 /** Tools of the map, and tools of an open level. Select is in both. */
 export type MapToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
-export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure' | 'moving';
+export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure' | 'moving' | 'arc' | 'route' | 'callout';
 export type ToolId = MapToolId | LevelToolId;
 
 /** The open level, as tools need it. */
@@ -73,8 +73,8 @@ export interface ToolHost {
   showGuides(r: Rect, probes: Probes, exclude: SnapExclude, gaps?: boolean): void;
   clearGuides(): void;
   setMarquee(r: Rect | null): void;
-  /** The line being drawn by hand, in map units. */
-  setInk(points: readonly Vec[] | null): void;
+  /** The line being drawn by hand, in map units: round some ground, or along a route. */
+  setInk(points: readonly Vec[] | null, route?: boolean): void;
   /** Map units per screen pixel at the current zoom. */
   worldPerPixel(): number;
   setDoorGhost(g: DoorGhost | null): void;
@@ -83,6 +83,8 @@ export interface ToolHost {
   setFigureGhost(at: Vec | null): void;
   /** Opens the in-place text box on a note. A new note is only added when its text is committed. */
   editText(note: Note, isNew: boolean): void;
+  /** The same for a callout in the open level. */
+  editCallout(callout: CalloutElement, isNew: boolean): void;
 }
 
 /**

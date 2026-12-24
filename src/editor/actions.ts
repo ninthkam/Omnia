@@ -64,6 +64,18 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'tool.item':
       view?.setTool('item');
       return;
+    case 'tool.arc':
+      view?.setTool('arc');
+      return;
+    case 'tool.route':
+      view?.setTool('route');
+      return;
+    case 'tool.callout':
+      view?.setTool('callout');
+      return;
+    case 'view.markup':
+      view?.toggleMarkup();
+      return;
     case 'tool.moving':
       view?.setTool('moving');
       return;
@@ -167,6 +179,8 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
         editor.cancelPreview();
       } else if (editor.levelRoomId !== null && view && view.toolId !== 'select') {
         view.setTool('select'); // in a level: put the tool down, then the selection, then go back to the map
+      } else if (editor.selectedBeat) {
+        editor.selectBeat(null);
       } else if (editor.pointSelection.size > 0) {
         editor.setPointSelection([]);
       } else if (editor.elementSelection.size > 0) {

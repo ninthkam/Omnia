@@ -28,6 +28,9 @@ const LEVEL_TOOLS = [
   { id: 'item', label: 'Item', glyph: TOOLS[3].glyph, action: 'tool.item' },
   { id: 'figure', label: 'Player figure', glyph: 'M12 9a3 3 0 100-6 3 3 0 000 6zM12 9v6M7 13l5-3 5 3M8 21l4-6 4 6', action: 'tool.figure' },
   { id: 'moving', label: 'Moving things', glyph: 'M3 7h8M6 13h12M6 13l3-3M6 13l3 3M18 13l-3-3M18 13l-3 3M13 19h8', action: 'tool.moving' },
+  { id: 'arc', label: 'Jump arc', glyph: 'M4 18C5 4 17 4 18.5 15M15 13l3.6 3.6L21 12', action: 'tool.arc' },
+  { id: 'route', label: 'Route', glyph: 'M5 21a2 2 0 100-4 2 2 0 000 4zM7 19h8a4 4 0 000-8H9a4 4 0 010-8h9M15 0.5L18.5 3 15 6', action: 'tool.route' },
+  { id: 'callout', label: 'Callout', glyph: 'M9 3h12v9H9zM9 12l-6 9M12 6.5h6M12 9h4', action: 'tool.callout' },
 ] as const;
 
 function Glyph(props: { d: string }) {
@@ -49,6 +52,7 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
   useSubscribe(prefs);
   const tethers = prefs.get().showTethers;
   const levels = prefs.get().showLevels;
+  const markup = prefs.get().showMarkup;
   const minimap = prefs.get().minimap;
   const current = view?.toolId ?? 'select';
   // Map tools and map views are put away while a level is open.
@@ -71,6 +75,19 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
         </button>
       ))}
       <div class="spacer" />
+      {!onMap && (
+        <button
+          type="button"
+          class={`tool ${markup ? 'on' : ''}`}
+          data-testid="markup-toggle"
+          aria-pressed={markup}
+          title={`${markup ? 'Hide' : 'Show'} jumps, routes and callouts (${key('view.markup')})`}
+          onClick={() => view?.toggleMarkup()}
+          aria-label="Show markup"
+        >
+          <Glyph d="M2 12c4-7 16-7 20 0-4 7-16 7-20 0zM12 15a3 3 0 100-6 3 3 0 000 6z" />
+        </button>
+      )}
       {onMap && (
         <button
           type="button"

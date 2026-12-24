@@ -113,4 +113,16 @@ describe('sheet index kept in step with random edits', () => {
       }
     });
   }
+
+  it('finds something moved a little, within its buckets, at its new place only', () => {
+    const index = new SpatialIndex(100);
+    index.set('a', { x: 10, y: 10, width: 20, height: 20 });
+    index.set('a', { x: 60, y: 60, width: 20, height: 20 });
+    expect(index.query({ x: 0, y: 0, width: 40, height: 40 })).toEqual([]);
+    expect(index.query({ x: 70, y: 70, width: 5, height: 5 })).toEqual(['a']);
+    index.set('a', { x: 90, y: 60, width: 20, height: 20 });
+    expect(index.query({ x: 105, y: 65, width: 2, height: 2 })).toEqual(['a']);
+    index.delete('a');
+    expect(index.query({ x: 0, y: 0, width: 300, height: 300 })).toEqual([]);
+  });
 });

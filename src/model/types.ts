@@ -223,6 +223,51 @@ export interface LaunchPadElement extends LevelElement {
 export type MovingElement = MoverElement | RollerElement | TrapDoorElement | LaunchPadElement;
 
 /**
+ * Markup: what explains a level instead of being in it. It is not shown on
+ * the world map.
+ */
+
+/** A jump, from take-off to landing. `top` is its highest point, which also sets how it leans. */
+export interface ArcElement extends LevelElement {
+  type: 'arc';
+  from: Vec;
+  top: Vec;
+  to: Vec;
+}
+
+export type RouteKind = 'intended' | 'secret' | 'return';
+
+/** Something that happens along a route. `at` is its place along it: 2.5 is half way from point 2 to point 3. */
+export interface Beat {
+  id: Id;
+  at: number;
+  text: string;
+}
+
+/** The way the player goes, as a line through `points`. Beats number themselves in the order they come. */
+export interface RouteElement extends LevelElement {
+  type: 'route';
+  kind: RouteKind;
+  name: string;
+  points: ShapePoint[];
+  beats: Beat[];
+}
+
+/** A comment about the spot at `x`, `y`. The leader line runs from there to `to`, where the text is. `size` is the text's. */
+export interface CalloutElement extends LevelElement {
+  type: 'callout';
+  x: number;
+  y: number;
+  to: Vec;
+  text: string;
+  size: number;
+  /** An alternative, not how the level is. */
+  idea?: boolean;
+}
+
+export type MarkupElement = ArcElement | RouteElement | CalloutElement;
+
+/**
  * The side-view level inside a room. The room's outline is its boundary and
  * the room's doors are its openings, so neither is stored here.
  *

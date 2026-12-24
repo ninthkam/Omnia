@@ -7,7 +7,7 @@ import { clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model
 import { isSingleRect, partBounds, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
-import type { Note, Rect, Room, Vec } from '../model/types';
+import type { CalloutElement, Note, Rect, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
 import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type RenderResult } from '../render/renderer';
 import type { TerrainScene } from '../render/terrain';
@@ -17,7 +17,8 @@ import { DoorTool } from '../tools/doorTool';
 import { IconTool } from '../tools/iconTool';
 import { TextTool } from '../tools/textTool';
 import { createTextMeasure, type IconGhost } from '../render/items';
-import { TextOverlay } from './textOverlay';
+import { calloutJob, noteJob } from './textJobs';
+import { TextOverlay, type TextJob } from './textOverlay';
 import { RoomTool } from '../tools/roomTool';
 import { BlockTool } from '../tools/level/blockTool';
 import { EraserTool } from '../tools/level/eraserTool';
@@ -26,6 +27,7 @@ import { PlatformTool } from '../tools/level/platformTool';
 import { SlopeTool } from '../tools/level/slopeTool';
 import { boxOf, drawsFree, snapCorner, tileAt, toWorldRect } from '../tools/level/tiles';
 import { EitherTool } from '../tools/level/eitherTool';
+import { ArcTool, CalloutTool, RouteTool } from '../tools/level/markupTools';
 import { MovingTool } from '../tools/level/movingTool';
 import { FigureTool, ItemTool } from '../tools/level/placeTools';
 import { PencilTool } from '../tools/level/pencilTool';
@@ -33,6 +35,7 @@ import { RoundEraserTool } from '../tools/level/roundEraserTool';
 import type { DoorGhost } from '../render/doors';
 import { SelectTool } from '../tools/selectTool';
 import type { HandleTarget, LevelFrame, LevelToolId, MapToolId, SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
+import { arcText, isMarkup, markupBounds } from '../model/markup';
 import { isMoving } from '../model/moving';
 import { handleBox } from '../model/points';
 import { isPlatform } from '../model/terrain';
@@ -61,6 +64,7 @@ export interface ViewInfo {
 const SIDEWAYS: readonly HandleId[] = ['e', 'w'];
 const ALL_SIDES: readonly HandleId[] = ['n', 'e', 's', 'w'];
 const MIN_TALL_PX = 40;
+const MARKUP_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['arc', 'route', 'callout']);
 
 /**
  * Connects the canvas element to the editor: owns the camera (view state),
@@ -85,6 +89,9 @@ export class CanvasView implements ToolHost {
     item: new ItemTool(),
     figure: new FigureTool(),
     moving: new MovingTool(),
+    arc: new ArcTool(),
+    route: new RouteTool(),
+    callout: new CalloutTool(),
   };
   /** The tool to go back to on the map while a level is open. */
   private mapTool: MapToolId = 'select';
@@ -107,6 +114,8 @@ export class CanvasView implements ToolHost {
   private guides: { lines: Guide[]; gaps: Gap[] } | null = null;
   private marquee: Rect | null = null;
   private ink: readonly Vec[] | null = null;
+  private inkRoute = false;
+  private calloutTyping: CalloutElement | null = null;
   private doorGhost: DoorGhost | null = null;
   private iconGhost: IconGhost | null = null;
   private figureGhost: Vec | null = null;
@@ -143,11 +152,9 @@ export class CanvasView implements ToolHost {
     this.shownGeneration = editor.generation;
     this.text = new TextOverlay(
       canvas.parentElement ?? document.body,
-      editor,
       () => this.camera,
-      () => this.measureText(),
-      (wasNew) => {
-        if (wasNew && this.tool.id === 'text') this.setTool('select');
+      () => {
+        this.calloutTyping = null;
         this.requestRender();
       },
     );
@@ -294,8 +301,9 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
-  setInk(points: readonly Vec[] | null): void {
+  setInk(points: readonly Vec[] | null, route = false): void {
     this.ink = points;
+    this.inkRoute = route;
     this.requestRender();
   }
 
@@ -322,8 +330,56 @@ export class CanvasView implements ToolHost {
   }
 
   editText(note: Note, isNew: boolean): void {
-    this.text.open(note, isNew);
+    this.openText(noteJob(this.editor, note, isNew, () => this.measureText()), isNew);
+  }
+
+  editCallout(callout: CalloutElement, isNew: boolean): void {
+    const roomId = this.editor.levelRoomId;
+    if (roomId === null) return;
+    const typed = (e: CalloutElement) => {
+      if (e === this.calloutTyping) return;
+      this.calloutTyping = e;
+      this.requestRender();
+    };
+    this.openText(calloutJob(this.editor, roomId, callout, isNew, () => this.measureText(), typed), isNew);
+  }
+
+  /** Opens the text box. Once something new has its text, the tool that made it is put down. */
+  private openText(job: TextJob, isNew: boolean): void {
+    this.text.open({
+      ...job,
+      done: (text) => {
+        job.done(text);
+        if (isNew && (this.tool.id === 'text' || this.tool.id === 'callout')) this.setTool('select');
+      },
+    });
     this.requestRender();
+  }
+
+  /** H: show or hide jumps, routes and callouts in levels. What is hidden cannot be picked. */
+  toggleMarkup(): void {
+    const on = !this.prefs.get().showMarkup;
+    const { editor } = this;
+    if (!on) {
+      this.cancelGesture();
+      if (MARKUP_TOOLS.has(this.tool.id)) this.setTool('select');
+      editor.setElementSelection([...editor.elementSelection].filter((id) => !this.isMarkupId(id)));
+    }
+    this.prefs.set({ showMarkup: on });
+    editor.say(on ? 'Showing jumps, routes and callouts (H)' : 'Jumps, routes and callouts hidden (H)');
+    editor.dispatch(null);
+  }
+
+  private isMarkupId(id: string): boolean {
+    const e = this.editor.levelIndex.element(id);
+    return e !== undefined && isMarkup(e);
+  }
+
+  /** Markup is never worked on while hidden: picking one of its tools, or selecting some (by pasting it, say), shows it. */
+  private keepMarkupShown(): void {
+    if (this.prefs.get().showMarkup || this.editor.levelRoomId === null) return;
+    const { editor } = this;
+    if (MARKUP_TOOLS.has(this.tool.id) || [...editor.elementSelection].some((id) => this.isMarkupId(id))) this.prefs.set({ showMarkup: true });
   }
 
   /** L: show every requirement tether, or only those of the selection. */
@@ -428,6 +484,7 @@ export class CanvasView implements ToolHost {
     this.cancelGesture();
     this.tool.leave?.(this);
     this.tool = tool;
+    this.keepMarkupShown();
     this.updateCursor();
     this.requestRender();
   }
@@ -599,17 +656,21 @@ export class CanvasView implements ToolHost {
         hoverTile: this.hoverTile(),
         marquee: this.marquee,
         ink: this.ink,
+        inkRoute: this.inkRoute ? getTheme(doc.settings.themeId).level.markup.routes[this.editor.routeKind] : null,
         eraser: this.eraserAt(),
-        measure: this.measure,
+        measure: this.measure ?? this.arcMeasure(),
         terrain: this.editor.levelIndex,
         elementSelection: this.editor.elementSelection,
         elementHandles: handles?.kind === 'element' ? handles : null,
         shapePoints: this.shapePoints(),
+        selectedBeat: this.editor.selectedBeat?.beat.id ?? null,
+        calloutTyping: this.calloutTyping,
         contents: this.editor.levelContents,
         player: playerHeight(doc.settings),
         itemGhost: this.tool.id === 'item' ? this.iconGhost : null,
         figureGhost: this.tool.id === 'figure' ? this.figureGhost : null,
       });
+      this.text.layout();
       this.finishFrame(t0);
       return;
     }
@@ -657,6 +718,13 @@ export class CanvasView implements ToolHost {
     return shape && { shape, selected: this.editor.pointSelection, dots: !this.tool.active };
   }
 
+  /** How far and high the selected jump is. */
+  private arcMeasure(): { rect: Rect; text: string } | null {
+    const arc = this.editor.selectedPointed;
+    const f = this.levelFrame();
+    return f && arc?.type === 'arc' ? { rect: toWorldRect(f, markupBounds(arc)), text: arcText(arc, f.tile) } : null;
+  }
+
   /** The round eraser under the pointer, in map units. */
   private eraserAt(): (Vec & { radius: number }) | null {
     const f = this.levelFrame();
@@ -677,7 +745,7 @@ export class CanvasView implements ToolHost {
     const { id } = this.tool;
     if (id === 'select') return marker;
     const f = this.levelFrame();
-    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || (id !== 'slope' && id !== 'platform') || drawsFree(this, this.modHeld)) return null;
+    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || (id !== 'slope' && id !== 'platform' && id !== 'arc') || drawsFree(this, this.modHeld)) return null;
     const p = snapCorner(f, screenToWorld(this.camera, this.pointerScreen));
     return { x: p.x + f.origin.x, y: p.y + f.origin.y };
   }
@@ -770,10 +838,18 @@ export class CanvasView implements ToolHost {
     this.cleanup.push(() => ro.disconnect());
     const unsubEditor = this.editor.subscribe(() => {
       this.followSheet();
+      this.keepMarkupShown();
       this.requestRender();
     });
     this.cleanup.push(unsubEditor);
-    this.cleanup.push(this.prefs.subscribe(() => this.requestRender()));
+    const markup = () => (this.editor.levelIndex.markup = this.prefs.get().showMarkup);
+    markup();
+    this.cleanup.push(
+      this.prefs.subscribe(() => {
+        markup();
+        this.requestRender();
+      }),
+    );
 
     on(c, 'pointerdown', (e) => this.onPointerDown(e));
     on(c, 'pointermove', (e) => this.onPointerMove(e));

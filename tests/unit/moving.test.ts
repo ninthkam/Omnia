@@ -15,6 +15,7 @@ import { createProject } from '../../src/model/project';
 import { createRoom } from '../../src/model/rooms';
 import { elementBounds, elementCentre, isKnown } from '../../src/model/terrain';
 import type { LaunchPadElement, LevelElement, MoverElement, Rect, RollerElement, Room, TrapDoorElement } from '../../src/model/types';
+import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 
 const C = 32;
@@ -234,8 +235,8 @@ describe('keys and files', () => {
   it('a version 9 world opens unchanged but for its number', () => {
     const file = (name: string) => readFileSync(new URL(`../fixtures/${name}.omnia.json`, import.meta.url), 'utf8');
     const old = JSON.parse(file('v9-surfaces'));
-    expect(JSON.parse(JSON.stringify(parseProject(file('v9-surfaces'))))).toEqual({ ...old, schemaVersion: 10 });
-    expect(JSON.parse(JSON.stringify(parseProject(file('v10-moving'))))).toEqual(JSON.parse(file('v10-moving')));
+    expect(JSON.parse(JSON.stringify(parseProject(file('v9-surfaces'))))).toEqual({ ...old, schemaVersion: CURRENT_SCHEMA_VERSION });
+    expect(JSON.parse(JSON.stringify(parseProject(file('v10-moving'))))).toEqual({ ...JSON.parse(file('v10-moving')), schemaVersion: CURRENT_SCHEMA_VERSION });
   });
 
   it('unknown fields on a thing and its stops survive an edit', () => {

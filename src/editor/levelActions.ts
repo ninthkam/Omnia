@@ -1,16 +1,16 @@
-import { addElements, flipShapes, moveElements, removeElements, replaceElement, setSurface } from '../commands/levels';
+import { addElements, flipShapes, moveElements, removeElements, replaceElement, setSurface, updateMarkup } from '../commands/levels';
 import { blockPoints } from '../geometry/levelTerrain';
 import { EPS } from '../geometry/rectRegion';
 import type { ActionId } from '../input/keymap';
-import { newId } from '../model/ids';
 import { isOnMap, levelContents } from '../model/levelContents';
 import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
 import { isMoving, MOVING_KINDS } from '../model/moving';
-import { isSound, withMovedPoints, withoutPoints, type PointedElement } from '../model/points';
+import { copyElement, isArc, isMarkup, isRoute, markupStart, ROUTE_KINDS } from '../model/markup';
+import { canRound, isSound, withMovedPoints, withoutPoints, withRounded, type PointedElement } from '../model/points';
 import { GROUND_KINDS, GROUND_LABELS, kindsFor, PLATFORM_KINDS, type GroundKind } from '../model/surfaces';
-import { elementBounds, isBlock, isShape, roundPoints, translateElement } from '../model/terrain';
-import type { LevelElement, Rect, Room, ShapeElement } from '../model/types';
+import { elementBounds, isBlock, isShape, translateElement } from '../model/terrain';
+import type { LevelElement, Rect, Room, RouteKind, ShapeElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
 import type { Editor } from './editor';
 
@@ -32,7 +32,8 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   const busy = view?.tool.active ?? false;
   switch (id) {
     case 'edit.delete':
-      if (!busy && editor.pointSelection.size > 0) deletePoints(editor);
+      if (!busy && editor.selectedBeat) deleteBeat(editor);
+      else if (!busy && editor.pointSelection.size > 0) deletePoints(editor);
       else if (!busy) deleteTerrain(editor);
       return true;
     case 'edit.selectAll':
@@ -58,6 +59,10 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
         // 5 and 6 stand for nothing here.
         editor.movingKind = MOVING_KINDS[Number(id.slice(-1)) - 1] ?? editor.movingKind;
         view.refreshGesture();
+      } else if (view?.toolId === 'route' || (!busy && selectedTerrain(editor).some(isRoute) && !selectedTerrain(editor).some((e) => kindsFor(e).length > 0))) {
+        const kind = ROUTE_KINDS[Number(id.slice(-1)) - 1];
+        if (kind && view?.toolId === 'route') editor.routeKind = kind;
+        else if (kind) setRouteKind(editor, kind);
       } else pickGround(editor, view, GROUND_KINDS[Number(id.slice(-1)) - 1]!);
       return true;
   }
@@ -98,6 +103,21 @@ function pickGround(editor: Editor, view: CanvasView | null, kind: GroundKind): 
   editor.dispatch(setSurface(editor.doc, editor.activeSheetId, room.id, editor.elementSelection, kind));
 }
 
+/** Makes the selected routes intended, secret or return ones. */
+export function setRouteKind(editor: Editor, kind: RouteKind): void {
+  const room = openRoom(editor);
+  if (!room) return;
+  editor.dispatch(updateMarkup(editor.doc, editor.activeSheetId, room.id, editor.elementSelection, (e) => (e.type === 'route' && e.kind !== kind ? { ...e, kind } : e), 'Change route'));
+}
+
+/** Deletes the selected beat. The ones after it count one less. */
+export function deleteBeat(editor: Editor): void {
+  const room = openRoom(editor);
+  const picked = editor.selectedBeat;
+  if (!room || !picked) return;
+  editor.dispatch(updateMarkup(editor.doc, editor.activeSheetId, room.id, new Set([picked.route.id]), (e) => (e.type === 'route' ? { ...e, beats: e.beats.filter((b) => b.id !== picked.beat.id) } : e), 'Delete beat'));
+}
+
 /** Everything selected in the level, in drawing order. */
 export function selectedTerrain(editor: Editor): LevelElement[] {
   const room = openRoom(editor);
@@ -119,12 +139,23 @@ function changePoints(editor: Editor, next: PointedElement, label: string, merge
   const was = editor.selectedPointed;
   if (!room || !was) return false;
   if (!isSound(next, was)) {
-    editor.say(next.type === 'shape' ? 'That would make the shape cross itself' : 'The arrow needs a length');
+    editor.say(next.type === 'shape' ? 'That would make the shape cross itself' : next.type === 'arc' ? 'A jump needs to go somewhere' : 'The arrow needs a length');
     editor.dispatch(null);
     return false;
   }
   return editor.dispatch(replaceElement(editor.doc, editor.activeSheetId, room.id, next, label), { merge });
 }
+
+/** Why points cannot be deleted when too few would be left. */
+const NEEDED: Record<PointedElement['type'], string> = {
+  shape: 'A shape needs at least three points',
+  launchPad: 'A launch pad needs its arrow: press Esc, then Delete, for the whole pad',
+  mover: 'A path needs the place it starts: press Esc, then Delete, for the whole thing',
+  roller: 'A path needs the place it starts: press Esc, then Delete, for the whole thing',
+  route: 'A route needs both its ends: press Esc, then Delete, for the whole route',
+  arc: 'A jump needs all its points: press Esc, then Delete, for the whole jump',
+  callout: 'A callout needs both its ends: press Esc, then Delete, for the whole callout',
+};
 
 /** Deletes the selected points; a shape keeps at least three, and a path the place it starts. */
 export function deletePoints(editor: Editor): void {
@@ -133,17 +164,17 @@ export function deletePoints(editor: Editor): void {
   if (!shape || at.size === 0) return;
   const next = withoutPoints(shape, at);
   if (!next) {
-    editor.say(shape.type === 'shape' ? 'A shape needs at least three points' : shape.type === 'launchPad' ? 'A launch pad needs its arrow: press Esc, then Delete, for the whole pad' : 'A path needs the place it starts: press Esc, then Delete, for the whole thing');
+    editor.say(NEEDED[shape.type]);
     editor.dispatch(null);
     return;
   }
   changePoints(editor, next, at.size === 1 ? 'Delete point' : 'Delete points');
 }
 
-/** Makes the selected points of the selected shape (all of them, if none are selected) rounded or sharp. */
+/** Makes the selected points of the selected shape or route (all of them, if none are selected) rounded or sharp. */
 export function setRounded(editor: Editor, smooth: boolean): void {
-  const shape = editor.selectedShape;
-  if (shape) changePoints(editor, roundPoints(shape, editor.pointSelection, smooth), smooth ? 'Round points' : 'Sharpen points');
+  const shape = editor.selectedPointed;
+  if (shape && canRound(shape)) changePoints(editor, withRounded(shape, editor.pointSelection, smooth), smooth ? 'Round points' : 'Sharpen points');
 }
 
 /** The selected block as a shape, if exactly one is selected and one ring of points can describe it. */
@@ -174,11 +205,16 @@ function flip(editor: Editor, view: CanvasView | null): void {
   flipSelected(editor);
 }
 
+/** Whether flipping does anything to it. */
+export function canFlip(e: LevelElement): boolean {
+  return isShape(e) || isMoving(e) || isArc(e) || isRoute(e);
+}
+
 export function flipSelected(editor: Editor): void {
   const room = openRoom(editor);
   if (!room) return;
-  if (!selectedTerrain(editor).some((e) => isShape(e) || isMoving(e))) {
-    editor.say('Select a slope, a shape or something that moves to flip');
+  if (!selectedTerrain(editor).some(canFlip)) {
+    editor.say('Select a slope, a shape, a route or something that moves to flip');
     editor.dispatch(null);
     return;
   }
@@ -193,14 +229,15 @@ export function flipSelected(editor: Editor): void {
  */
 export function placeTerrain(editor: Editor, source: readonly LevelElement[], step: number, label: string): boolean {
   const room = openRoom(editor);
-  const bounds = unionRects(source.map((e) => elementBounds(e, playerHeight(editor.doc.settings))).filter((b): b is Rect => b !== null));
+  // Routes and jumps may run out of the room, so only where they start is kept inside.
+  const bounds = unionRects(source.map((e) => (isMarkup(e) ? { ...markupStart(e), width: 0, height: 0 } : elementBounds(e, playerHeight(editor.doc.settings)))).filter((b): b is Rect => b !== null));
   const box = room && roomBounds(room);
   if (!room || !bounds || !box) return false;
   const tile = tileSize(editor.doc.settings);
   const origin = levelOrigin(room);
   const dx = fitInside(bounds.x + step * tile, bounds.width, box.x - origin.x, box.width, tile) - bounds.x;
   const dy = fitInside(bounds.y + step * tile, bounds.height, box.y - origin.y, box.height, tile) - bounds.y;
-  const copies = source.map((e) => ({ ...translateElement(e, dx, dy), id: newId() }));
+  const copies = source.map((e) => copyElement(translateElement(e, dx, dy)));
   if (!editor.dispatch(addElements(editor.doc, editor.activeSheetId, room.id, copies, label))) return false;
   editor.setElementSelection(copies.map((e) => e.id));
   return true;

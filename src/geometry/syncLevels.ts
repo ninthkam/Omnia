@@ -25,3 +25,16 @@ export function syncLevels(before: Sheet, after: Sheet): Room[] | null {
   });
   return next;
 }
+
+/** Whether two room lists have the same rooms in the same order, with nothing changed but what is in their levels. */
+export function onlyLevelsDiffer(before: readonly Room[], after: readonly Room[]): boolean {
+  return (
+    before.length === after.length &&
+    after.every((room, i) => {
+      const was = before[i]!;
+      if (was === room) return true;
+      const keys = Object.keys(room) as (keyof Room)[];
+      return keys.length === Object.keys(was).length && keys.every((k) => k === 'level' || room[k] === was[k]);
+    })
+  );
+}

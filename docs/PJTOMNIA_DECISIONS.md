@@ -341,6 +341,27 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | A box selection picks moving things where they start, not by their paths, so ground under a path can be selected without them | Claude Code, v2 step 4b |
 | 2026-12-24 | All moving things share one theme colour (yellow), apart from the special surfaces' colours. They show the warning colour when outside the room | Claude Code, v2 step 4b |
 | 2026-12-24 | On the world map moving things are outlines where they start, without paths, hidden once a tile is under 1.5 screen pixels | Claude Code, v2 step 4b |
+| 2026-12-24 | A jump arc is dragged from take-off to landing; a point at the top sets its height and lean, and it shows how far and high the jump is in tiles. Nothing checks whether it is possible | User (answered Claude Code question, v2 step 5) |
+| 2026-12-24 | A route is drawn as one stroke, tidied into a smooth line with points to edit and arrows for its direction | User (answered Claude Code question, v2 step 5) |
+| 2026-12-24 | Beats sit on a route and number themselves along it from 1, with an optional short text | User (answered Claude Code question, v2 step 5) |
+| 2026-12-24 | An alternative idea is a kind of callout with its own look and an Idea tag, not a state any piece can have | User (answered Claude Code question, v2 step 5) |
+| 2026-12-24 | Keys inside a level: J jump arc, R route, T callout, H hides or shows all markup, and 1 to 3 the kind of route. R and T stay Room and Text on the map | User (approved plan, v2 step 5) |
+| 2026-12-24 | Markup (arcs, routes, beats, callouts) is not shown on the world map; routes across the map stay in the parking lot | User (approved plan, v2 step 5) |
+| 2026-12-24 | Markup is flagged as outside only when all of it is outside its room, because routes and jumps often run out through a door | User (approved plan, v2 step 5) |
+| 2026-12-24 | Whether markup is hidden is remembered on the computer, not saved in the world, like Show levels | User (approved plan, v2 step 5) |
+| 2026-12-24 | Markup is three new element types in a level (jump arc, route, callout), and the file format moves to schema 11: older worlds open unchanged | Claude Code, v2 step 5 |
+| 2026-12-24 | A jump arc is two half parabolas that meet at its top, so it can lean. Moving an end keeps its lean and height, and the top moves sideways in half tiles, since the middle of a jump is often between two tiles | Claude Code, v2 step 5 |
+| 2026-12-24 | A beat stores how far along its route it is, never its number: numbers are worked out when shown, so they cannot go wrong | Claude Code, v2 step 5 |
+| 2026-12-24 | Routes and callouts never keep to tiles, even with Tiles on: they show the way and are not built. The ends of a route are always sharp | Claude Code, v2 step 5 |
+| 2026-12-24 | A route stroke is tidied into as few points as follow it closely, so it stays easy to edit | Claude Code, v2 step 5 |
+| 2026-12-24 | Keys 1 to 3 also change the kind of selected routes, as 1 to 6 do for ground. F turns jumps and routes round | Claude Code, v2 step 5 |
+| 2026-12-24 | Beat numbers and arrows keep their size on screen and shrink only when zoomed far out. The text of beats shows close up, so a level seen from afar is not covered in words | Claude Code, v2 step 5 |
+| 2026-12-24 | Callout text is part of the level: it zooms with it and wraps, so a callout always covers the same place | Claude Code, v2 step 5 |
+| 2026-12-24 | After typing a new callout the tool goes back to Select, and one left empty is not kept. A click without a drag puts the text beside the spot, and a double-click edits it | Claude Code, v2 step 5 |
+| 2026-12-24 | Pasting or selecting markup while it is hidden shows it again, so nothing changes unseen | Claude Code, v2 step 5 |
+| 2026-12-24 | The hide switch is also on the toolbar and in Settings | Claude Code, v2 step 5 |
+| 2026-12-24 | Edits inside a level skip the checks that move doors with rooms, and what is outside a room is remembered as a list and not a map of pieces, which grew until Chrome paused to clean it up: needed to move 4,000 pieces at once smoothly | Claude Code, v2 step 5 |
+| 2026-12-24 | Where a beat sits on a point of its route, the beat is shown and picked first; slide it along to reach the point, so its number is never covered | Claude Code, v2 step 5 |
 
 ## Open questions
 

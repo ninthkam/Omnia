@@ -3,6 +3,7 @@ import { pointsOf, type PointedElement } from '../model/points';
 import { ringsOf } from '../model/terrain';
 import type { MoverElement, RollerElement, ShapePoint, Vec } from '../model/types';
 import { edgeMiddles } from './curves';
+import { pointAlong } from './lines';
 import { HANDLE_SIZE } from './handles';
 
 /** The points of a selected shape, path or arrow, and the dots that add a point: between two of them, and past the end of a path. */
@@ -18,12 +19,18 @@ export type PointHit = { kind: 'point'; index: number } | { kind: 'edge'; index:
 /** The points that can be dragged. Something that goes nowhere yet has none: it is moved as a whole. */
 export function shownPoints(e: PointedElement): readonly ShapePoint[] {
   const points = pointsOf(e);
+  // The ends of a route are sharp whatever they were.
+  if (e.type === 'route') return points.map((p, i) => (i === 0 || i === points.length - 1 ? { x: p.x, y: p.y } : p));
   return (e.type === 'mover' || e.type === 'roller') && points.length === 1 ? [] : points;
 }
 
 /** Where the dots go: the middle of each edge that has room at this zoom. `index` is the point the edge starts from. */
 export function edgeDots(e: PointedElement, zoom: number): (Vec & { index: number })[] {
-  if (e.type === 'launchPad') return [];
+  if (e.type === 'launchPad' || e.type === 'arc' || e.type === 'callout') return [];
+  if (e.type === 'route') {
+    const { points } = e;
+    return points.slice(1).flatMap((b, i) => (Math.hypot(b.x - points[i]!.x, b.y - points[i]!.y) * zoom < MIN_EDGE_FOR_DOT ? [] : [{ ...pointAlong(points, i + 0.5), index: i }]));
+  }
   if (e.type !== 'shape') return pathDots(e, zoom);
   let first = 0;
   return ringsOf(e).flatMap((ring) => {

@@ -24,6 +24,12 @@ export class SpatialIndex {
   }
 
   set(id: string, rect: Rect): void {
+    const was = this.bounds.get(id);
+    // Something nudged is mostly in the same buckets still.
+    if (was && this.sameBuckets(was, rect)) {
+      this.bounds.set(id, rect);
+      return;
+    }
     this.delete(id);
     this.bounds.set(id, rect);
     this.forBuckets(rect, (key) => {
@@ -78,6 +84,16 @@ export class SpatialIndex {
       }
     });
     return out;
+  }
+
+  private sameBuckets(a: Rect, b: Rect): boolean {
+    const s = this.bucketSize;
+    return (
+      Math.floor(a.x / s) === Math.floor(b.x / s) &&
+      Math.floor(a.y / s) === Math.floor(b.y / s) &&
+      Math.floor((a.x + a.width) / s) === Math.floor((b.x + b.width) / s) &&
+      Math.floor((a.y + a.height) / s) === Math.floor((b.y + b.height) / s)
+    );
   }
 
   private forBuckets(rect: Rect, fn: (key: number) => void): void {

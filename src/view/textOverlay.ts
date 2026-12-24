@@ -1,52 +1,52 @@
-import { addNotes, removeItems, updateNotes } from '../commands/items';
-import type { Editor } from '../editor/editor';
-import { NOTE_LINE_HEIGHT, STICKY_PAD, type MeasureText } from '../model/items';
-import type { Note } from '../model/types';
-import { fontAt } from '../render/items';
-import { getTheme } from '../themes';
 import type { Camera } from './camera';
 
+/** Something whose text is typed in place: how its text box looks, and what to do with the text. */
+export interface TextJob {
+  /** The note or callout being edited. */
+  id: string;
+  text: string;
+  className: string;
+  /** Enter finishes, and Shift+Enter starts a line. Otherwise Enter starts a line, and Mod+Enter finishes. */
+  enterEnds: boolean;
+  /** Puts the box where the text is, and gives it its size and look. */
+  layout(el: HTMLTextAreaElement, camera: Camera): void;
+  /** Records the text. */
+  done(text: string): void;
+}
+
 /**
- * The text box for typing a note in place, laid over the canvas where the
- * note is. Finishing (Enter for a label, Mod+Enter for a sticky note, Esc,
- * or clicking elsewhere) records one command: a new note is added only if
- * it has text; an existing note emptied of text is deleted.
+ * The text box for typing in place, laid over the canvas where the text is.
+ * Finishing (Enter or Mod+Enter, Esc, or clicking elsewhere) records one
+ * command, which is up to the job.
  */
 export class TextOverlay {
   private el: HTMLTextAreaElement | null = null;
-  private note: Note | null = null;
-  private isNew = false;
-  /** The sheet the note is on (the shown sheet may change before the text is committed). */
-  private sheetId = '';
+  private job: TextJob | null = null;
 
   constructor(
     private host: HTMLElement,
-    private editor: Editor,
     private camera: () => Camera,
-    private measure: () => MeasureText,
     /** Called after the text is committed or dropped. */
-    private onDone: (wasNew: boolean) => void,
+    private onDone: () => void,
   ) {}
 
-  /** The note being edited, if any (the renderer leaves it out). */
+  /** What is being edited, if anything (the renderer leaves its text out). */
   get editingId(): string | null {
-    return this.note?.id ?? null;
+    return this.job?.id ?? null;
   }
 
-  open(note: Note, isNew: boolean): void {
+  open(job: TextJob): void {
     if (this.el) this.commit();
-    this.note = note;
-    this.isNew = isNew;
-    this.sheetId = this.editor.activeSheetId;
+    this.job = job;
     const el = document.createElement('textarea');
-    el.className = `text-overlay ${note.kind}`;
+    el.className = `text-overlay ${job.className}`;
     el.dataset.testid = 'text-overlay';
     el.spellcheck = false;
-    el.value = note.text;
+    el.value = job.text;
     el.addEventListener('input', () => this.layout());
     el.addEventListener('keydown', (e) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (e.key === 'Escape' || (e.key === 'Enter' && ((note.kind === 'label' && !e.shiftKey) || mod))) {
+      if (e.key === 'Escape' || (e.key === 'Enter' && ((job.enterEnds && !e.shiftKey) || mod))) {
         e.preventDefault();
         this.commit();
       }
@@ -66,67 +66,26 @@ export class TextOverlay {
     }, 0);
   }
 
-  /** Keeps the box over its note as the view pans and zooms. */
+  /** Keeps the box over its text as the view pans and zooms. */
   layout(): void {
-    const el = this.el;
-    const note = this.note;
-    if (!el || !note) return;
-    const cam = this.camera();
-    const theme = getTheme(this.editor.displayDoc.settings.themeId);
-    const px = note.size * cam.zoom;
-    const left = (note.x - cam.x) * cam.zoom;
-    const top = (note.y - cam.y) * cam.zoom;
-    el.style.font = fontAt(theme.note.font, px);
-    el.style.lineHeight = `${px * NOTE_LINE_HEIGHT}px`;
-    el.style.left = `${left}px`;
-    el.style.top = `${top}px`;
-    if (note.kind === 'sticky') {
-      const pad = note.size * STICKY_PAD * cam.zoom;
-      el.style.width = `${note.width * cam.zoom}px`;
-      el.style.height = `${note.height * cam.zoom}px`;
-      el.style.padding = `${pad}px`;
-      el.style.background = note.color ?? theme.note.stickyColor;
-      el.style.color = theme.note.stickyText;
-    } else {
-      const lines = el.value.split('\n');
-      const measure = this.measure();
-      const w = Math.max(note.size * 4, ...lines.map((l) => measure(l, note.size))) * cam.zoom;
-      el.style.width = `${w + px}px`;
-      el.style.height = `${lines.length * px * NOTE_LINE_HEIGHT + 2}px`;
-      el.style.padding = '0';
-      el.style.color = note.color ?? theme.note.labelColor;
-    }
+    if (this.el && this.job) this.job.layout(this.el, this.camera());
   }
 
   /** Records the typed text (if it changed) and closes the box. */
   commit(): void {
-    const el = this.el;
-    const note = this.note;
-    if (!el || !note) return;
+    const { el, job } = this;
+    if (!el || !job) return;
     this.el = null;
-    this.note = null;
+    this.job = null;
     const text = el.value.replace(/\s+$/, '');
     el.remove();
-    const { editor } = this;
-    const sheetId = this.sheetId;
-    if (!editor.doc.sheets.some((s) => s.id === sheetId)) {
-      this.onDone(this.isNew);
-      return;
-    }
-    if (this.isNew) {
-      if (text.trim()) editor.dispatch(addNotes(editor.doc, sheetId, [{ ...note, text }], note.kind === 'sticky' ? 'Add sticky note' : 'Add label'), { select: [note.id] });
-      else editor.dispatch(null);
-    } else if (!text.trim()) {
-      editor.dispatch(removeItems(editor.doc, sheetId, [note.id], 'Delete note'));
-    } else {
-      editor.dispatch(updateNotes(editor.doc, sheetId, [note.id], { text }, 'Edit text'));
-    }
-    this.onDone(this.isNew);
+    job.done(text);
+    this.onDone();
   }
 
   destroy(): void {
     this.el?.remove();
     this.el = null;
-    this.note = null;
+    this.job = null;
   }
 }

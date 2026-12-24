@@ -67,6 +67,9 @@ export function SettingsDialog(props: { prefs: PrefsStore; onClose: () => void }
         <Row label="Show levels" hint="The ground and platforms inside each room, on the world map">
           <Toggle testId="settings-levels" checked={p.showLevels} onChange={(v) => prefs.set({ showLevels: v })} />
         </Row>
+        <Row label="Show markup in levels" hint="Jump arcs, routes and callouts">
+          <Toggle testId="settings-markup" checked={p.showMarkup} onChange={(v) => prefs.set({ showMarkup: v })} />
+        </Row>
         <Row label="Show every tether" hint="Off: only the tethers of selected doors and icons">
           <Toggle testId="settings-tethers" checked={p.showTethers} onChange={(v) => prefs.set({ showTethers: v })} />
         </Row>

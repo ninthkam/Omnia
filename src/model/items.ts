@@ -40,6 +40,23 @@ export function noteLines(note: Note): string[] {
   return note.text.split('\n');
 }
 
+/** Text broken into lines no wider than `width`, at spaces. A longer word has a line to itself. */
+export function wrapText(text: string, size: number, width: number, measure: MeasureText): string[] {
+  const out: string[] = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const w of para.split(/(\s+)/)) {
+      const next = line + w;
+      if (line && measure(next.trimEnd(), size) > width) {
+        out.push(line.trimEnd());
+        line = w.trimStart();
+      } else line = next;
+    }
+    out.push(line.trimEnd());
+  }
+  return out;
+}
+
 export function noteBounds(note: Note, measure: MeasureText = estimateText): Rect {
   if (note.kind === 'sticky') return { x: note.x, y: note.y, width: note.width, height: note.height };
   const lines = noteLines(note);

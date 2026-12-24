@@ -46,3 +46,6 @@ old build before changing the layout, and a migration in
   a mover each way (back and forth, and in a loop), a rolling object, a trap door
   and a launch pad, on the sheet and in the preset, with unknown fields on a mover
   and on one of its stops.
+- `v11-markup.omnia.json`: schema version 11 (v2 step 5): the v10 moving sample plus a jump arc,
+  a secret route with two beats (saved out of order), a return route, a callout and
+  an idea, with unknown fields on the arc, on a point and on a beat.

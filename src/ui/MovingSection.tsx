@@ -13,7 +13,7 @@ import { useSubscribe } from './useSubscribe';
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** A few choices side by side; `value` is null when several are selected. */
-function Choice<T extends string>(props: { label: string; testId: string; value: T | null; options: readonly (readonly [T, string])[]; onPick: (v: T) => void }): ComponentChildren {
+export function Choice<T extends string>(props: { label: string; testId: string; value: T | null; options: readonly (readonly [T, string])[]; onPick: (v: T) => void }): ComponentChildren {
   return (
     <div class="segmented" role="radiogroup" aria-label={props.label} data-testid={props.testId}>
       {props.options.map(([v, text]) => (

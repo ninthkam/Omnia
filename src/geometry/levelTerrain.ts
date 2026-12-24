@@ -1,6 +1,8 @@
 import { newId } from '../model/ids';
 import { levelOrigin } from '../model/levels';
 import { partBounds } from '../model/rooms';
+import { rectContains } from './rect';
+import { isMarkup, markupStart, markupTouches } from '../model/markup';
 import { hasPath, isMoving } from '../model/moving';
 import { allPoints, elementBounds, elementCentre, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
 import type { BlockElement, Level, LevelElement, Part, PlatformElement, Rect, Room, ShapeElement, Vec } from '../model/types';
@@ -25,30 +27,41 @@ export function roomRects(parts: readonly Part[], origin: Vec): Rect[] {
 // ------------------------------------------------------------ outside --
 
 const outsideCache = new WeakMap<Room, { contents: readonly LevelElement[]; player: number; out: LevelElement[] }>();
-/** Whether each element is outside, for one shape of room (the parts list is replaced when the shape changes). */
-const byParts = new WeakMap<readonly Part[], WeakMap<LevelElement, boolean>>();
+/**
+ * Whether each element was outside last time, in order, for one shape of room
+ * (the parts list is replaced when the shape changes). Lists and not a map of
+ * elements: dragging thousands makes that many new ones a frame, and a map of
+ * them grows until the browser stops to clean it up.
+ */
+const byParts = new WeakMap<readonly Part[], { contents: readonly LevelElement[]; is: boolean[] }>();
 
 /**
  * What is partly or wholly outside the room: kept, and flagged. Items and
- * figures count by their middle, and moving things by the middle of every stop. `contents` can add the room's map icons, and
- * `player` is the figure's height.
+ * figures count by their middle, moving things by the middle of every stop,
+ * and markup only when all of it is outside. `contents` can add the room's map
+ * icons, and `player` is the figure's height.
  */
 export function outsideElements(room: Room, contents: readonly LevelElement[] = room.level?.elements ?? [], player = 0): readonly LevelElement[] {
   if (contents.length === 0) return [];
   const was = outsideCache.get(room);
   if (was && was.contents === contents && was.player === player) return was.out;
-  let known = byParts.get(room.parts);
-  if (!known) byParts.set(room.parts, (known = new WeakMap()));
+  const last = byParts.get(room.parts);
+  const is: boolean[] = [];
   let inside: Rect[] | null = null;
-  const out: LevelElement[] = [];
-  for (const e of contents) {
-    let is = isFigure(e) ? undefined : known.get(e);
-    if (is === undefined) {
+  // Where the same element was last time: one place on, unless some were added or deleted.
+  let at = 0;
+  for (let i = 0; i < contents.length; i++) {
+    const e = contents[i]!;
+    if (last && last.contents[at] !== e && last.contents[at + 1] === e) at++;
+    if (last && last.contents[at] === e && !isFigure(e)) is.push(last.is[at++]!);
+    else {
       inside ??= combineRects(roomRects(room.parts, levelOrigin(room)));
-      known.set(e, (is = !coveredBy(e, inside, player)));
+      is.push(!coveredBy(e, inside, player));
+      if (last && last.contents[at] !== contents[i + 1]) at++;
     }
-    if (is) out.push(e);
   }
+  const out = contents.filter((_, i) => is[i]);
+  byParts.set(room.parts, { contents, is });
   outsideCache.set(room, { contents, player, out });
   return out;
 }
@@ -58,14 +71,20 @@ const CURVE_SLACK = 0.25;
 
 /** Whether an element lies wholly in an area (given as boxes that do not overlap). */
 export function coveredBy(e: LevelElement, area: readonly Rect[], player = 0): boolean {
+  // Routes and jumps often run out through a door, so only markup with no part inside is outside.
+  if (isMarkup(e)) {
+    const start = markupStart(e);
+    if (area.some((r) => rectContains(r, start))) return true;
+    return area.some((r) => markupTouches(e, r));
+  }
+  const b = elementBounds(e, player);
+  if (b) for (const r of area) if (b.x >= r.x - EPS && b.y >= r.y - EPS && b.x + b.width <= r.x + r.width + EPS && b.y + b.height <= r.y + r.height + EPS) return true;
   if (isItem(e) || isFigure(e) || isMoving(e)) {
     const middles = hasPath(e) ? e.path : [elementCentre(e, player)!];
     return middles.every((c) => area.some((r) => c.x >= r.x - EPS && c.x <= r.x + r.width + EPS && c.y >= r.y - EPS && c.y <= r.y + r.height + EPS));
   }
   const slack = (b: Rect) => EPS * (b.width + b.height + 1);
-  const b = elementBounds(e);
   if (!b) return true;
-  if (area.some((r) => b.x >= r.x - EPS && b.y >= r.y - EPS && b.x + b.width <= r.x + r.width + EPS && b.y + b.height <= r.y + r.height + EPS)) return true;
   if (isBlock(e)) return areaOf(combineRects(e.rects, { within: area })) >= areaOf(e.rects) - slack(b);
   if (isShape(e)) {
     const curved = allPoints(e).some((p) => p.smooth);

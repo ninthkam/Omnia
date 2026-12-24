@@ -1,12 +1,13 @@
 import { addElements, moveElements, replaceElement } from '../../commands/levels';
 import { hitPoint, type PointHit } from '../../geometry/pointHandles';
 import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeRect, type HandleId } from '../../geometry/handles';
-import { newId } from '../../model/ids';
+import { arcText, copyElement, isCallout, isMarkup, markupStart } from '../../model/markup';
 import { bodyBox, isMoving } from '../../model/moving';
-import { handleBox, isSound, pointOffset, pointsOf, resized, withMovedPoints, withNewPoint, type PointedElement } from '../../model/points';
-import { allPoints, elementBounds, isFigure, isProperShape, roundPoints, translateElement } from '../../model/terrain';
-import type { LevelElement, Rect, ShapeElement, Vec } from '../../model/types';
+import { canRound, handleBox, isLoose, isSound, pointOffset, pointsOf, resized, withMovedPoints, withNewPoint, withRounded, type PointedElement } from '../../model/points';
+import { elementBounds, isFigure, translateElement } from '../../model/terrain';
+import type { LevelElement, Rect, RouteElement, ShapeElement, Vec } from '../../model/types';
 import type { LevelFrame, Tool, ToolHost, ToolPointer } from '../tool';
+import { BeatDrag, beatUnder } from './beatDrag';
 import { boxBetween, drawsFree, placeBy, placePoint, toLocal, toWorldRect } from './tiles';
 
 /** Pointer travel (screen px) before a press becomes a drag. */
@@ -18,10 +19,11 @@ const DOUBLE_CLICK_MS = 400;
 
 type State =
   | { kind: 'idle' }
+  | { kind: 'beat'; drag: BeatDrag }
   | { kind: 'press'; id: string; screen: Vec; world: Vec; alt: boolean; wasSelected: boolean }
   | { kind: 'blank'; screen: Vec; world: Vec; shift: boolean }
   | { kind: 'marquee'; from: Vec; base: ReadonlySet<string> }
-  | { kind: 'move'; from: Vec; anchor: Vec; ids: ReadonlySet<string>; copies: LevelElement[] | null }
+  | { kind: 'move'; from: Vec; anchor: Vec; ids: ReadonlySet<string>; copies: LevelElement[] | null; loose: boolean }
   | { kind: 'resize'; element: LevelElement; handle: HandleId; start: Rect; grab: Vec }
   /** A point pressed (`hit.kind` point) or a dot between two points, which adds one. Nothing changes until the pointer travels. */
   | { kind: 'point'; shape: PointedElement; hit: PointHit; ids: ReadonlySet<number>; at: Vec; screen: Vec; grab: Vec; dragged: boolean };
@@ -31,7 +33,8 @@ type State =
  * drag to move, Alt+drag to move a copy, drag on empty space to select with a
  * box, and handles to resize. One selected shape, path or arrow shows its
  * points: drag them, or a small dot to add one, and double-click one of a
- * shape's to make it rounded or sharp. Everything lands on tile lines, or
+ * shape's or a route's to make it rounded or sharp. Beats slide along their
+ * route, and a double-click on a callout edits its text. Everything lands on tile lines, or
  * anywhere with Freehand on (Mod swaps them).
  */
 export class LevelSelectTool implements Tool {
@@ -47,6 +50,11 @@ export class LevelSelectTool implements Tool {
     const { editor } = host;
     const f = host.levelFrame();
     if (!f) return false;
+    const beat = p.shift ? null : beatUnder(p, f, host);
+    if (beat) {
+      this.state = { kind: 'beat', drag: new BeatDrag(f, beat.route, beat.beat, p.screen, host) };
+      return true;
+    }
     const point = pointAt(p, f, host);
     if (point) return this.pressPoint(point, p, f, host);
     const grabbed = this.handleAt(p, host);
@@ -87,11 +95,12 @@ export class LevelSelectTool implements Tool {
       this.state = this.beginDrag(this.state, f, host);
     }
     const s = this.state;
-    const free = drawsFree(host, p.mod);
+    if (s.kind === 'beat') return s.drag.move(p, host);
+    const free = drawsFree(host, p.mod) || (s.kind === 'move' && s.loose);
     if (s.kind === 'point') {
       if (!s.dragged && Math.hypot(p.screen.x - s.screen.x, p.screen.y - s.screen.y) < DRAG_THRESHOLD) return;
       s.dragged = true;
-      const to = placeFor(s.shape, f, { x: p.world.x + s.grab.x, y: p.world.y + s.grab.y }, free);
+      const to = placeFor(s.shape, f, { x: p.world.x + s.grab.x, y: p.world.y + s.grab.y }, free, s.hit.index);
       const [dx, dy] = [to.x - s.at.x, to.y - s.at.y];
       if (s.hit.kind === 'point' && dx === 0 && dy === 0) editor.setPreview(null);
       else this.showShape(s.hit.kind === 'point' ? withMovedPoints(s.shape, s.ids, dx, dy) : withNewPoint(s.shape, s.hit.index, to), s.shape, s.hit.kind === 'point' ? 'Move point' : 'Add point', f, host, s.hit.kind === 'point' ? s.hit.index : s.hit.index + 1);
@@ -127,6 +136,7 @@ export class LevelSelectTool implements Tool {
     const { editor } = host;
     const s = this.state;
     this.clear(host);
+    if (s.kind === 'beat') return s.drag.up(host);
     if (s.kind === 'point') {
       const { hit } = s;
       const f = host.levelFrame();
@@ -137,14 +147,20 @@ export class LevelSelectTool implements Tool {
       host.setMeasure(null);
       const done = editor.hasPreview && editor.commitPreview();
       if (hit.kind === 'edge' ? done : !s.dragged) editor.setPointSelection([hit.kind === 'edge' ? hit.index + 1 : hit.index]);
-      if (hit.kind === 'point' && !s.dragged && f && s.shape.type === 'shape') this.clickPoint(s.shape, hit.index, f, host);
+      if (hit.kind === 'point' && !s.dragged && f && canRound(s.shape)) this.clickPoint(s.shape, hit.index, f, host);
       else this.lastClick = null;
       return;
     }
-    if (s.kind === 'press') editor.setPointSelection([]);
+    if (s.kind === 'press') {
+      editor.setPointSelection([]);
+      editor.selectBeat(null);
+      if (this.secondClick(s.id, -1)) {
+        const e = editor.levelIndex.element(s.id);
+        if (e && isCallout(e)) host.editCallout(e, false);
+      }
+      return editor.elementSelection.size > 1 ? editor.setElementSelection([s.id]) : undefined;
+    }
     if (s.kind === 'blank' && !s.shift) editor.setElementSelection([]);
-    // A plain click inside a larger selection narrows it to what was clicked.
-    if (s.kind === 'press' && s.wasSelected) editor.setElementSelection([s.id]);
     if ((s.kind === 'move' || s.kind === 'resize') && editor.hasPreview) {
       const done = editor.commitPreview();
       if (done && s.kind === 'move' && s.copies) editor.setElementSelection(s.copies.map((e) => e.id));
@@ -160,6 +176,7 @@ export class LevelSelectTool implements Tool {
   hoverCursor(p: ToolPointer, host: ToolHost): string {
     const f = host.levelFrame();
     if (!f) return 'default';
+    if (beatUnder(p, f, host)) return 'move';
     const point = pointAt(p, f, host);
     if (point) return point.kind === 'point' ? 'move' : 'copy';
     const h = this.handleAt(p, host);
@@ -167,17 +184,23 @@ export class LevelSelectTool implements Tool {
     return elementUnder(p, f, host) ? 'pointer' : 'default';
   }
 
-  /** The second click on the same point turns it from sharp to rounded, or back. */
-  private clickPoint(shape: ShapeElement, index: number, f: LevelFrame, host: ToolHost): void {
+  /** Whether this click on something, or on one of its points, is the second of a double-click. */
+  private secondClick(id: string, index: number): boolean {
     const now = performance.now();
     const last = this.lastClick;
-    this.lastClick = { shape: shape.id, index, at: now };
-    if (last?.shape !== shape.id || last.index !== index || now - last.at > DOUBLE_CLICK_MS) return;
+    this.lastClick = { shape: id, index, at: now };
+    if (last?.shape !== id || last.index !== index || now - last.at > DOUBLE_CLICK_MS) return false;
     this.lastClick = null;
+    return true;
+  }
+
+  /** The second click on the same point turns it from sharp to rounded, or back. */
+  private clickPoint(shape: ShapeElement | RouteElement, index: number, f: LevelFrame, host: ToolHost): void {
+    if (!this.secondClick(shape.id, index)) return;
     const { editor } = host;
-    const smooth = !allPoints(shape)[index]!.smooth;
-    const next = roundPoints(shape, new Set([index]), smooth);
-    if (!isProperShape(next) && isProperShape(shape)) {
+    const smooth = !pointsOf(shape)[index]!.smooth;
+    const next = withRounded(shape, new Set([index]), smooth);
+    if (!isSound(next, shape)) {
       editor.say('That would make the shape cross itself');
       editor.dispatch(null);
       return;
@@ -209,8 +232,9 @@ export class LevelSelectTool implements Tool {
     if (!isSound(next, was)) return;
     const { editor } = host;
     editor.setPreview(replaceElement(editor.doc, editor.activeSheetId, f.room.id, next, label));
+    if (isLoose(next)) return;
     const rect = toWorldRect(f, spanOf(next, index));
-    host.setMeasure({ rect, text: host.sizeLabel(rect) });
+    host.setMeasure({ rect, text: next.type === 'arc' ? arcText(next, f.tile) : host.sizeLabel(rect) });
   }
 
   private clear(host: ToolHost): void {
@@ -235,20 +259,26 @@ export class LevelSelectTool implements Tool {
     const ids = editor.elementSelection;
     // A figure stands on its feet, in the middle of a tile.
     const grabbed = editor.levelIndex.element(s.id)!;
-    const b = isFigure(grabbed) ? { x: grabbed.x - f.tile / 2, y: grabbed.y } : grabbed.type === 'launchPad' ? { ...(grabbed as LevelElement & Vec) } : isMoving(grabbed) ? bodyBox(grabbed) : editor.levelIndex.boundsOf(s.id)!;
-    const copies = s.alt ? editor.levelContents.filter((e) => ids.has(e.id)).map((e) => ({ ...e, id: newId() })) : null;
-    return { kind: 'move', from: s.world, anchor: { x: b.x, y: b.y }, ids, copies };
+    const b = isFigure(grabbed) ? { x: grabbed.x - f.tile / 2, y: grabbed.y } : grabbed.type === 'launchPad' ? { ...(grabbed as LevelElement & Vec) } : isMoving(grabbed) ? bodyBox(grabbed) : isMarkup(grabbed) ? markupStart(grabbed) : editor.levelIndex.boundsOf(s.id)!;
+    const copies = s.alt ? editor.levelContents.filter((e) => ids.has(e.id)).map(copyElement) : null;
+    return { kind: 'move', from: s.world, anchor: { x: b.x, y: b.y }, ids, copies, loose: isLoose(grabbed) };
   }
 }
 
-/** Where a dragged point lands. Stops and arrows keep to the tiles by the thing they belong to; an arrow may leave the room. */
-function placeFor(e: PointedElement, f: LevelFrame, world: Vec, free: boolean): Vec {
+/** Where a dragged point lands. Routes, callouts and jumps may leave the room. Stops and arrows keep to the tiles by the thing they belong to; an arrow may leave the room. */
+function placeFor(e: PointedElement, f: LevelFrame, world: Vec, free: boolean, index = 0): Vec {
+  if (isLoose(e)) return toLocal(f, world);
+  if (e.type === 'arc') {
+    const at = placeBy(f, world, { x: 0, y: 0 }, free, false);
+    // The top of a jump may be over the middle of a tile.
+    return free || index !== 1 ? at : { ...at, x: (Math.round((toLocal(f, world).x * 2) / f.tile) * f.tile) / 2 };
+  }
   return e.type === 'shape' ? placePoint(f, world, free) : placeBy(f, world, pointOffset(e), free, e.type !== 'launchPad');
 }
 
 /** What to measure while a point is dragged: the whole shape, the leg up to a stop, or how far an arrow throws. */
 function spanOf(e: PointedElement, index: number): Rect {
-  if (e.type === 'shape') return elementBounds(e)!;
+  if (e.type === 'shape' || e.type === 'arc') return elementBounds(e)!;
   const points = pointsOf(e);
   const at = points[index]!;
   return boxBetween(at, e.type === 'launchPad' ? { x: e.x + e.width / 2, y: e.y } : (points[index - 1] ?? points[index + 1] ?? at));

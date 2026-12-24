@@ -59,7 +59,7 @@ function perimeter(ring: readonly Vec[]): number {
 }
 
 /** Distance from a point to a line made of short straight pieces. */
-function distanceTo(line: readonly Vec[], p: Vec): number {
+export function distanceTo(line: readonly Vec[], p: Vec): number {
   let best = Infinity;
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i]!;

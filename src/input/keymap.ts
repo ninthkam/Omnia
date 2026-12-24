@@ -42,6 +42,10 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.item',
   'tool.figure',
   'tool.moving',
+  'tool.arc',
+  'tool.route',
+  'tool.callout',
+  'view.markup',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -72,6 +76,10 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.item',
   'tool.figure',
   'tool.moving',
+  'tool.arc',
+  'tool.route',
+  'tool.callout',
+  'view.markup',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -94,6 +102,10 @@ export type ActionId =
   | 'tool.item'
   | 'tool.figure'
   | 'tool.moving'
+  | 'tool.arc'
+  | 'tool.route'
+  | 'tool.callout'
+  | 'view.markup'
   | 'ground.type1'
   | 'ground.type2'
   | 'ground.type3'
@@ -163,6 +175,11 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.figure', keys: ['C'] },
   // Moving things (v2 step 4b). M is the minimap on the map. 1 to 4 pick one while the tool is active.
   { action: 'tool.moving', keys: ['M'] },
+  // Markup in a level (v2 step 5). R and T are Room and Text on the map. 1 to 3 pick the kind of route while the tool is active.
+  { action: 'tool.arc', keys: ['J'] },
+  { action: 'tool.route', keys: ['R'] },
+  { action: 'tool.callout', keys: ['T'] },
+  { action: 'view.markup', keys: ['H'] },
   // Types of ground in a level, in the order solid, kill, water, breakable, crumbling, bumper (door types on the map).
   // In the Ground and Platform tools they pick what is drawn next; otherwise they change the selected pieces.
   { action: 'ground.type1', keys: ['1'] },
@@ -253,7 +270,7 @@ export function keyName(e: KeyEventLike): string {
 
 /**
  * The action a key press stands for. The map and a level can use the same key
- * for different things (I, 1 to 6), so one that works where the person is
+ * for different things (I, R, 1 to 6), so one that works where the person is
  * comes first; else the first with that key, so the browser's own shortcut
  * does not run instead.
  */

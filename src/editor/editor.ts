@@ -3,7 +3,7 @@ import { patchCommand } from '../commands/patch';
 import { sheetLens } from '../commands/settings';
 import { syncAttachments } from '../geometry/attachments';
 import { syncDoors } from '../geometry/doors';
-import { syncLevels } from '../geometry/syncLevels';
+import { onlyLevelsDiffer, syncLevels } from '../geometry/syncLevels';
 import { History } from '../commands/history';
 import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
@@ -15,7 +15,7 @@ import { playerHeight, tileSize } from '../model/levels';
 import type { MovingKind } from '../model/moving';
 import { isPointed, pointsOf, type PointedElement } from '../model/points';
 import type { GroundKind } from '../model/surfaces';
-import type { Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, ShapeElement, Sheet } from '../model/types';
+import type { Beat, Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, RouteElement, RouteKind, ShapeElement, Sheet } from '../model/types';
 import { showsInLevel } from './levelChanges';
 import { LevelIndex } from './levelIndex';
 import { SheetIndex } from './sheetIndex';
@@ -79,6 +79,9 @@ export class Editor {
   private _ground: GroundKind = 'solid';
   private _itemKind: IconKind = 'collectible';
   private _movingKind: MovingKind = 'mover';
+  private _routeKind: RouteKind = 'intended';
+  /** The selected beat of the one selected route. */
+  private _beat: string | null = null;
   private _moverBody: 'platform' | 'block' = 'platform';
   private levels = new LevelIndex();
   private _context: EditContext = { kind: 'map' };
@@ -228,6 +231,17 @@ export class Editor {
     this.emit();
   }
 
+  /** The kind of route the Route tool draws next (session state). */
+  get routeKind(): RouteKind {
+    return this._routeKind;
+  }
+
+  set routeKind(k: RouteKind) {
+    if (k === this._routeKind) return;
+    this._routeKind = k;
+    this.emit();
+  }
+
   /** What the Moving things tool draws (session state). */
   get movingKind(): MovingKind {
     return this._movingKind;
@@ -297,7 +311,7 @@ export class Editor {
 
   /** Spatial index of what is drawn in the open level (empty on the map). */
   get levelIndex(): LevelIndex {
-    return this.levels.sync(this.levelContents, playerHeight(this.displayDoc.settings));
+    return this.levels.sync(this.levelContents, playerHeight(this.displayDoc.settings), this.measure ?? undefined);
   }
 
   /** Everything in the open level, with the room's map icons (nothing on the map). */
@@ -380,7 +394,10 @@ export class Editor {
     for (const original of next.sheets) {
       const before = base.sheets.find((s) => s.id === original.id) ?? null;
       if (before && before.rooms === original.rooms && before.doors === original.doors && before.icons === original.icons && before.notes === original.notes) continue;
-      const rooms = before && syncLevels(before, original);
+      // Drawing in a level moves no room, so no door or level has to follow.
+      const still = !!before && before.doors === original.doors && onlyLevelsDiffer(before.rooms, original.rooms);
+      if (still && before.icons === original.icons && before.notes === original.notes) continue;
+      const rooms = before && !still && syncLevels(before, original);
       if (rooms) {
         const fix = patchCommand(command.label, sheetLens(original.id), next, { rooms });
         if (fix) {
@@ -395,7 +412,7 @@ export class Editor {
       const nearby = active ? (r: Rect) => index.sync(sheetNow()).allRoomsIn(r) : undefined;
       // Doors on unchanged rooms are where they were, so the index finds exits near the rooms that changed.
       const doorsNear = active ? (r: Rect) => index.sync(sheetNow()).doors.query(r) : undefined;
-      const doors: Door[] | null = syncDoors(before, sheetNow(), next.settings.doorResize, nearby, doorsNear);
+      const doors: Door[] | null = still ? null : syncDoors(before, sheetNow(), next.settings.doorResize, nearby, doorsNear);
       if (doors) {
         const fix = patchCommand(command.label, sheetLens(original.id), next, { doors });
         if (fix) {
@@ -575,6 +592,7 @@ export class Editor {
     if (sameSet(next, this._elementSelection)) return;
     this._elementSelection = next;
     this._points = null;
+    this._beat = null;
     this.emit();
   }
 
@@ -602,7 +620,23 @@ export class Editor {
     const e = this.selectedPointed;
     const next = new Set(at);
     if (!e || (next.size === 0 && this.pointSelection.size === 0)) return;
+    this._beat = null;
     this._points = next.size ? { id: e.id, count: pointsOf(e).length, at: next } : null;
+    this.emit();
+  }
+
+  /** The selected beat, with its route. */
+  get selectedBeat(): { route: RouteElement; beat: Beat } | null {
+    const route = this._beat === null ? null : this.selectedPointed;
+    const beat = route?.type === 'route' && route.beats.find((b) => b.id === this._beat);
+    return beat ? { route, beat } : null;
+  }
+
+  /** Selects a beat of the selected route, or none. */
+  selectBeat(id: string | null): void {
+    if (id === this._beat) return;
+    this._beat = id;
+    if (id !== null) this._points = null;
     this.emit();
   }
 

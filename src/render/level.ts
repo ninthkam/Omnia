@@ -13,6 +13,8 @@ import { drawGhosts, drawItems } from './levelItems';
 import { newPath } from './paths';
 import { drawGrid, drawMarquee, drawSnapMarker, intersect, type RenderResult } from './renderer';
 import { addOutline, drawMeasure, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
+import { isMarkup } from '../model/markup';
+import { drawBeats, drawCallouts, drawMarkupLines } from './markup';
 import { drawMoving } from './moving';
 import { drawEraser, drawHoverTile, drawInk, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
 
@@ -43,6 +45,8 @@ export interface LevelScene {
   marquee: Rect | null;
   /** The line being drawn by hand, in map units. */
   ink: readonly Vec[] | null;
+  /** The colour of the route that line will be, or null if it goes round ground. */
+  inkRoute: string | null;
   /** The round eraser under the pointer, in map units. */
   eraser: (Vec & { radius: number }) | null;
   measure: { rect: Rect; text: string } | null;
@@ -129,10 +133,12 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
 
   // A margin, so spikes, springs and labels at the edge of the window are not cut off.
   const near = inflateRect(view, Math.max(s.tile, 24 / camera.zoom));
-  const visible = s.terrain.elementsIn({ ...near, x: near.x - s.origin.x, y: near.y - s.origin.y });
+  const all = s.terrain.elementsIn({ ...near, x: near.x - s.origin.x, y: near.y - s.origin.y });
+  const visible = s.terrain.markup ? all : all.filter((e) => !isMarkup(e));
   const outside = new Set(outsideElements(room, s.contents, s.player));
   drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
   drawMoving(ctx, s, visible, outside);
+  drawMarkupLines(ctx, s, visible, outside);
   const iconsDrawn = drawItems(ctx, s, visible, outside);
 
   // Walls, with a gap at every opening.
@@ -142,10 +148,12 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const shown = openings.filter((o) => onScreen(o, view));
   for (const o of shown) if (drawOpening(ctx, s, o)) doorsDrawn++;
   for (const o of shown) drawOpeningLabel(ctx, s, o);
+  drawBeats(ctx, s, visible, outside);
+  drawCallouts(ctx, s, visible, outside);
   drawTerrainSelection(ctx, s, visible);
   drawGhosts(ctx, s, s.itemGhost, s.figureGhost);
   if (s.hoverTile) drawHoverTile(ctx, s, s.hoverTile);
-  if (s.ink) drawInk(ctx, s, s.ink, color);
+  if (s.ink) drawInk(ctx, s, s.ink, s.inkRoute ?? color, s.inkRoute === null);
   if (s.eraser) drawEraser(ctx, s, s.eraser);
   if (s.marquee) drawMarquee(ctx, s, s.marquee);
   if (s.measure) drawMeasure(ctx, s.measure.rect, s.measure.text, s);

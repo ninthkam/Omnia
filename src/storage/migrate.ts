@@ -91,6 +91,8 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
   }),
   // 10 adds moving things to levels. Nothing older changes; the new number keeps builds that cannot show them from opening the file.
   9: (data) => data,
+  // 11 adds markup (jump arcs, routes and callouts) in the same way.
+  10: (data) => data,
 };
 
 /**

@@ -19,6 +19,11 @@ export abstract class DrawTool<Gesture> implements Tool {
   /** The piece as it is now, or null if there is nothing to draw yet. */
   protected abstract shape(g: Gesture, p: ToolPointer, f: LevelFrame, host: ToolHost): LevelElement | null;
 
+  /** What to say about the size of the piece; null for its width and height. */
+  protected sizeText(_piece: LevelElement, _f: LevelFrame): string | null {
+    return null;
+  }
+
   get active(): boolean {
     return this.gesture !== null;
   }
@@ -44,7 +49,7 @@ export abstract class DrawTool<Gesture> implements Tool {
     }
     editor.setPreview(addElements(editor.doc, editor.activeSheetId, g.frame.room.id, [piece], this.label));
     const rect = toWorldRect(g.frame, bounds);
-    host.setMeasure({ rect, text: host.sizeLabel(rect) });
+    host.setMeasure({ rect, text: this.sizeText(piece, g.frame) ?? host.sizeLabel(rect) });
   }
 
   up(_p: ToolPointer, host: ToolHost): void {

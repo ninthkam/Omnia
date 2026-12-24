@@ -700,6 +700,74 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-5',
+    title: "What's new: jumps, routes and callouts",
+    slides: [
+      {
+        title: 'Explain your level',
+        body: [
+          'Draw over a level to show how it plays: the jumps, the way through, what happens where, and why.',
+          '- This is markup. It is not part of the ground, so the eraser leaves it alone.',
+          '- It stays in the level and does not show on the world map.',
+        ],
+        image: '/whats-new/v2-step-5/level.png',
+        imageAlt: 'A level with a numbered green route, a dotted secret route, a dashed return route, two jump arcs and three callouts',
+      },
+      {
+        title: 'Jump arcs',
+        body: [
+          'Press {tool.arc}, then drag from take-off to landing. The label counts the tiles across and up.',
+          '- Drag the point at the top to make the jump higher, lower or more lopsided.',
+          '- Drag either end to move it. {terrain.flip} turns the jump round.',
+          '- Omnia does not check whether the jump is possible.',
+        ],
+        image: '/whats-new/v2-step-5/jump.png',
+        imageAlt: 'A selected jump arc onto a platform, with points at its ends and top and a label with its size',
+      },
+      {
+        title: 'Routes',
+        body: [
+          'Press {tool.route} and drag along the way the player goes. Letting go tidies your stroke into a smooth line with arrows.',
+          '- [1] to [3] pick an intended, secret or return route.',
+          '- To change it, go back to {tool.select}: drag a point to move it, or a small dot to add one. Double-click a point to round or sharpen it.',
+          '- {terrain.flip} turns the route round.',
+        ],
+        image: '/whats-new/v2-step-5/route.png',
+        imageAlt: 'The bar with the three kinds of route, over a green intended route and a selected secret one',
+      },
+      {
+        title: 'Numbered beats',
+        body: [
+          'With the Route tool, click a route to add a beat: a moment worth pointing out. Say what happens in the inspector.',
+          '- Beats number themselves along the route, and again when you add, move or delete one.',
+          '- Drag a beat to slide it along. Click it and press {edit.delete} to remove it.',
+        ],
+        image: '/whats-new/v2-step-5/beats.png',
+        imageAlt: 'A route with four numbered beats, and the list of their texts in the inspector',
+      },
+      {
+        title: 'Callouts and ideas',
+        body: [
+          'Press {tool.callout}, press on the spot you mean, drag to where the text goes, and type.',
+          '- Double-click a callout to change its text. Drag either end of its line to move it.',
+          '- Turn on Idea in the inspector for something you might do instead.',
+        ],
+        image: '/whats-new/v2-step-5/callouts.png',
+        imageAlt: 'A callout that points at spikes, and a dashed one marked Idea that points at a key',
+      },
+      {
+        title: 'See the plain level',
+        body: [
+          'Press {view.markup} to hide all the markup, and again to bring it back. There is a button for it on the left too.',
+          '- Hidden markup cannot be selected.',
+          '- Picking one of the markup tools shows it again.',
+        ],
+        image: '/whats-new/v2-step-5/hidden.png',
+        imageAlt: 'The same level with its markup hidden',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

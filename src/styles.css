@@ -1030,6 +1030,13 @@ kbd {
   white-space: pre;
   caret-color: #5ad1ff;
 }
+.text-overlay.callout {
+  padding: 0;
+  border: 0;
+  background: none;
+  transform-origin: 0 0;
+  white-space: pre-wrap;
+}
 .text-overlay.sticky {
   border: 1px solid rgba(90, 209, 255, 0.9);
   white-space: pre-wrap;
@@ -2026,6 +2033,38 @@ body.dragging-preset * {
 }
 .tool-options .ground-kind .swatch-sm {
   margin: 0;
+}
+.beat-list {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.beat-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.beat-list .text-field {
+  flex: 1;
+  min-width: 0;
+}
+.beat-number {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.beat-list .on .beat-number {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .kind-grid {
   display: grid;
