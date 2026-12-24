@@ -648,6 +648,58 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-4b',
+    title: "What's new: moving things",
+    slides: [
+      {
+        title: 'Things that move',
+        body: [
+          'Press {tool.moving} in a level, then pick one from the bar or with [1] to [4]: a mover, a rolling object, a trap door or a launch pad.',
+          '- Press where it starts and drag to where it goes. A click places one on its own.',
+          '- Nothing plays: dashed lines, arrows and faint copies show the whole movement at once.',
+        ],
+        image: '/whats-new/v2-step-4b/things.png',
+        imageAlt: 'A level with a ball rolling down a slope, a platform with a path and a block going in a loop, under the bar of moving things',
+      },
+      {
+        title: 'Paths have stops',
+        body: [
+          'Select a mover or a rolling object to see its path. Drag a square point to move a stop, or a small dot to add one.',
+          '- The dot past the end carries the path on.',
+          '- Click a stop and press {edit.delete} to remove it. Drag the thing by its side to move all of it.',
+        ],
+        image: '/whats-new/v2-step-4b/path.png',
+        imageAlt: 'A selected platform with square points at its three stops and small dots between them and past the end',
+      },
+      {
+        title: 'There and back, or round',
+        body: [
+          'A mover is a thin platform or a block. In the inspector, choose whether it goes back and forth or in a loop.',
+          '- A loop needs three stops.',
+          '- A rolling object goes one way, from its first stop to its last. {terrain.flip} turns a path round.',
+        ],
+        image: '/whats-new/v2-step-4b/loop.png',
+        imageAlt: 'A block that travels round four stops, with its size and path choices in the inspector',
+      },
+      {
+        title: 'Trap doors and launch pads',
+        body: [
+          'Drag a trap door from its hinge to its other end. A faint copy shows it open.',
+          '- For a launch pad, drag to where it throws the player. Later, drag the point at the end of its arrow to aim again.',
+          '- {terrain.flip} swaps the hinge, or points the arrow the other way.',
+        ],
+        image: '/whats-new/v2-step-4b/pad.png',
+        imageAlt: 'A trap door over a shaft, and a selected launch pad with an arrow up to a high ledge',
+      },
+      {
+        title: 'On the map too',
+        body: ['On the world map, moving things show as outlines where they start. Their paths stay in the level.'],
+        image: '/whats-new/v2-step-4b/map.png',
+        imageAlt: 'Three connected rooms on the map with yellow outlines for platforms, a ball, blocks, trap doors and launch pads',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

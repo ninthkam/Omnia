@@ -1,5 +1,6 @@
 import { edgeCurves, shapeRings } from '../geometry/curves';
 import { isProperArea, polygonCentre } from '../geometry/polygon';
+import { bodyBox, isMoving, movingBounds, translateMoving } from './moving';
 import type { BlockElement, FigureElement, ItemElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, TerrainElement, Vec } from './types';
 
 /**
@@ -42,7 +43,7 @@ export function isFigure(e: LevelElement): e is FigureElement {
 
 /** Whether this build can show and edit an element. */
 export function isKnown(e: LevelElement): boolean {
-  return isTerrain(e) || isItem(e) || isFigure(e);
+  return isTerrain(e) || isItem(e) || isFigure(e) || isMoving(e);
 }
 
 /** The player figure is this wide, as a share of its height. */
@@ -50,7 +51,7 @@ const FIGURE_WIDTH = 0.42;
 
 /**
  * Box round an element, or null if this build does not know it. A platform
- * has no height of its own, and a figure is as tall as the world's player
+ * has no height of its own, a moving thing's box takes in everywhere it goes, and a figure is as tall as the world's player
  * (`player`, in map units).
  */
 export function elementBounds(e: LevelElement, player = 0): Rect | null {
@@ -79,6 +80,7 @@ export function elementBounds(e: LevelElement, player = 0): Rect | null {
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
   if (isPlatform(e)) return { x: e.x, y: e.y, width: e.width, height: 0 };
+  if (isMoving(e)) return movingBounds(e);
   if (isItem(e)) return { x: e.x - e.size / 2, y: e.y - e.size / 2, width: e.size, height: e.size };
   if (isFigure(e)) return { x: e.x - (player * FIGURE_WIDTH) / 2, y: e.y - player, width: player * FIGURE_WIDTH, height: player };
   return null;
@@ -88,6 +90,7 @@ export function translateElement<T extends LevelElement>(e: T, dx: number, dy: n
   if (dx === 0 && dy === 0) return e;
   if (isBlock(e)) return { ...e, rects: e.rects.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy })) };
   if (isShape(e)) return mapPoints(e, (p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+  if (isMoving(e)) return translateMoving(e, dx, dy);
   // Everything else, known or not, is placed by its x and y.
   const at = e as T & Partial<Vec>;
   return typeof at.x === 'number' && typeof at.y === 'number' ? { ...e, x: at.x + dx, y: at.y + dy } : e;
@@ -187,10 +190,10 @@ export function removePoints(e: ShapeElement, at: ReadonlySet<number>): ShapeEle
   return outside!.length < 3 ? null : withRings(e, [outside!, ...holes.filter((h) => h.length >= 3)]);
 }
 
-/** The middle of an element's mass, or null if it has no place this build knows. */
+/** The middle of an element's mass (for a moving thing, where it starts), or null if it has no place this build knows. */
 export function elementCentre(e: LevelElement, player = 0): Vec | null {
   if (isShape(e)) return polygonCentre(shapeRings(e)[0]!);
-  const b = elementBounds(e, player);
+  const b = isMoving(e) ? bodyBox(e) : elementBounds(e, player);
   if (b) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const at = e as Partial<Vec>;
   return typeof at.x === 'number' && typeof at.y === 'number' ? { x: at.x, y: at.y } : null;

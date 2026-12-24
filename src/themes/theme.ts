@@ -95,6 +95,9 @@ export interface Theme {
     surfaces: Record<SurfaceKind, { color: string; mix: number; opacity: number; mark?: string }>;
     /** The player figure. */
     figure: string;
+    /** Moving things and their paths, and how much of the colour is in the fill of the larger ones. */
+    moving: string;
+    movingMix: number;
     /** Levels on the world map: ground is the room's colour moved toward another, and so are its edge and platforms. */
     mapGround: { toward: string; amount: number };
     mapEdge: { toward: string; amount: number };

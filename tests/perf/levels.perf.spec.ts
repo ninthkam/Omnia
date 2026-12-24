@@ -278,3 +278,73 @@ test('a level with 4,000 mixed pieces: surfaces, items and figures pan, draw, er
   expect(await page.evaluate(() => (window as any).__omnia.editor.undoDepth)).toBe(depth + 1);
   results.forEach(check);
 });
+
+/** The full level with about 2,900 moving things, 2,000 of them with paths, among its ground. */
+test('a level with 4,000 pieces, most of them moving things: pan, drag a stop and move everything smoothly', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const moving = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const rooms = sheet.rooms.map((r: any) => {
+      if (r.id !== id) return r;
+      const elements = r.level.elements.map((e: any, i: number) => {
+        const { x, y } = e.rects?.[0] ?? e.points?.[0] ?? e;
+        const stops = (n: number) => [[0, 0], [40, 0], [40, 24], [0, 24]].slice(0, n).map(([a, b]) => ({ x: x + 12 + a!, y: y + b! }));
+        if (i % 4 === 0) return { id: e.id, type: 'mover', width: 24, height: i % 8 ? 0 : 8, path: stops(i % 3 ? 2 : 4), ...(i % 3 === 0 && { loop: true }) };
+        if (i % 4 === 1) return { id: e.id, type: 'roller', size: 12, path: stops(3) };
+        if (i % 8 === 2) return { id: e.id, type: 'trapDoor', x, y, width: 16, hinge: i % 16 === 2 ? 'left' : 'right' };
+        if (i % 8 === 6) return { id: e.id, type: 'launchPad', x, y, width: 16, aim: { x: 16, y: -32 } };
+        return e;
+      });
+      return { ...r, level: { ...r.level, elements } };
+    });
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.setTool('select');
+    return editor.levelContents.filter((e: any) => ['mover', 'roller', 'trapDoor', 'launchPad'].includes(e.type)).length;
+  });
+  expect(moving).toBeGreaterThan(2800);
+  await settle(page);
+  const run = async (name: string, go: () => Promise<unknown>) => {
+    await startFrames(page);
+    await go();
+    const r = await stopFrames(page);
+    report(name, r);
+    return r;
+  };
+  const seen = () => page.evaluate(() => (window as any).__omnia.view.lastRender.terrainDrawn as number);
+  const depth = () => page.evaluate(() => (window as any).__omnia.editor.undoDepth as number);
+  const results = [await run('4,000 moving, whole level, pan', () => wheelFrames(page, 'pan'))];
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).parts[0];
+    view.setCamera({ x: x + 200, y: y + 200, zoom: 1.6 });
+  });
+  results.push(await run('4,000 moving, pan close up', () => wheelFrames(page, 'pan')));
+  expect(await seen()).toBeGreaterThan(300);
+  /** Puts a place in the level under the start of the stroke. */
+  const aim = (pick: 'stop' | 'all') =>
+    page.evaluate((pick) => {
+      const { editor, view } = (window as any).__omnia;
+      const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).level;
+      const e = editor.levelContents.find((e: any) => e.type === 'roller' && e.path[0].x > 1200 && e.path[0].y > 700);
+      // The ball itself, off its middle; or its last stop.
+      const p = pick === 'stop' ? e.path[2] : { x: e.path[0].x - 4, y: e.path[0].y };
+      const r = view.canvas.getBoundingClientRect();
+      view.setCamera({ x: x + p.x - (r.width * 0.85) / 1.6, y: y + p.y - (r.height * 0.5) / 1.6, zoom: 1.6 });
+      editor.setElementSelection(pick === 'stop' ? [e.id] : editor.levelIndex.pickable);
+    }, pick);
+  await aim('stop');
+  let was = await depth();
+  results.push(await run('4,000 moving, drag a stop', () => strokeFrames(page, false, 90)));
+  expect(await depth()).toBe(was + 1);
+  await aim('all');
+  was = await depth();
+  results.push(await run('4,000 moving, move everything', () => strokeFrames(page, false, 90)));
+  expect(await depth()).toBe(was + 1);
+  // Enough to know the camera was on them.
+  expect(await seen()).toBeGreaterThan(200);
+  results.forEach(check);
+});

@@ -1,9 +1,11 @@
 import { edgeCurves, runningClockwise } from '../geometry/curves';
-import { edgeDots } from '../geometry/pointHandles';
+import { edgeDots, shownPoints } from '../geometry/pointHandles';
 import { blockRings } from '../geometry/levelTerrain';
 import { HANDLE_SIZE, handlePoints, type HandleId } from '../geometry/handles';
 import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
-import { allPoints, isBlock, isPlatform, isShape, isTerrain, ringsOf } from '../model/terrain';
+import { bodyBox, isMoving } from '../model/moving';
+import type { PointedElement } from '../model/points';
+import { isBlock, isPlatform, isShape, isTerrain, ringsOf } from '../model/terrain';
 import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, SurfaceKind, Vec } from '../model/types';
 import { worldToScreen } from '../view/camera';
 import { mixColor } from './color';
@@ -24,8 +26,8 @@ export interface TerrainScene {
   terrain: LevelIndex;
   elementSelection: ReadonlySet<string>;
   elementHandles: { bounds: Rect; only?: readonly HandleId[] } | null;
-  /** The one selected shape, whose points are shown. */
-  shapePoints: { shape: ShapeElement; selected: ReadonlySet<number>; dots: boolean } | null;
+  /** The one selected shape, path or arrow, whose points are shown. */
+  shapePoints: { shape: PointedElement; selected: ReadonlySet<number>; dots: boolean } | null;
 }
 
 type Scene = LevelScene & TerrainScene;
@@ -176,7 +178,7 @@ export function drawTerrainSelection(ctx: CanvasRenderingContext2D, s: Scene, vi
   }
 }
 
-/** The points of a shape (round for rounded ones, square for sharp ones, filled when selected) and the smaller dots that add one. */
+/** The points of a shape, path or arrow (round for rounded ones, square for sharp ones, filled when selected) and the smaller dots that add one. */
 function drawShapePoints(ctx: CanvasRenderingContext2D, s: Scene): void {
   if (!s.shapePoints) return;
   const { selection } = s.theme;
@@ -194,7 +196,7 @@ function drawShapePoints(ctx: CanvasRenderingContext2D, s: Scene): void {
     ctx.stroke();
   };
   if (s.shapePoints.dots) for (const d of edgeDots(shape, s.camera.zoom)) mark(d, 3, selection.color, selection.handleFill);
-  allPoints(shape).forEach((p, i) => {
+  shownPoints(shape).forEach((p, i) => {
     const on = s.shapePoints!.selected.has(i);
     if (on) mark(p, 7, selection.handleFill, selection.color, !!p.smooth);
     mark(p, on ? 4 : 5, on ? selection.color : selection.handleFill, selection.color, !!p.smooth);
@@ -344,10 +346,10 @@ function addOutlineOf(p: Path2D, s: Scene, e: LevelElement): void {
     const r = platformRect(s, e);
     p.rect(r.x, r.y, r.width, r.height);
   } else {
-    const b = s.terrain.boundsOf(e.id);
+    const b = isMoving(e) ? bodyBox(e) : s.terrain.boundsOf(e.id);
     if (!b) return;
     const r = toScreen(s, { ...b, x: b.x + s.origin.x, y: b.y + s.origin.y });
-    p.rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6);
+    p.rect(r.x - 3, r.y - 3, r.width + 6, (r.height || platformPx(s)) + 6);
   }
 }
 

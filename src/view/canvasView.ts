@@ -26,13 +26,17 @@ import { PlatformTool } from '../tools/level/platformTool';
 import { SlopeTool } from '../tools/level/slopeTool';
 import { boxOf, drawsFree, snapCorner, tileAt, toWorldRect } from '../tools/level/tiles';
 import { EitherTool } from '../tools/level/eitherTool';
+import { MovingTool } from '../tools/level/movingTool';
 import { FigureTool, ItemTool } from '../tools/level/placeTools';
 import { PencilTool } from '../tools/level/pencilTool';
 import { RoundEraserTool } from '../tools/level/roundEraserTool';
 import type { DoorGhost } from '../render/doors';
 import { SelectTool } from '../tools/selectTool';
 import type { HandleTarget, LevelFrame, LevelToolId, MapToolId, SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
-import { elementBounds, isPlatform, isResizable } from '../model/terrain';
+import { isMoving } from '../model/moving';
+import { handleBox } from '../model/points';
+import { isPlatform } from '../model/terrain';
+import type { HandleId } from '../geometry/handles';
 import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
 
 const FRAME_GRAB_PX = 6;
@@ -52,6 +56,11 @@ export interface ViewInfo {
   snapActive: boolean;
   tool: ToolId;
 }
+
+/** Handles for things with no height to change. */
+const SIDEWAYS: readonly HandleId[] = ['e', 'w'];
+const ALL_SIDES: readonly HandleId[] = ['n', 'e', 's', 'w'];
+const MIN_TALL_PX = 40;
 
 /**
  * Connects the canvas element to the editor: owns the camera (view state),
@@ -75,6 +84,7 @@ export class CanvasView implements ToolHost {
     eraser: new EitherTool('eraser', new EraserTool(), new RoundEraserTool()),
     item: new ItemTool(),
     figure: new FigureTool(),
+    moving: new MovingTool(),
   };
   /** The tool to go back to on the map while a level is open. */
   private mapTool: MapToolId = 'select';
@@ -206,9 +216,13 @@ export class CanvasView implements ToolHost {
     if (frame) {
       const [id, ...more] = editor.elementSelection;
       const e = id !== undefined && more.length === 0 ? editor.levelIndex.element(id) : undefined;
-      const b = e && isResizable(e) ? elementBounds(e) : null;
+      const b = e ? handleBox(e) : null;
       if (!e || !b) return null;
-      return { kind: 'element', id: e.id, bounds: toWorldRect(frame, b), ...(isPlatform(e) && { only: ['e', 'w'] as const }) };
+      const bounds = toWorldRect(frame, b);
+      if (isPlatform(e)) return { kind: 'element', id: e.id, bounds, only: SIDEWAYS };
+      // A mover's own point is in its middle, so its handles keep to the sides, and to the top and bottom once those are clear of it.
+      const tall = e.type === 'mover' && b.height * this.camera.zoom >= MIN_TALL_PX;
+      return { kind: 'element', id: e.id, bounds, ...(isMoving(e) && { only: tall ? ALL_SIDES : SIDEWAYS }) };
     }
     if (ctx.kind === 'parts') {
       if (editor.partSelection.size !== 1) return null;
@@ -639,7 +653,7 @@ export class CanvasView implements ToolHost {
 
   /** The points of the selected shape, for the Select tool; the dots that add one are hidden while dragging. */
   private shapePoints(): TerrainScene['shapePoints'] {
-    const shape = this.tool.id === 'select' ? this.editor.selectedShape : null;
+    const shape = this.tool.id === 'select' ? this.editor.selectedPointed : null;
     return shape && { shape, selected: this.editor.pointSelection, dots: !this.tool.active };
   }
 

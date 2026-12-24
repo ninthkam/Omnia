@@ -3,8 +3,9 @@ import { areaContains } from '../geometry/polygon';
 import { shareArea } from '../geometry/rectRegion';
 import { sharedArea } from '../geometry/levelTerrain';
 import { SpatialIndex } from '../geometry/spatialIndex';
-import { rectContains } from '../geometry/rect';
+import { inflateRect, rectContains } from '../geometry/rect';
 import { isLocked } from '../model/levelContents';
+import { bodyBox, distanceToPath, isMoving } from '../model/moving';
 import { groundKind, SURFACE_ORDER } from '../model/surfaces';
 import { elementBounds, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
 import type { LevelElement, Rect, Vec } from '../model/types';
@@ -65,15 +66,20 @@ export class LevelIndex {
       .map((id) => this.byId.get(id)!);
   }
 
-  /** The topmost element under a point: items and figures, then platforms (thin, so they can be picked from `reach` away), then ground. */
+  /** The topmost element under a point: items and figures, moving things, platforms, paths, then ground. Thin things can be picked from `reach` away. */
   elementAt(p: Vec, reach: number): LevelElement | null {
     const near = this.elementsIn({ x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2 })
       .filter((e) => !isLocked(e))
       .reverse();
     const item = near.find((e) => (isItem(e) || isFigure(e)) && rectContains(this.boundsOf(e.id)!, p));
     if (item) return item;
+    const moving = near.filter(isMoving);
+    const body = moving.find((e) => rectContains(inflateRect(bodyBox(e), e.type === 'roller' ? 0 : reach), p));
+    if (body) return body;
     const platform = near.find(isPlatform);
     if (platform) return platform;
+    const path = moving.find((e) => distanceToPath(e, p) <= reach);
+    if (path) return path;
     let top: LevelElement | null = null;
     let rank = -1;
     for (const e of near) {
@@ -86,8 +92,13 @@ export class LevelIndex {
 
   /** Elements a selection box touches. */
   elementsTouching(area: Rect): LevelElement[] {
-    return this.elementsIn(area).filter((e) => !isLocked(e) && (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(shapeRings(e), area) > 0 : true));
+    return this.elementsIn(area).filter((e) => !isLocked(e) && (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(shapeRings(e), area) > 0 : isMoving(e) ? touches(bodyBox(e), area) : true));
   }
 }
 
 const NOTHING: readonly LevelElement[] = [];
+
+/** Whether two boxes meet; one may be a line. */
+function touches(a: Rect, b: Rect): boolean {
+  return a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
+}

@@ -1,10 +1,11 @@
 import { eraseElements, outsideElements } from '../geometry/levelTerrain';
 import { iconFromItem, isOnMap, levelContents, type MapItem } from '../model/levelContents';
 import { levelOrigin, tileSize } from '../model/levels';
+import { flipMoving, isMoving } from '../model/moving';
 import { layerFor } from '../model/project';
 import { withFlow, withSurface, type GroundKind } from '../model/surfaces';
 import { flipShape, isItem, isShape, translateElement } from '../model/terrain';
-import type { Icon, ItemElement, Level, LevelElement, Project, Rect, Room, Sheet, Side } from '../model/types';
+import type { Icon, ItemElement, Level, LevelElement, MovingElement, Project, Rect, Room, Sheet, Side } from '../model/types';
 import { compound, type Command } from './command';
 import { createIcon } from './items';
 import { patchCommand } from './patch';
@@ -91,9 +92,9 @@ export function replaceElement(doc: Project, sheetId: string, roomId: string, ne
   return editSome(doc, sheetId, roomId, label, (e) => (e.id === next.id ? next : e));
 }
 
-/** Turns shapes half round, so sloped floors become sloped ceilings and back; anything else in `ids` is left alone. */
+/** Turns shapes half round, so sloped floors become sloped ceilings and back, and moving things the other way round; anything else in `ids` is left alone. */
 export function flipShapes(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>): Command | null {
-  return editSome(doc, sheetId, roomId, 'Flip', (e) => (ids.has(e.id) && isShape(e) ? flipShape(e) : e));
+  return editSome(doc, sheetId, roomId, 'Flip', (e) => (!ids.has(e.id) ? e : isShape(e) ? flipShape(e) : isMoving(e) ? flipMoving(e) : e));
 }
 
 /** Cuts boxes out of the terrain. Pieces that could not be cut are left whole and named in `failed`. */
@@ -109,6 +110,11 @@ export function setElements(doc: Project, sheetId: string, roomId: string, next:
 /** Ids of everything in a level that is partly or wholly outside its room. */
 export function outsideIds(room: Room, contents?: readonly LevelElement[], player?: number): string[] {
   return outsideElements(room, contents, player).map((e) => e.id);
+}
+
+/** Changes the moving things among `ids`. `fn` returns the same one to leave it as it is. */
+export function updateMoving(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, fn: (e: MovingElement) => MovingElement, label: string): Command | null {
+  return editSome(doc, sheetId, roomId, label, (e) => (ids.has(e.id) && isMoving(e) ? fn(e) : e));
 }
 
 /** Makes ground (and platforms, where they can be it) another type. */

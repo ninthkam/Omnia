@@ -80,6 +80,21 @@ export function placePoint(f: LevelFrame, world: Vec, free: boolean): Vec {
   return { x: clamp(p.x, b.x, b.x + b.width), y: clamp(p.y, b.y, b.y + b.height) };
 }
 
+/**
+ * Where a dragged thing's middle lands when it is its corner, `by` away, that
+ * keeps to the tile lines. The whole thing stays in the room's box, unless
+ * `kept` is false: then it goes wherever the pointer does.
+ */
+export function placeBy(f: LevelFrame, world: Vec, by: Vec, free: boolean, kept = true): Vec {
+  const p = toLocal(f, world);
+  const b = localBounds(f);
+  const one = (v: number, off: number, from: number, size: number) => {
+    const at = free ? v : Math.round((v - off) / f.tile) * f.tile + off;
+    return kept ? Math.max(from + off, Math.min(from + size - off, at)) : at;
+  };
+  return { x: one(p.x, by.x, b.x, b.width), y: one(p.y, by.y, b.y, b.height) };
+}
+
 /** The part of some boxes that is inside the room. */
 export function trimToRoom(f: LevelFrame, rects: readonly Rect[]): Rect[] {
   return combineRects(rects, { within: roomRects(f.room.parts, f.origin) });

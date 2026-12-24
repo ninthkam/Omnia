@@ -122,6 +122,12 @@ export async function fillEveryRoom(page: Page, mixed = false): Promise<number> 
       }
       if (n % 10 === 0) elements.push({ id: `${n}-out`, type: 'block', rects: [{ x: -6 * t, y: 0, width: 8 * t, height: 2 * t }] });
       if (mixed) {
+        elements.push(
+          { id: `${n}-m0`, type: 'mover', width: 24, height: 0, path: [{ x: 28, y: 40 }, { x: 60, y: 40 }] },
+          { id: `${n}-m1`, type: 'roller', size: 16, path: [{ x: 20, y: 24 }, { x: 60, y: 24 }] },
+          { id: `${n}-m2`, type: 'trapDoor', x: 40, y: 56, width: 16, hinge: 'left' },
+          { id: `${n}-m3`, type: 'launchPad', x: 16, y: 56, width: 16, aim: { x: 0, y: -32 } },
+        );
         const kinds = ['kill', 'water', 'breakable', 'crumbling', 'bumper'];
         for (const [i, e] of (elements as any[]).entries()) if (i % 2 && (e.type !== 'platform' || i % 5 === 3)) e.surface = e.type === 'platform' ? 'crumbling' : kinds[i % 5];
         for (let i = 0; i < 5; i++) elements.push({ id: `${n}-i${i}`, type: 'item', kind: 'collectible', x: 20 + i * 24, y: 12, size: t, label: '', givesRequirementId: null, requirementId: null });

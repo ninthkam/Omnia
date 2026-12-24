@@ -327,6 +327,20 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | Player figures are not shown on the world map; they are there to judge scale, which cannot be seen at map size | Claude Code, v2 step 4a |
 | 2026-12-24 | I, C and 1 to 6 mean different things on the map and in a level: a key goes first to the action that works where the person is | Claude Code, v2 step 4a |
 | 2026-12-24 | Only the selected pieces in view are outlined, because outlining every selected piece took moving 4,000 at once over one frame | Claude Code, v2 step 4a |
+| 2026-12-24 | The barrel in levels becomes a Launch Pad: a pad with an arrow for where it launches the player. Replaces the barrel in the design's list of moving things | User (instruction, v2 step 4b) |
+| 2026-12-24 | Moving things are four new element types (`mover`, `roller`, `trapDoor`, `launchPad`), and the file format moves to schema 10. Older worlds open unchanged; one that is not well formed is kept and left alone | Claude Code, v2 step 4b |
+| 2026-12-24 | One drag draws a moving thing: from where it starts to its first stop, from a trap door's hinge to its other end, or from a launch pad to where it throws the player. More stops are added from the small dots, so the common case is one gesture | Claude Code, v2 step 4b |
+| 2026-12-24 | Keys 1 to 4 pick the kind while the Moving things tool (M) is active; at other times 1 to 6 still set the type of ground | Claude Code, v2 step 4b |
+| 2026-12-24 | A mover is a thin platform or a block, and can be switched in the inspector. It is drawn 3 tiles wide as a platform or 2 x 2 as a block, then resized | Claude Code, v2 step 4b |
+| 2026-12-24 | A loop needs three stops; until then it goes back and forth, which would look the same. A rolling object only goes one way, first stop to last | Claude Code, v2 step 4b |
+| 2026-12-24 | A selected path has a dot past its end to carry it on, as well as one on each leg. A thing with one stop shows no point, so dragging or deleting it acts on the whole thing | Claude Code, v2 step 4b |
+| 2026-12-24 | Resizing changes the thing where it starts and moves its path along, so its stops keep their distances and stay on the tile lines | Claude Code, v2 step 4b |
+| 2026-12-24 | Flip (F) also swaps a trap door's hinge, points a launch pad the other way and runs a path from its end | Claude Code, v2 step 4b |
+| 2026-12-24 | A moving thing counts as outside the room when the middle of any stop is. A launch pad's arrow may leave the room, because it can throw the player through an opening | Claude Code, v2 step 4b |
+| 2026-12-24 | Moving things go whole to the room holding where they start when rooms are merged or detached, and the eraser leaves them alone | Claude Code, v2 step 4b |
+| 2026-12-24 | A box selection picks moving things where they start, not by their paths, so ground under a path can be selected without them | Claude Code, v2 step 4b |
+| 2026-12-24 | All moving things share one theme colour (yellow), apart from the special surfaces' colours. They show the warning colour when outside the room | Claude Code, v2 step 4b |
+| 2026-12-24 | On the world map moving things are outlines where they start, without paths, hidden once a tile is under 1.5 screen pixels | Claude Code, v2 step 4b |
 
 ## Open questions
 

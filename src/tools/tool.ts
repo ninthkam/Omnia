@@ -13,7 +13,7 @@ export interface SnapExclude {
 
 /** Tools of the map, and tools of an open level. Select is in both. */
 export type MapToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
-export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure';
+export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure' | 'moving';
 export type ToolId = MapToolId | LevelToolId;
 
 /** The open level, as tools need it. */

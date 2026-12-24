@@ -30,6 +30,13 @@ export interface SceneRoom {
     surfaceShapes?: [SceneSurface, ([number, number] | [number, number, 1])[]][];
     /** Items by their centre; the last value names the requirement they give (or, for a lock, ask for). */
     items?: [kind: string, x: number, y: number, label?: string, requirement?: string][];
+    /** Movers and balls by the middles of their stops, a trap door by its left end, a launch pad by its foot and where its arrow ends. */
+    moving?: (
+      | { mover: [number, number][]; size?: [number, number]; loop?: boolean }
+      | { roller: [number, number][]; size?: number }
+      | { trapDoor: [number, number, number]; hinge?: 'left' | 'right' }
+      | { launchPad: [number, number]; aim: [number, number]; width?: number }
+    )[];
     /** Player figures by their feet. */
     figures?: [number, number][];
   };
@@ -134,6 +141,14 @@ export async function load(
           givesRequirementId: req && kind !== 'lock' ? reqIds[req] : null,
           requirementId: req && kind === 'lock' ? reqIds[req] : null,
         })),
+        ...(r.terrain.moving ?? []).map((m) => {
+          const path = (stops: [number, number][]) => stops.map(([x, y]) => ({ x: x * t, y: y * t }));
+          if ('mover' in m) return { id: id(), type: 'mover', width: (m.size?.[0] ?? 3) * t, height: (m.size?.[1] ?? 0) * t, path: path(m.mover), ...(m.loop && { loop: true }) };
+          if ('roller' in m) return { id: id(), type: 'roller', size: (m.size ?? 2) * t, path: path(m.roller) };
+          if ('trapDoor' in m) return { id: id(), type: 'trapDoor', x: m.trapDoor[0] * t, y: m.trapDoor[1] * t, width: m.trapDoor[2] * t, hinge: m.hinge ?? 'left' };
+          const w = m.width ?? 2;
+          return { id: id(), type: 'launchPad', x: (m.launchPad[0] - w / 2) * t, y: m.launchPad[1] * t, width: w * t, aim: { x: m.aim[0] * t, y: m.aim[1] * t } };
+        }),
         ...(r.terrain.figures ?? []).map(([x, y]) => ({ id: id(), type: 'figure', x: x * t, y: y * t })),
       ];
       return { x: Math.min(...r.parts.map((p) => p[0])) * cell, y: Math.min(...r.parts.map((p) => p[1])) * cell, elements };

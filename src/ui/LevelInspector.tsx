@@ -5,9 +5,11 @@ import { IS_MAC } from '../input/platform';
 import { blockAsShape, deletePoints, deleteTerrain, editBlockPoints, flipSelected, placeTerrain, selectedTerrain, setRounded } from '../editor/levelActions';
 import { playerHeight } from '../model/levels';
 import { allPoints, isBlock, isFigure, isItem, isPlatform, isShape, isSlope, removePoints } from '../model/terrain';
+import { isMoving, MOVING_KINDS, MOVING_LABELS } from '../model/moving';
 import { openingsOf } from '../geometry/openings';
 import { openingText } from '../render/level';
 import { Row, Section, Toggle } from './fields';
+import { MovingSection } from './MovingSection';
 import { DrawModeToggle, levelSizeText } from './LevelBar';
 import { GroundSection, ItemSection } from './LevelSelection';
 import { PlayerHeightField, TilesPerCellField } from './TilesPerCellField';
@@ -52,8 +54,8 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
         <Section title="Selected">
           <p data-testid="terrain-selected">{terrainText(selected)}</p>
           <div class="button-row">
-            {selected.some(isShape) && (
-              <button type="button" class="btn" data-testid="terrain-flip" title="Floor or ceiling (F)" onClick={() => flipSelected(editor)}>
+            {selected.some((e) => isShape(e) || isMoving(e)) && (
+              <button type="button" class="btn" data-testid="terrain-flip" title={selected.some(isShape) ? 'Floor or ceiling (F)' : 'The other way round (F)'} onClick={() => flipSelected(editor)}>
                 Flip
               </button>
             )}
@@ -79,6 +81,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
 
       <GroundSection editor={editor} roomId={roomId} selected={selected} />
       <ItemSection editor={editor} roomId={roomId} selected={selected} />
+      <MovingSection editor={editor} roomId={roomId} selected={selected} />
 
       {shape && (
         <Section title={`Points (${all.length})`}>
@@ -141,5 +144,5 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
 /** "2 blocks, 1 slope". A shape with three sharp points is called a slope. */
 function terrainText(elements: ReturnType<typeof selectedTerrain>): string {
   const n = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
-  return [n(elements.filter(isBlock).length, 'block'), n(elements.filter(isSlope).length, 'slope'), n(elements.filter((e) => isShape(e) && !isSlope(e)).length, 'shape'), n(elements.filter(isPlatform).length, 'platform'), n(elements.filter(isItem).length, 'item'), n(elements.filter(isFigure).length, 'player figure')].filter(Boolean).join(', ');
+  return [n(elements.filter(isBlock).length, 'block'), n(elements.filter(isSlope).length, 'slope'), n(elements.filter((e) => isShape(e) && !isSlope(e)).length, 'shape'), n(elements.filter(isPlatform).length, 'platform'), n(elements.filter(isItem).length, 'item'), n(elements.filter(isFigure).length, 'player figure'), ...MOVING_KINDS.map((k) => n(elements.filter((e) => isMoving(e) && e.type === k).length, MOVING_LABELS[k].toLowerCase()))].filter(Boolean).join(', ');
 }

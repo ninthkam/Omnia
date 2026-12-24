@@ -1,11 +1,13 @@
 import { outsideElements } from '../geometry/levelTerrain';
 import { roomOutline } from '../geometry/roomOutline';
 import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
+import { isMoving } from '../model/moving';
 import { isItem, isPlatform, isTerrain } from '../model/terrain';
 import type { LevelElement, Room } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
 import { mixColor } from './color';
+import { addMapOutline } from './moving';
 import { beginGroup, endGroup, isRecording, newPath } from './paths';
 import { addOutline } from './rooms';
 import { groundPath } from './terrain';
@@ -13,7 +15,7 @@ import { groundPath } from './terrain';
 /**
  * The levels inside rooms, as the world map shows them: ground and platforms
  * in a softer version of the room's colour (special surfaces in their own),
- * and items as dots. Player figures are left out. Each level's shapes
+ * moving things as outlines, and items as dots. Player figures are left out. Each level's shapes
  * are prepared once, measured from the level's origin, and reused until its
  * contents change; moving its room only moves where they are drawn.
  */
@@ -28,6 +30,8 @@ const MIN_PLATFORM_PX = 1;
 /** Items are dots this large, as a share of their size, once a tile's worth of dot is this large on screen. */
 const DOT = 0.3;
 const DOT_FROM_PX = 0.6;
+/** Moving things show once a tile is this large on screen. */
+const MOVING_FROM_PX = 1.5;
 /** Water is see-through on the map too. */
 const MAP_WATER = 0.6;
 
@@ -42,6 +46,8 @@ interface Shapes {
   platforms: [GroundKind, Path2D][];
   /** Items, as dots. */
   items: Path2D | null;
+  /** Moving things, as outlines where they start. */
+  moving: Path2D | null;
 }
 
 /** By the list of elements, which is replaced whenever anything in the level changes. */
@@ -83,7 +89,10 @@ function shapesAt(ctx: CanvasRenderingContext2D | null, elements: readonly Level
     items!.moveTo(p.x + r, p.y);
     items!.arc(p.x, p.y, r, 0, Math.PI * 2);
   }
-  return { ground, platforms, items };
+  const things = elements.filter(isMoving);
+  const moving = things.length ? make() : null;
+  for (const e of things) addMapOutline(moving!, e, at, camera.zoom);
+  return { ground, platforms, items, moving };
 }
 
 export interface MapLevelLook {
@@ -111,7 +120,7 @@ export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, ro
   let drawn = 0;
   for (const room of rooms) {
     const { level } = room;
-    if (!level || !level.elements.some((e) => isTerrain(e) || isItem(e))) continue;
+    if (!level || !level.elements.some((e) => isTerrain(e) || isItem(e) || isMoving(e))) continue;
     if (drawn++ === 0) beginGroup(ctx, 'levels', 'Levels');
     // Close up, the clip also keeps edge lines within the room's rounded corners.
     const clipped = edged || outsideElements(room).length > 0;
@@ -143,6 +152,11 @@ export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, ro
       ctx.fillStyle = tint(kind, fill);
       ctx.fill(path, 'nonzero');
       ctx.globalAlpha = alpha;
+    }
+    if (shapes.moving && L.tile * camera.zoom >= MOVING_FROM_PX) {
+      ctx.strokeStyle = mixColor(look.moving, look.mapGround.toward, look.mapSurface);
+      ctx.lineWidth = Math.max(1, thick * 0.6) / scale;
+      ctx.stroke(shapes.moving);
     }
     if (shapes.items && L.tile * camera.zoom * DOT >= DOT_FROM_PX) {
       ctx.fillStyle = L.theme.icon.color;

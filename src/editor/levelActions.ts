@@ -6,8 +6,10 @@ import { newId } from '../model/ids';
 import { isOnMap, levelContents } from '../model/levelContents';
 import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
+import { isMoving, MOVING_KINDS } from '../model/moving';
+import { isSound, withMovedPoints, withoutPoints, type PointedElement } from '../model/points';
 import { GROUND_KINDS, GROUND_LABELS, kindsFor, PLATFORM_KINDS, type GroundKind } from '../model/surfaces';
-import { elementBounds, isBlock, isProperShape, isShape, movePoints, removePoints, roundPoints, translateElement } from '../model/terrain';
+import { elementBounds, isBlock, isShape, roundPoints, translateElement } from '../model/terrain';
 import type { LevelElement, Rect, Room, ShapeElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
 import type { Editor } from './editor';
@@ -52,7 +54,11 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
     case 'ground.type4':
     case 'ground.type5':
     case 'ground.type6':
-      pickGround(editor, view, GROUND_KINDS[Number(id.slice(-1)) - 1]!);
+      if (view?.toolId === 'moving') {
+        // 5 and 6 stand for nothing here.
+        editor.movingKind = MOVING_KINDS[Number(id.slice(-1)) - 1] ?? editor.movingKind;
+        view.refreshGesture();
+      } else pickGround(editor, view, GROUND_KINDS[Number(id.slice(-1)) - 1]!);
       return true;
   }
   if (!id.startsWith('nudge')) return false;
@@ -61,9 +67,9 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   const { settings } = editor.doc;
   // Arrow: one tile. Shift+Arrow: one cell of the map.
   const step = id.startsWith('nudgeCell') ? settings.grid.cellSize : tileSize(settings);
-  const shape = editor.selectedShape;
+  const shape = editor.selectedPointed;
   if (shape && editor.pointSelection.size > 0) {
-    changeShape(editor, movePoints(shape, editor.pointSelection, ux * step, uy * step), 'Nudge point', repeat);
+    changePoints(editor, withMovedPoints(shape, editor.pointSelection, ux * step, uy * step), 'Nudge point', repeat);
     return true;
   }
   editor.dispatch(moveElements(editor.doc, sheetId, room.id, selected, ux * step, uy * step, 'Nudge'), { merge: repeat });
@@ -107,37 +113,37 @@ export function deleteTerrain(editor: Editor, label = 'Delete'): void {
   editor.dispatch(removeElements(editor.doc, editor.activeSheetId, room.id, editor.elementSelection, label));
 }
 
-/** Replaces the selected shape, unless that would make it cross itself. */
-function changeShape(editor: Editor, next: ShapeElement, label: string, merge = false): boolean {
+/** Replaces the selected shape, path or arrow, unless that would leave something that does not work. */
+function changePoints(editor: Editor, next: PointedElement, label: string, merge = false): boolean {
   const room = openRoom(editor);
-  const was = editor.selectedShape;
+  const was = editor.selectedPointed;
   if (!room || !was) return false;
-  if (!isProperShape(next) && isProperShape(was)) {
-    editor.say('That would make the shape cross itself');
+  if (!isSound(next, was)) {
+    editor.say(next.type === 'shape' ? 'That would make the shape cross itself' : 'The arrow needs a length');
     editor.dispatch(null);
     return false;
   }
   return editor.dispatch(replaceElement(editor.doc, editor.activeSheetId, room.id, next, label), { merge });
 }
 
-/** Deletes the selected points; the shape keeps at least three. */
+/** Deletes the selected points; a shape keeps at least three, and a path the place it starts. */
 export function deletePoints(editor: Editor): void {
-  const shape = editor.selectedShape;
+  const shape = editor.selectedPointed;
   const at = editor.pointSelection;
   if (!shape || at.size === 0) return;
-  const next = removePoints(shape, at);
+  const next = withoutPoints(shape, at);
   if (!next) {
-    editor.say('A shape needs at least three points');
+    editor.say(shape.type === 'shape' ? 'A shape needs at least three points' : shape.type === 'launchPad' ? 'A launch pad needs its arrow: press Esc, then Delete, for the whole pad' : 'A path needs the place it starts: press Esc, then Delete, for the whole thing');
     editor.dispatch(null);
     return;
   }
-  changeShape(editor, next, at.size === 1 ? 'Delete point' : 'Delete points');
+  changePoints(editor, next, at.size === 1 ? 'Delete point' : 'Delete points');
 }
 
 /** Makes the selected points of the selected shape (all of them, if none are selected) rounded or sharp. */
 export function setRounded(editor: Editor, smooth: boolean): void {
   const shape = editor.selectedShape;
-  if (shape) changeShape(editor, roundPoints(shape, editor.pointSelection, smooth), smooth ? 'Round points' : 'Sharpen points');
+  if (shape) changePoints(editor, roundPoints(shape, editor.pointSelection, smooth), smooth ? 'Round points' : 'Sharpen points');
 }
 
 /** The selected block as a shape, if exactly one is selected and one ring of points can describe it. */
@@ -157,7 +163,7 @@ export function editBlockPoints(editor: Editor): void {
   if (room && next) editor.dispatch(replaceElement(editor.doc, editor.activeSheetId, room.id, next, 'Edit points'));
 }
 
-/** F: flips the selected slopes and other shapes; with the Slope tool, the slope being drawn and the ones after it. */
+/** F: flips the selected slopes, other shapes and moving things; with the Slope tool, the slope being drawn and the ones after it. */
 function flip(editor: Editor, view: CanvasView | null): void {
   if (view?.toolId === 'slope') {
     editor.slopeCeiling = !editor.slopeCeiling;
@@ -171,8 +177,8 @@ function flip(editor: Editor, view: CanvasView | null): void {
 export function flipSelected(editor: Editor): void {
   const room = openRoom(editor);
   if (!room) return;
-  if (!selectedTerrain(editor).some(isShape)) {
-    editor.say('Select a slope or shape to flip');
+  if (!selectedTerrain(editor).some((e) => isShape(e) || isMoving(e))) {
+    editor.say('Select a slope, a shape or something that moves to flip');
     editor.dispatch(null);
     return;
   }
@@ -180,7 +186,7 @@ export function flipSelected(editor: Editor): void {
 }
 
 /**
- * Adds copies of ground, items and figures to the open level as one undo step and selects
+ * Adds copies of anything in a level to the open level as one undo step and selects
  * them. They land where the originals are in their own level, moved by `step`
  * tiles (0 = in place, for the first paste after a cut), and are brought
  * inside the room if that spot is outside it.

@@ -2,10 +2,12 @@ import { addElements, moveElements, replaceElement } from '../../commands/levels
 import { hitPoint, type PointHit } from '../../geometry/pointHandles';
 import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeRect, type HandleId } from '../../geometry/handles';
 import { newId } from '../../model/ids';
-import { allPoints, elementBounds, insertPoint, isFigure, isProperShape, isResizable, movePoints, resizeElement, roundPoints, translateElement } from '../../model/terrain';
-import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, Vec } from '../../model/types';
+import { bodyBox, isMoving } from '../../model/moving';
+import { handleBox, isSound, pointOffset, pointsOf, resized, withMovedPoints, withNewPoint, type PointedElement } from '../../model/points';
+import { allPoints, elementBounds, isFigure, isProperShape, roundPoints, translateElement } from '../../model/terrain';
+import type { LevelElement, Rect, ShapeElement, Vec } from '../../model/types';
 import type { LevelFrame, Tool, ToolHost, ToolPointer } from '../tool';
-import { boxBetween, drawsFree, placePoint, toLocal, toWorldRect } from './tiles';
+import { boxBetween, drawsFree, placeBy, placePoint, toLocal, toWorldRect } from './tiles';
 
 /** Pointer travel (screen px) before a press becomes a drag. */
 const DRAG_THRESHOLD = 3;
@@ -20,17 +22,17 @@ type State =
   | { kind: 'blank'; screen: Vec; world: Vec; shift: boolean }
   | { kind: 'marquee'; from: Vec; base: ReadonlySet<string> }
   | { kind: 'move'; from: Vec; anchor: Vec; ids: ReadonlySet<string>; copies: LevelElement[] | null }
-  | { kind: 'resize'; element: BlockElement | PlatformElement; handle: HandleId; start: Rect; grab: Vec }
+  | { kind: 'resize'; element: LevelElement; handle: HandleId; start: Rect; grab: Vec }
   /** A point pressed (`hit.kind` point) or a dot between two points, which adds one. Nothing changes until the pointer travels. */
-  | { kind: 'point'; shape: ShapeElement; hit: PointHit; ids: ReadonlySet<number>; at: Vec; screen: Vec; grab: Vec; dragged: boolean };
+  | { kind: 'point'; shape: PointedElement; hit: PointHit; ids: ReadonlySet<number>; at: Vec; screen: Vec; grab: Vec; dragged: boolean };
 
 /**
  * Select tool inside a level: click a piece of terrain (Shift+click for more),
  * drag to move, Alt+drag to move a copy, drag on empty space to select with a
- * box, and handles to resize. One selected shape shows its points: drag them,
- * or a dot between two of them to add one, and double-click one to make it
- * rounded or sharp. Everything lands on tile lines, or anywhere with Freehand on
- * (Mod swaps them).
+ * box, and handles to resize. One selected shape, path or arrow shows its
+ * points: drag them, or a small dot to add one, and double-click one of a
+ * shape's to make it rounded or sharp. Everything lands on tile lines, or
+ * anywhere with Freehand on (Mod swaps them).
  */
 export class LevelSelectTool implements Tool {
   readonly id = 'select' as const;
@@ -50,8 +52,8 @@ export class LevelSelectTool implements Tool {
     const grabbed = this.handleAt(p, host);
     if (grabbed) {
       const element = editor.levelIndex.element(grabbed.id);
-      if (!element || !isResizable(element)) return false;
-      const start = elementBounds(element)!;
+      const start = element && handleBox(element);
+      if (!element || !start) return false;
       const anchor = handleAnchor(start, grabbed.handle);
       const at = toLocal(f, p.world);
       this.state = { kind: 'resize', element, handle: grabbed.handle, start, grab: { x: anchor.x - at.x, y: anchor.y - at.y } };
@@ -89,10 +91,10 @@ export class LevelSelectTool implements Tool {
     if (s.kind === 'point') {
       if (!s.dragged && Math.hypot(p.screen.x - s.screen.x, p.screen.y - s.screen.y) < DRAG_THRESHOLD) return;
       s.dragged = true;
-      const to = placePoint(f, { x: p.world.x + s.grab.x, y: p.world.y + s.grab.y }, free);
+      const to = placeFor(s.shape, f, { x: p.world.x + s.grab.x, y: p.world.y + s.grab.y }, free);
       const [dx, dy] = [to.x - s.at.x, to.y - s.at.y];
       if (s.hit.kind === 'point' && dx === 0 && dy === 0) editor.setPreview(null);
-      else this.showShape(s.hit.kind === 'point' ? movePoints(s.shape, s.ids, dx, dy) : insertPoint(s.shape, s.hit.index, to), s.shape, s.hit.kind === 'point' ? 'Move point' : 'Add point', f, host);
+      else this.showShape(s.hit.kind === 'point' ? withMovedPoints(s.shape, s.ids, dx, dy) : withNewPoint(s.shape, s.hit.index, to), s.shape, s.hit.kind === 'point' ? 'Move point' : 'Add point', f, host, s.hit.kind === 'point' ? s.hit.index : s.hit.index + 1);
       return;
     }
     const sheetId = editor.activeSheetId;
@@ -115,7 +117,7 @@ export class LevelSelectTool implements Tool {
     } else if (s.kind === 'resize') {
       const to = placePoint(f, { x: p.world.x + s.grab.x, y: p.world.y + s.grab.y }, free);
       const r = resizeRect(s.start, s.handle, to, free ? f.tile / 4 : f.tile);
-      editor.setPreview(replaceElement(editor.doc, sheetId, roomId, resizeElement(s.element, r), 'Resize'));
+      editor.setPreview(replaceElement(editor.doc, sheetId, roomId, resized(s.element, r), 'Resize'));
       const rect = toWorldRect(f, r);
       host.setMeasure({ rect, text: host.sizeLabel(rect) });
     }
@@ -128,11 +130,14 @@ export class LevelSelectTool implements Tool {
     if (s.kind === 'point') {
       const { hit } = s;
       const f = host.levelFrame();
-      if (hit.kind === 'edge' && !s.dragged && f) this.showShape(insertPoint(s.shape, hit.index, s.at), s.shape, 'Add point', f, host);
+      if (hit.kind === 'edge' && !s.dragged && f) {
+        const at = s.shape.type === 'shape' ? s.at : placeFor(s.shape, f, { x: s.at.x + f.origin.x, y: s.at.y + f.origin.y }, host.editor.freehand);
+        this.showShape(withNewPoint(s.shape, hit.index, at), s.shape, 'Add point', f, host, hit.index + 1);
+      }
       host.setMeasure(null);
       const done = editor.hasPreview && editor.commitPreview();
       if (hit.kind === 'edge' ? done : !s.dragged) editor.setPointSelection([hit.kind === 'edge' ? hit.index + 1 : hit.index]);
-      if (hit.kind === 'point' && !s.dragged && f) this.clickPoint(s.shape, hit.index, f, host);
+      if (hit.kind === 'point' && !s.dragged && f && s.shape.type === 'shape') this.clickPoint(s.shape, hit.index, f, host);
       else this.lastClick = null;
       return;
     }
@@ -182,7 +187,7 @@ export class LevelSelectTool implements Tool {
 
   private pressPoint(hit: PointHit & { at: Vec }, p: ToolPointer, f: LevelFrame, host: ToolHost): boolean {
     const { editor } = host;
-    const shape = editor.selectedShape!;
+    const shape = editor.selectedPointed!;
     let ids = editor.pointSelection;
     if (hit.kind === 'point') {
       if (p.shift) {
@@ -199,12 +204,12 @@ export class LevelSelectTool implements Tool {
     return true;
   }
 
-  /** Previews a changed shape. One that would cross itself is not shown: the last good one stays. */
-  private showShape(next: ShapeElement, was: ShapeElement, label: string, f: LevelFrame, host: ToolHost): void {
-    if (!isProperShape(next) && isProperShape(was)) return;
+  /** Previews changed points. A shape that would cross itself is not shown: the last good one stays. `index` is the point that changed. */
+  private showShape(next: PointedElement, was: PointedElement, label: string, f: LevelFrame, host: ToolHost, index: number): void {
+    if (!isSound(next, was)) return;
     const { editor } = host;
     editor.setPreview(replaceElement(editor.doc, editor.activeSheetId, f.room.id, next, label));
-    const rect = toWorldRect(f, elementBounds(next)!);
+    const rect = toWorldRect(f, spanOf(next, index));
     host.setMeasure({ rect, text: host.sizeLabel(rect) });
   }
 
@@ -230,15 +235,28 @@ export class LevelSelectTool implements Tool {
     const ids = editor.elementSelection;
     // A figure stands on its feet, in the middle of a tile.
     const grabbed = editor.levelIndex.element(s.id)!;
-    const b = isFigure(grabbed) ? { x: grabbed.x - f.tile / 2, y: grabbed.y } : editor.levelIndex.boundsOf(s.id)!;
+    const b = isFigure(grabbed) ? { x: grabbed.x - f.tile / 2, y: grabbed.y } : grabbed.type === 'launchPad' ? { ...(grabbed as LevelElement & Vec) } : isMoving(grabbed) ? bodyBox(grabbed) : editor.levelIndex.boundsOf(s.id)!;
     const copies = s.alt ? editor.levelContents.filter((e) => ids.has(e.id)).map((e) => ({ ...e, id: newId() })) : null;
     return { kind: 'move', from: s.world, anchor: { x: b.x, y: b.y }, ids, copies };
   }
 }
 
-/** The point or dot of the selected shape under the pointer. */
+/** Where a dragged point lands. Stops and arrows keep to the tiles by the thing they belong to; an arrow may leave the room. */
+function placeFor(e: PointedElement, f: LevelFrame, world: Vec, free: boolean): Vec {
+  return e.type === 'shape' ? placePoint(f, world, free) : placeBy(f, world, pointOffset(e), free, e.type !== 'launchPad');
+}
+
+/** What to measure while a point is dragged: the whole shape, the leg up to a stop, or how far an arrow throws. */
+function spanOf(e: PointedElement, index: number): Rect {
+  if (e.type === 'shape') return elementBounds(e)!;
+  const points = pointsOf(e);
+  const at = points[index]!;
+  return boxBetween(at, e.type === 'launchPad' ? { x: e.x + e.width / 2, y: e.y } : (points[index - 1] ?? points[index + 1] ?? at));
+}
+
+/** The point or dot of the selected shape, path or arrow under the pointer. */
 function pointAt(p: ToolPointer, f: LevelFrame, host: ToolHost) {
-  const shape = host.editor.selectedShape;
+  const shape = host.editor.selectedPointed;
   return shape && hitPoint(shape, toLocal(f, p.world), 1 / host.worldPerPixel());
 }
 

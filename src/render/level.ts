@@ -13,6 +13,7 @@ import { drawGhosts, drawItems } from './levelItems';
 import { newPath } from './paths';
 import { drawGrid, drawMarquee, drawSnapMarker, intersect, type RenderResult } from './renderer';
 import { addOutline, drawMeasure, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
+import { drawMoving } from './moving';
 import { drawEraser, drawHoverTile, drawInk, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
 
 /**
@@ -131,6 +132,7 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const visible = s.terrain.elementsIn({ ...near, x: near.x - s.origin.x, y: near.y - s.origin.y });
   const outside = new Set(outsideElements(room, s.contents, s.player));
   drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
+  drawMoving(ctx, s, visible, outside);
   const iconsDrawn = drawItems(ctx, s, visible, outside);
 
   // Walls, with a gap at every opening.

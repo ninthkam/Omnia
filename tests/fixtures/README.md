@@ -42,3 +42,7 @@ old build before changing the layout, and a migration in
   every special surface (and one from a later version), items that give and need
   something, a player figure, a player height, and a map icon with its own place in
   its level.
+- `v10-moving.omnia.json`: schema version 10 (v2 step 4b): the v9 surfaces sample plus
+  a mover each way (back and forth, and in a loop), a rolling object, a trap door
+  and a launch pad, on the sheet and in the preset, with unknown fields on a mover
+  and on one of its stops.

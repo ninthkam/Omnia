@@ -33,7 +33,7 @@ export const FLAT_BLOCKS: Theme = {
     roomSize: 11,
     roomColor: 'rgba(10, 12, 16, 0.78)',
   },
-  level: { ...NEON_DRAFT.level, solidMix: 0.8, solidEdge: 1, mapGround: { toward: '#ffffff', amount: 0.12 }, mapEdge: { toward: '#ffffff', amount: 0.6 }, mapEdgeWidth: 0.75, mapSurface: 0,
+  level: { ...NEON_DRAFT.level, solidMix: 0.8, solidEdge: 1, mapGround: { toward: '#ffffff', amount: 0.12 }, mapEdge: { toward: '#ffffff', amount: 0.6 }, mapEdgeWidth: 0.75, mapSurface: 0, moving: '#ffd62e', movingMix: 0.8,
     surfaces: {
       kill: { color: '#ff5063', mix: 0.85, opacity: 1 },
       water: { color: '#3f9dff', mix: 1, opacity: 0.45, mark: '#9fd0ff' },

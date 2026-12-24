@@ -41,6 +41,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.eraser',
   'tool.item',
   'tool.figure',
+  'tool.moving',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -70,6 +71,7 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.eraser',
   'tool.item',
   'tool.figure',
+  'tool.moving',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -91,6 +93,7 @@ export type ActionId =
   | 'tool.eraser'
   | 'tool.item'
   | 'tool.figure'
+  | 'tool.moving'
   | 'ground.type1'
   | 'ground.type2'
   | 'ground.type3'
@@ -158,6 +161,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   // Items and the player figure in a level (v2 step 4a). I is the Icon tool on the map.
   { action: 'tool.item', keys: ['I'] },
   { action: 'tool.figure', keys: ['C'] },
+  // Moving things (v2 step 4b). M is the minimap on the map. 1 to 4 pick one while the tool is active.
+  { action: 'tool.moving', keys: ['M'] },
   // Types of ground in a level, in the order solid, kill, water, breakable, crumbling, bumper (door types on the map).
   // In the Ground and Platform tools they pick what is drawn next; otherwise they change the selected pieces.
   { action: 'ground.type1', keys: ['1'] },

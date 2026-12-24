@@ -1,6 +1,7 @@
 import { newId } from '../model/ids';
 import { levelOrigin } from '../model/levels';
 import { partBounds } from '../model/rooms';
+import { hasPath, isMoving } from '../model/moving';
 import { allPoints, elementBounds, elementCentre, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
 import type { BlockElement, Level, LevelElement, Part, PlatformElement, Rect, Room, ShapeElement, Vec } from '../model/types';
 import { shapeRings } from './curves';
@@ -29,7 +30,7 @@ const byParts = new WeakMap<readonly Part[], WeakMap<LevelElement, boolean>>();
 
 /**
  * What is partly or wholly outside the room: kept, and flagged. Items and
- * figures count by their middle. `contents` can add the room's map icons, and
+ * figures count by their middle, and moving things by the middle of every stop. `contents` can add the room's map icons, and
  * `player` is the figure's height.
  */
 export function outsideElements(room: Room, contents: readonly LevelElement[] = room.level?.elements ?? [], player = 0): readonly LevelElement[] {
@@ -57,9 +58,9 @@ const CURVE_SLACK = 0.25;
 
 /** Whether an element lies wholly in an area (given as boxes that do not overlap). */
 export function coveredBy(e: LevelElement, area: readonly Rect[], player = 0): boolean {
-  if (isItem(e) || isFigure(e)) {
-    const c = elementCentre(e, player)!;
-    return area.some((r) => c.x >= r.x - EPS && c.x <= r.x + r.width + EPS && c.y >= r.y - EPS && c.y <= r.y + r.height + EPS);
+  if (isItem(e) || isFigure(e) || isMoving(e)) {
+    const middles = hasPath(e) ? e.path : [elementCentre(e, player)!];
+    return middles.every((c) => area.some((r) => c.x >= r.x - EPS && c.x <= r.x + r.width + EPS && c.y >= r.y - EPS && c.y <= r.y + r.height + EPS));
   }
   const slack = (b: Rect) => EPS * (b.width + b.height + 1);
   const b = elementBounds(e);

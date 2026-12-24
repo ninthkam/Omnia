@@ -64,6 +64,9 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'tool.item':
       view?.setTool('item');
       return;
+    case 'tool.moving':
+      view?.setTool('moving');
+      return;
     case 'tool.figure':
       view?.setTool('figure');
       return;

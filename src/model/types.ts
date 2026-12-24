@@ -182,6 +182,47 @@ export interface FigureElement extends LevelElement {
 }
 
 /**
+ * A platform or block that travels. `path` holds the places its middle stops
+ * at, starting where it rests; with one there is nowhere to go yet. A
+ * `height` of 0 is a thin platform, whose path runs along its top.
+ */
+export interface MoverElement extends LevelElement {
+  type: 'mover';
+  width: number;
+  height: number;
+  path: Vec[];
+  /** Goes round from the last stop to the first; without it, back and forth. */
+  loop?: boolean;
+}
+
+/** A ball, and the route its middle rolls along, one way. */
+export interface RollerElement extends LevelElement {
+  type: 'roller';
+  size: number;
+  path: Vec[];
+}
+
+/** A thin door in a floor that swings down from its hinge. `x`, `y` is its left end, at floor level. */
+export interface TrapDoorElement extends LevelElement {
+  type: 'trapDoor';
+  x: number;
+  y: number;
+  width: number;
+  hinge: 'left' | 'right';
+}
+
+/** A pad that throws the player. `x`, `y` is its left end, on the ground; `aim` is where the arrow ends, from the middle of its foot. */
+export interface LaunchPadElement extends LevelElement {
+  type: 'launchPad';
+  x: number;
+  y: number;
+  width: number;
+  aim: Vec;
+}
+
+export type MovingElement = MoverElement | RollerElement | TrapDoorElement | LaunchPadElement;
+
+/**
  * The side-view level inside a room. The room's outline is its boundary and
  * the room's doors are its openings, so neither is stored here.
  *

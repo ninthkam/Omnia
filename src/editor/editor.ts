@@ -9,9 +9,11 @@ import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
 import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
 import type { MeasureText } from '../model/items';
-import { allPoints, isShape } from '../model/terrain';
+import { isShape } from '../model/terrain';
 import { levelContents } from '../model/levelContents';
 import { playerHeight, tileSize } from '../model/levels';
+import type { MovingKind } from '../model/moving';
+import { isPointed, pointsOf, type PointedElement } from '../model/points';
 import type { GroundKind } from '../model/surfaces';
 import type { Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, ShapeElement, Sheet } from '../model/types';
 import { showsInLevel } from './levelChanges';
@@ -76,6 +78,8 @@ export class Editor {
   private _eraserSize = 2;
   private _ground: GroundKind = 'solid';
   private _itemKind: IconKind = 'collectible';
+  private _movingKind: MovingKind = 'mover';
+  private _moverBody: 'platform' | 'block' = 'platform';
   private levels = new LevelIndex();
   private _context: EditContext = { kind: 'map' };
   private indexes = new Map<string, SheetIndex>();
@@ -221,6 +225,28 @@ export class Editor {
   set itemKind(k: IconKind) {
     if (k === this._itemKind) return;
     this._itemKind = k;
+    this.emit();
+  }
+
+  /** What the Moving things tool draws (session state). */
+  get movingKind(): MovingKind {
+    return this._movingKind;
+  }
+
+  set movingKind(k: MovingKind) {
+    if (k === this._movingKind) return;
+    this._movingKind = k;
+    this.emit();
+  }
+
+  /** What a new mover is: a thin platform or a block (session state). */
+  get moverBody(): 'platform' | 'block' {
+    return this._moverBody;
+  }
+
+  set moverBody(v: 'platform' | 'block') {
+    if (v === this._moverBody) return;
+    this._moverBody = v;
     this.emit();
   }
 
@@ -552,25 +578,31 @@ export class Editor {
     this.emit();
   }
 
-  /** The selected shape, if exactly one piece is selected and it is a shape: its points can be edited. */
-  get selectedShape(): ShapeElement | null {
+  /** The selected thing, if exactly one is selected and it has points to edit: a shape, a path or an arrow. */
+  get selectedPointed(): PointedElement | null {
     if (this._elementSelection.size !== 1) return null;
     const e = this.levelIndex.element(this._elementSelection.values().next().value as string);
+    return e && isPointed(e) ? e : null;
+  }
+
+  /** The same, only if it is a shape. */
+  get selectedShape(): ShapeElement | null {
+    const e = this.selectedPointed;
     return e && isShape(e) ? e : null;
   }
 
-  /** Numbers of the selected points of the selected shape. */
+  /** Numbers of the selected points of the selected shape, path or arrow. */
   get pointSelection(): ReadonlySet<number> {
     const p = this._points;
-    const shape = p && this.selectedShape;
-    return shape && shape.id === p.id && allPoints(shape).length === p.count ? p.at : NO_POINTS;
+    const e = p && this.selectedPointed;
+    return e && e.id === p.id && pointsOf(e).length === p.count ? p.at : NO_POINTS;
   }
 
   setPointSelection(at: Iterable<number>): void {
-    const shape = this.selectedShape;
+    const e = this.selectedPointed;
     const next = new Set(at);
-    if (!shape || (next.size === 0 && this.pointSelection.size === 0)) return;
-    this._points = next.size ? { id: shape.id, count: allPoints(shape).length, at: next } : null;
+    if (!e || (next.size === 0 && this.pointSelection.size === 0)) return;
+    this._points = next.size ? { id: e.id, count: pointsOf(e).length, at: next } : null;
     this.emit();
   }
 

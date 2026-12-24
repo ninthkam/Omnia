@@ -89,6 +89,8 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       settings: { ...data.settings, scale: { playerHeight: DEFAULT_SCALE.playerHeight, ...(isRaw(data.settings.scale) ? data.settings.scale : {}) } },
     }),
   }),
+  // 10 adds moving things to levels. Nothing older changes; the new number keeps builds that cannot show them from opening the file.
+  9: (data) => data,
 };
 
 /**
