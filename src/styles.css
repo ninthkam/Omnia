@@ -840,6 +840,25 @@ kbd {
   z-index: 1;
   white-space: nowrap;
 }
+/* In a level the bar with the room's name takes the middle, so these go under it. */
+.level-bar ~ .tool-options {
+  top: 54px;
+  left: 8px;
+  transform: none;
+}
+.tool-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 2px 0;
+  font-size: 12px;
+}
+.tool-range input {
+  width: 110px;
+}
+.tool-range output {
+  min-width: 48px;
+}
 .tool-options > .muted {
   margin-right: 6px;
   font-size: 12px;

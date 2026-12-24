@@ -1,5 +1,6 @@
-import { polygonCentre } from '../geometry/polygon';
-import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, TerrainElement, Vec } from './types';
+import { edgeCurves, shapeRings } from '../geometry/curves';
+import { isProperArea, polygonCentre } from '../geometry/polygon';
+import type { BlockElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, TerrainElement, Vec } from './types';
 
 /**
  * Plain helpers over terrain, the solid parts of a level (no drawing).
@@ -15,8 +16,12 @@ export function isBlock(e: LevelElement): e is BlockElement {
 }
 
 export function isShape(e: LevelElement): e is ShapeElement {
-  const { points } = e as ShapeElement;
-  return e.type === 'shape' && Array.isArray(points) && points.length >= 3 && points.every((p) => !!p && nums(p, 'x', 'y'));
+  const { points, holes } = e as ShapeElement;
+  return e.type === 'shape' && isRing(points) && (holes === undefined || (Array.isArray(holes) && holes.every(isRing)));
+}
+
+function isRing(points: unknown): boolean {
+  return Array.isArray(points) && points.length >= 3 && points.every((p) => !!p && nums(p, 'x', 'y'));
 }
 
 export function isPlatform(e: LevelElement): e is PlatformElement {
@@ -43,10 +48,15 @@ export function elementBounds(e: LevelElement): Rect | null {
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
   if (isShape(e)) {
-    const xs = e.points.map((p) => p.x);
-    const ys = e.points.map((p) => p.y);
-    const [x, y] = [Math.min(...xs), Math.min(...ys)];
-    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+    // Curves can reach further than the points they go through.
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const p of shapeRings(e)[0]!) {
+      if (p.x < x0) x0 = p.x;
+      if (p.y < y0) y0 = p.y;
+      if (p.x > x1) x1 = p.x;
+      if (p.y > y1) y1 = p.y;
+    }
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
   if (isPlatform(e)) return { x: e.x, y: e.y, width: e.width, height: 0 };
   return null;
@@ -55,7 +65,7 @@ export function elementBounds(e: LevelElement): Rect | null {
 export function translateElement<T extends LevelElement>(e: T, dx: number, dy: number): T {
   if (dx === 0 && dy === 0) return e;
   if (isBlock(e)) return { ...e, rects: e.rects.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy })) };
-  if (isShape(e)) return { ...e, points: e.points.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })) };
+  if (isShape(e)) return mapPoints(e, (p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
   // Everything else, known or not, is placed by its x and y.
   const at = e as T & Partial<Vec>;
   return typeof at.x === 'number' && typeof at.y === 'number' ? { ...e, x: at.x + dx, y: at.y + dy } : e;
@@ -74,7 +84,7 @@ export function resizeElement(e: BlockElement | PlatformElement, r: Rect): Terra
 /** Half a turn about the middle of its box. A slope keeps its line, with the ground on the other side. */
 export function flipShape(e: ShapeElement): ShapeElement {
   const b = elementBounds(e)!;
-  return { ...e, points: e.points.map((p) => ({ ...p, x: 2 * b.x + b.width - p.x, y: 2 * b.y + b.height - p.y })) };
+  return mapPoints(e, (p) => ({ ...p, x: 2 * b.x + b.width - p.x, y: 2 * b.y + b.height - p.y }));
 }
 
 /** The slope drawn from one point to another: ground under the line, or above it for a ceiling. */
@@ -85,23 +95,79 @@ export function slopeBetween(a: Vec, b: Vec, ceiling: boolean): Omit<ShapeElemen
   return { type: 'shape', points: [{ ...a }, { ...b }, corner] };
 }
 
+/**
+ * The points of a shape are numbered through all its rings: the outside
+ * first, then each hole.
+ */
+export function ringsOf(e: ShapeElement): readonly ShapePoint[][] {
+  return [e.points, ...(e.holes ?? [])];
+}
+
+export function allPoints(e: ShapeElement): ShapePoint[] {
+  return ringsOf(e).flat();
+}
+
+export function withRings<T extends object>(e: T, rings: readonly ShapePoint[][]): T & Pick<ShapeElement, 'points' | 'holes'> {
+  const { holes: _, ...rest } = e as T & { holes?: unknown };
+  const [points, ...holes] = rings;
+  return { ...(rest as T), points: points!, ...(holes.length > 0 && { holes }) };
+}
+
+/** Changes points one by one; `fn` gets each point and its number. */
+export function mapPoints<T extends ShapeElement>(e: T, fn: (p: ShapePoint, i: number) => ShapePoint): T {
+  let i = 0;
+  return withRings(e, ringsOf(e).map((ring) => ring.map((p) => fn(p, i++))));
+}
+
+/** Whether no edge of a shape crosses or touches another. */
+export function isProperShape(e: ShapeElement): boolean {
+  return isProperArea(shapeRings(e));
+}
+
+/** A sloped piece of ground: three sharp points. */
+export function isSlope(e: LevelElement): boolean {
+  return isShape(e) && allPoints(e).length === 3 && !e.points.some((p) => p.smooth);
+}
+
 /** A shape with some of its points moved. */
 export function movePoints(e: ShapeElement, at: ReadonlySet<number>, dx: number, dy: number): ShapeElement {
-  return { ...e, points: e.points.map((p, i) => (at.has(i) ? { ...p, x: p.x + dx, y: p.y + dy } : p)) };
+  return mapPoints(e, (p, i) => (at.has(i) ? { ...p, x: p.x + dx, y: p.y + dy } : p));
 }
 
-/** A shape with a new point on the edge that starts at point `edge`; the new one becomes number `edge + 1`. */
+/** A shape with some of its points (all, if none are named) made rounded or sharp. */
+export function roundPoints(e: ShapeElement, at: ReadonlySet<number>, smooth: boolean): ShapeElement {
+  return mapPoints(e, (p, i) => {
+    if ((at.size > 0 && !at.has(i)) || !!p.smooth === smooth) return p;
+    const { smooth: _, ...rest } = p;
+    return smooth ? { ...rest, smooth: true } : rest;
+  });
+}
+
+/** A shape with a new point on the edge that starts at point `edge`; the new one becomes number `edge + 1`. On a curve it is rounded. */
 export function insertPoint(e: ShapeElement, edge: number, p: Vec): ShapeElement {
-  return { ...e, points: [...e.points.slice(0, edge + 1), { x: p.x, y: p.y }, ...e.points.slice(edge + 1)] };
+  let first = 0;
+  return withRings(
+    e,
+    ringsOf(e).map((ring) => {
+      const i = edge - first;
+      first += ring.length;
+      if (i < 0 || i >= ring.length) return ring;
+      const smooth = edgeCurves(ring)[i] !== null;
+      return [...ring.slice(0, i + 1), { x: p.x, y: p.y, ...(smooth && { smooth }) }, ...ring.slice(i + 1)];
+    }),
+  );
 }
 
-export function removePoints(e: ShapeElement, at: ReadonlySet<number>): ShapeElement {
-  return { ...e, points: e.points.filter((_, i) => !at.has(i)) };
+/** A shape without some of its points. A hole left with fewer than three is filled in; null if the outside is. */
+export function removePoints(e: ShapeElement, at: ReadonlySet<number>): ShapeElement | null {
+  let i = 0;
+  const [outside, ...holes] = ringsOf(e).map((ring) => ring.filter(() => !at.has(i++)));
+  return outside!.length < 3 ? null : withRings(e, [outside!, ...holes.filter((h) => h.length >= 3)]);
 }
 
 /** The middle of an element's mass, or null if it has no place this build knows. */
 export function elementCentre(e: LevelElement): Vec | null {
-  if (isShape(e)) return polygonCentre(e.points);
+  if (isShape(e)) return polygonCentre(shapeRings(e)[0]!);
   const b = elementBounds(e);
   if (b) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   const at = e as Partial<Vec>;

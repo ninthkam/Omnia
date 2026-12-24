@@ -1,7 +1,9 @@
-import type { Vec } from '../model/types';
+import { allPoints, ringsOf } from '../model/terrain';
+import type { ShapeElement, Vec } from '../model/types';
+import { edgeMiddles } from './curves';
 import { HANDLE_SIZE } from './handles';
 
-/** The points of a selected shape, and the dots between them that add a point. All in screen space. */
+/** The points of a selected shape, and the dots between them that add a point. */
 
 /** Edges shorter than this on screen have no dot. */
 const MIN_EDGE_FOR_DOT = 30;
@@ -9,27 +11,35 @@ const REACH = HANDLE_SIZE / 2 + 4;
 
 export type PointHit = { kind: 'point'; index: number } | { kind: 'edge'; index: number };
 
-/** Where the dots go: the middle of each edge that has room. `index` is the point the edge starts from. */
-export function edgeDots(points: readonly Vec[]): (Vec & { index: number })[] {
-  return points.flatMap((a, index) => {
-    const b = points[(index + 1) % points.length]!;
-    return Math.hypot(b.x - a.x, b.y - a.y) < MIN_EDGE_FOR_DOT ? [] : [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, index }];
+/** Where the dots go: the middle of each edge that has room at this zoom. `index` is the point the edge starts from. */
+export function edgeDots(e: ShapeElement, zoom: number): (Vec & { index: number })[] {
+  let first = 0;
+  return ringsOf(e).flatMap((ring) => {
+    const from = first;
+    first += ring.length;
+    return edgeMiddles(ring).flatMap((m, i) => {
+      const a = ring[i]!;
+      const b = ring[(i + 1) % ring.length]!;
+      return Math.hypot(b.x - a.x, b.y - a.y) * zoom < MIN_EDGE_FOR_DOT ? [] : [{ x: m.x, y: m.y, index: from + i }];
+    });
   });
 }
 
-/** The point or dot under the pointer: the nearest one, points first. */
-export function hitPoint(points: readonly Vec[], p: Vec): PointHit | null {
-  const nearest = (list: readonly (Vec & { index: number })[]) => {
-    let best: number | null = null;
-    let reach = REACH;
-    for (const q of list) {
+/** The point or dot under a place in the level: the nearest one, points first. */
+export function hitPoint(e: ShapeElement, p: Vec, zoom: number): (PointHit & { at: Vec }) | null {
+  const nearest = (list: readonly Vec[]) => {
+    let best = -1;
+    let reach = REACH / zoom;
+    list.forEach((q, i) => {
       const d = Math.hypot(q.x - p.x, q.y - p.y);
-      if (d <= reach) [best, reach] = [q.index, d];
-    }
+      if (d <= reach) [best, reach] = [i, d];
+    });
     return best;
   };
-  const point = nearest(points.map((q, index) => ({ ...q, index })));
-  if (point !== null) return { kind: 'point', index: point };
-  const edge = nearest(edgeDots(points));
-  return edge === null ? null : { kind: 'edge', index: edge };
+  const points = allPoints(e);
+  const index = nearest(points);
+  if (index >= 0) return { kind: 'point', index, at: { x: points[index]!.x, y: points[index]!.y } };
+  const dots = edgeDots(e, zoom);
+  const dot = dots[nearest(dots)];
+  return dot ? { kind: 'edge', index: dot.index, at: { x: dot.x, y: dot.y } } : null;
 }

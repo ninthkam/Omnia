@@ -73,6 +73,11 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
     sheets: mapArray(data.sheets, (sheet) => ({ ...sheet, rooms: mapArray(sheet.rooms, roomDefaults) })),
     presets: mapArray(data.presets, presetDefaults),
   }),
+  /**
+   * 7 -> 8 (v2 step 3): shapes may have rounded points (`smooth`) and holes.
+   * Both are optional, so older shapes are already right.
+   */
+  7: (data) => data,
 };
 
 /**

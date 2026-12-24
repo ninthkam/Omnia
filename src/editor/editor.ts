@@ -9,7 +9,7 @@ import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
 import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
 import type { MeasureText } from '../model/items';
-import { isShape } from '../model/terrain';
+import { allPoints, isShape } from '../model/terrain';
 import type { Door, DoorType, IconKind, NoteKind, Project, Rect, Room, ShapeElement, Sheet } from '../model/types';
 import { showsInLevel } from './levelChanges';
 import { LevelIndex } from './levelIndex';
@@ -39,6 +39,8 @@ export interface DispatchOptions {
   select?: Iterable<string>;
 }
 
+/** Widths of the round eraser, in tiles. */
+export const ERASER_SIZES = { min: 0.5, max: 8 } as const;
 const NO_POINTS: ReadonlySet<number> = new Set();
 
 /**
@@ -66,6 +68,8 @@ export class Editor {
   /** Selected points of the one selected shape. Only good while the shape has the same number of points. */
   private _points: { id: string; count: number; at: ReadonlySet<number> } | null = null;
   private _slopeCeiling = false;
+  private _freehand = false;
+  private _eraserSize = 2;
   private levels = new LevelIndex();
   private _context: EditContext = { kind: 'map' };
   private indexes = new Map<string, SheetIndex>();
@@ -166,6 +170,29 @@ export class Editor {
   set slopeCeiling(v: boolean) {
     if (v === this._slopeCeiling) return;
     this._slopeCeiling = v;
+    this.emit();
+  }
+
+  /** Whether terrain is drawn by hand rather than on the tiles (session state). It never changes what is already there. */
+  get freehand(): boolean {
+    return this._freehand;
+  }
+
+  set freehand(v: boolean) {
+    if (v === this._freehand) return;
+    this._freehand = v;
+    this.emit();
+  }
+
+  /** Width of the round eraser, in tiles (session state). */
+  get eraserSize(): number {
+    return this._eraserSize;
+  }
+
+  set eraserSize(v: number) {
+    const size = Math.max(ERASER_SIZES.min, Math.min(ERASER_SIZES.max, v));
+    if (size === this._eraserSize || !Number.isFinite(size)) return;
+    this._eraserSize = size;
     this.emit();
   }
 
@@ -503,14 +530,14 @@ export class Editor {
   get pointSelection(): ReadonlySet<number> {
     const p = this._points;
     const shape = p && this.selectedShape;
-    return shape && shape.id === p.id && shape.points.length === p.count ? p.at : NO_POINTS;
+    return shape && shape.id === p.id && allPoints(shape).length === p.count ? p.at : NO_POINTS;
   }
 
   setPointSelection(at: Iterable<number>): void {
     const shape = this.selectedShape;
     const next = new Set(at);
     if (!shape || (next.size === 0 && this.pointSelection.size === 0)) return;
-    this._points = next.size ? { id: shape.id, count: shape.points.length, at: next } : null;
+    this._points = next.size ? { id: shape.id, count: allPoints(shape).length, at: next } : null;
     this.emit();
   }
 

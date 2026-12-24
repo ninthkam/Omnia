@@ -123,7 +123,7 @@ test('slopes: drawn from bottom to top at any size; F flips while drawing and wh
   expect((await drawn(page))[2]).toEqual(['slope', 22, 0, 4, 5, 'nw']);
 });
 
-test('platforms run along a tile line; the eraser splits them, cuts blocks and takes slopes whole', async ({ page }) => {
+test('platforms run along a tile line; the eraser splits them, and cuts blocks and slopes', async ({ page }) => {
   await openHall(page, { blocks: [[[0, 12, 20, 4]]], slopes: [[24, 10, 4, 4, 'se']] });
   await page.keyboard.press('p');
   await drag(page, await corner(page, 4, 6), await tile(page, 13, 8));
@@ -135,7 +135,7 @@ test('platforms run along a tile line; the eraser splits them, cuts blocks and t
   await page.keyboard.down('Shift');
   await drag(page, await tile(page, 14, 13), await tile(page, 27, 14));
   await page.keyboard.up('Shift');
-  expect(await drawn(page)).toEqual([['block', [0, 12, 8, 4]], ['block', [9, 12, 11, 1], [9, 13, 5, 2], [9, 15, 11, 1]], ['platform', 4, 6, 4], ['platform', 9, 6, 5]]);
+  expect(await drawn(page)).toEqual([['block', [0, 12, 8, 4]], ['block', [9, 12, 11, 1], [9, 13, 5, 2], [9, 15, 11, 1]], ['slope', 25, 10, 3, 3, 'se'], ['platform', 4, 6, 4], ['platform', 9, 6, 5]]);
   expect(await depth(page)).toBe(3);
 });
 

@@ -1,4 +1,5 @@
-import { polygonContains } from '../geometry/polygon';
+import { shapeRings } from '../geometry/curves';
+import { areaContains } from '../geometry/polygon';
 import { shareArea } from '../geometry/rectRegion';
 import { sharedArea } from '../geometry/levelTerrain';
 import { SpatialIndex } from '../geometry/spatialIndex';
@@ -62,12 +63,12 @@ export class LevelIndex {
   /** The topmost element under a point. Platforms are thin, so they can be picked from `reach` away. */
   elementAt(p: Vec, reach: number): LevelElement | null {
     const near = this.elementsIn({ x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2 }).reverse();
-    return near.find(isPlatform) ?? near.find((e) => (isBlock(e) ? e.rects.some((r) => rectContains(r, p)) : isShape(e) && polygonContains(e.points, p))) ?? null;
+    return near.find(isPlatform) ?? near.find((e) => (isBlock(e) ? e.rects.some((r) => rectContains(r, p)) : isShape(e) && areaContains(shapeRings(e), p))) ?? null;
   }
 
   /** Elements a selection box touches. */
   elementsTouching(area: Rect): LevelElement[] {
-    return this.elementsIn(area).filter((e) => (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(e.points, area) > 0 : true));
+    return this.elementsIn(area).filter((e) => (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(shapeRings(e), area) > 0 : true));
   }
 }
 

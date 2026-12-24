@@ -20,8 +20,8 @@ export interface SceneRoom {
     blocks?: [number, number, number, number][][];
     slopes?: [number, number, number, number, 'sw' | 'se' | 'nw' | 'ne'][];
     platforms?: [number, number, number][];
-    /** Rings of points. */
-    shapes?: [number, number][][];
+    /** Rings of points; a third value of 1 makes a point rounded. */
+    shapes?: ([number, number] | [number, number, 1])[][];
   };
   /** Layer name (default "Rooms"). */
   layer?: string;
@@ -98,7 +98,7 @@ export async function load(
     for (const g of scene.groups ?? []) groupIds[g] = id();
     const roomIds: Record<string, string> = {};
     const t = cell / 4;
-    const pointsOf = (list: [number, number][]) => list.map(([x, y]) => ({ x: x * t, y: y * t }));
+    const pointsOf = (list: ([number, number] | [number, number, 1])[]) => list.map(([x, y, smooth]) => ({ x: x * t, y: y * t, ...(smooth && { smooth: true }) }));
     const levelOf = (r: (typeof scene.rooms)[number]) => {
       if (!r.terrain) return null;
       const elements = [

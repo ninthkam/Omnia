@@ -81,6 +81,16 @@ export function areaOf(rects: readonly Rect[]): number {
   return rects.reduce((sum, r) => sum + r.width * r.height, 0);
 }
 
+/** What is left of a span after cutting others out of it. */
+export function cutSpan(from: number, to: number, cuts: readonly (readonly [number, number])[]): [number, number][] {
+  let left: [number, number][] = [[from, to]];
+  for (const [a, b] of cuts) {
+    left = left.flatMap(([x0, x1]): [number, number][] => (b <= x0 + EPS || a >= x1 - EPS ? [[x0, x1]] : [[x0, a], [b, x1]]));
+    left = left.filter(([x0, x1]) => x1 - x0 > EPS);
+  }
+  return left;
+}
+
 /** Whether two rectangles share area (more than rounding error). */
 export function shareArea(a: Rect, b: Rect): boolean {
   return overlap(a.x, a.width, b.x, b.width) > EPS && overlap(a.y, a.height, b.y, b.height) > EPS;

@@ -1,12 +1,11 @@
 import { addElements, flipShapes, moveElements, removeElements, replaceElement } from '../commands/levels';
 import { blockPoints } from '../geometry/levelTerrain';
-import { isSimplePolygon } from '../geometry/polygon';
 import { EPS } from '../geometry/rectRegion';
 import type { ActionId } from '../input/keymap';
 import { newId } from '../model/ids';
 import { levelOrigin, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
-import { elementBounds, isBlock, isShape, movePoints, removePoints, translateElement } from '../model/terrain';
+import { elementBounds, isBlock, isProperShape, isShape, movePoints, removePoints, roundPoints, translateElement } from '../model/terrain';
 import type { LevelElement, Rect, Room, ShapeElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
 import type { Editor } from './editor';
@@ -37,6 +36,10 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
       return true;
     case 'edit.duplicate':
       if (!busy) placeTerrain(editor, selectedTerrain(editor), 1, 'Duplicate');
+      return true;
+    case 'grid.toggleSnap':
+      // Inside a level this key chooses how terrain is drawn; the map keeps its own snapping.
+      if (!busy) editor.freehand = !editor.freehand;
       return true;
     case 'terrain.flip':
       flip(editor, view);
@@ -72,7 +75,7 @@ function changeShape(editor: Editor, next: ShapeElement, label: string, merge = 
   const room = openRoom(editor);
   const was = editor.selectedShape;
   if (!room || !was) return false;
-  if (!isSimplePolygon(next.points) && isSimplePolygon(was.points)) {
+  if (!isProperShape(next) && isProperShape(was)) {
     editor.say('That would make the shape cross itself');
     editor.dispatch(null);
     return false;
@@ -85,12 +88,19 @@ export function deletePoints(editor: Editor): void {
   const shape = editor.selectedShape;
   const at = editor.pointSelection;
   if (!shape || at.size === 0) return;
-  if (shape.points.length - at.size < 3) {
+  const next = removePoints(shape, at);
+  if (!next) {
     editor.say('A shape needs at least three points');
     editor.dispatch(null);
     return;
   }
-  changeShape(editor, removePoints(shape, at), at.size === 1 ? 'Delete point' : 'Delete points');
+  changeShape(editor, next, at.size === 1 ? 'Delete point' : 'Delete points');
+}
+
+/** Makes the selected points of the selected shape (all of them, if none are selected) rounded or sharp. */
+export function setRounded(editor: Editor, smooth: boolean): void {
+  const shape = editor.selectedShape;
+  if (shape) changeShape(editor, roundPoints(shape, editor.pointSelection, smooth), smooth ? 'Round points' : 'Sharpen points');
 }
 
 /** The selected block as a shape, if exactly one is selected and one ring of points can describe it. */

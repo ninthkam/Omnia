@@ -1,9 +1,9 @@
+import { edgeCurves, runningClockwise } from '../geometry/curves';
 import { edgeDots } from '../geometry/pointHandles';
-import { clockwise } from '../geometry/polygon';
 import { blockRings, outsideElements } from '../geometry/levelTerrain';
 import { HANDLE_SIZE, handlePoints, type HandleId } from '../geometry/handles';
-import { isBlock, isPlatform, isShape } from '../model/terrain';
-import type { LevelElement, PlatformElement, Rect, Vec } from '../model/types';
+import { allPoints, isBlock, isPlatform, isShape, ringsOf } from '../model/terrain';
+import type { LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, Vec } from '../model/types';
 import { worldToScreen } from '../view/camera';
 import { mixColor } from './color';
 import type { LevelScene } from './level';
@@ -21,8 +21,8 @@ export interface TerrainScene {
   terrain: LevelIndex;
   elementSelection: ReadonlySet<string>;
   elementHandles: { bounds: Rect; only?: readonly HandleId[] } | null;
-  /** The points of the one selected shape, measured from the level's origin. */
-  shapePoints: { points: readonly Vec[]; selected: ReadonlySet<number>; dots: boolean } | null;
+  /** The one selected shape, whose points are shown. */
+  shapePoints: { shape: ShapeElement; selected: ReadonlySet<number>; dots: boolean } | null;
 }
 
 type Scene = LevelScene & TerrainScene;
@@ -98,26 +98,67 @@ export function drawTerrainSelection(ctx: CanvasRenderingContext2D, s: Scene): v
   }
 }
 
-/** The points of a shape (filled when selected) and the smaller dots that add one. */
+/** The points of a shape (round for rounded ones, square for sharp ones, filled when selected) and the smaller dots that add one. */
 function drawShapePoints(ctx: CanvasRenderingContext2D, s: Scene): void {
   if (!s.shapePoints) return;
   const { selection } = s.theme;
-  const at = s.shapePoints.points.map((v) => worldToScreen(s.camera, { x: v.x + s.origin.x, y: v.y + s.origin.y }));
-  const circle = (p: Vec, r: number, fill: string, edge: string) => {
+  const { shape } = s.shapePoints;
+  const place = (v: Vec) => worldToScreen(s.camera, { x: v.x + s.origin.x, y: v.y + s.origin.y });
+  const mark = (v: Vec, r: number, fill: string, edge: string, round = true) => {
+    const p = place(v);
     ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    if (round) ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    else ctx.rect(p.x - r * 0.9, p.y - r * 0.9, r * 1.8, r * 1.8);
     ctx.fillStyle = fill;
     ctx.strokeStyle = edge;
     ctx.lineWidth = 1.5;
     ctx.fill();
     ctx.stroke();
   };
-  if (s.shapePoints.dots) for (const d of edgeDots(at)) circle(d, 3, selection.color, selection.handleFill);
-  at.forEach((p, i) => {
+  if (s.shapePoints.dots) for (const d of edgeDots(shape, s.camera.zoom)) mark(d, 3, selection.color, selection.handleFill);
+  allPoints(shape).forEach((p, i) => {
     const on = s.shapePoints!.selected.has(i);
-    if (on) circle(p, 7, selection.handleFill, selection.color);
-    circle(p, on ? 4 : 5, on ? selection.color : selection.handleFill, selection.color);
+    if (on) mark(p, 7, selection.handleFill, selection.color, !!p.smooth);
+    mark(p, on ? 4 : 5, on ? selection.color : selection.handleFill, selection.color, !!p.smooth);
   });
+}
+
+/** The line being drawn by hand, faintly filled as it will be when the pointer is let go. */
+export function drawInk(ctx: CanvasRenderingContext2D, s: LevelScene, ink: readonly Vec[], color: string): void {
+  if (ink.length < 2) return;
+  const at = ink.map((v) => worldToScreen(s.camera, v));
+  const p = newPath(ctx);
+  at.forEach((q, i) => (i === 0 ? p.moveTo(q.x, q.y) : p.lineTo(q.x, q.y)));
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = color;
+  ctx.fill(p, 'nonzero');
+  ctx.globalAlpha = 1;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = s.theme.cursor.color;
+  ctx.lineWidth = 2;
+  ctx.stroke(p);
+  // How it will close.
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(at.at(-1)!.x, at.at(-1)!.y);
+  ctx.lineTo(at[0]!.x, at[0]!.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+}
+
+export function drawEraser(ctx: CanvasRenderingContext2D, s: LevelScene, e: Vec & { radius: number }): void {
+  const c = worldToScreen(s.camera, e);
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, e.radius * s.camera.zoom, 0, Math.PI * 2);
+  ctx.fillStyle = ctx.strokeStyle = s.theme.cursor.color;
+  ctx.lineWidth = 1.5;
+  ctx.globalAlpha = 0.15;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.stroke();
 }
 
 /** The tile a tool would act on. */
@@ -139,14 +180,14 @@ export function platformPx(s: Pick<LevelScene, 'theme' | 'tile' | 'camera'>): nu
 
 function groundPath(ctx: CanvasRenderingContext2D, s: LevelScene, elements: readonly LevelElement[]): Path2D {
   const p = newPath(ctx);
-  // Every shape runs clockwise, so overlapping pieces never cancel out.
+  // Every shape runs clockwise and its holes the other way, so overlapping pieces never cancel out.
   for (const e of elements) {
     if (isBlock(e)) {
       for (const r of e.rects) {
         const b = toScreen(s, { ...r, x: r.x + s.origin.x, y: r.y + s.origin.y });
         p.rect(b.x, b.y, b.width, b.height);
       }
-    } else if (isShape(e)) addPolygon(p, s, clockwise(e.points));
+    } else if (isShape(e)) ringsOf(e).forEach((ring, i) => addRing(p, s, runningClockwise(ring, i === 0)));
   }
   return p;
 }
@@ -201,19 +242,34 @@ function drawHatch(ctx: CanvasRenderingContext2D, s: LevelScene, color: string):
 
 function addOutlineOf(p: Path2D, s: LevelScene, e: LevelElement): void {
   if (isBlock(e)) {
-    for (const ring of blockRings(e)) addPolygon(p, s, ring);
-  } else if (isShape(e)) addPolygon(p, s, e.points);
+    for (const ring of blockRings(e)) addRing(p, s, ring);
+  } else if (isShape(e)) for (const ring of ringsOf(e)) addRing(p, s, ring);
   else if (isPlatform(e)) {
     const r = platformRect(s, e);
     p.rect(r.x, r.y, r.width, r.height);
   }
 }
 
-function addPolygon(p: Path2D, s: LevelScene, points: readonly Vec[]): void {
-  const at = points.map((v) => pixel(s, { x: v.x + s.origin.x, y: v.y + s.origin.y }));
+function addRing(p: Path2D, s: LevelScene, points: readonly ShapePoint[]): void {
+  const n = points.length;
+  const place = (v: Vec) => ({ x: v.x + s.origin.x, y: v.y + s.origin.y });
+  // Sharp points sit on device pixels, so straight edges meet the ones beside them; rounded ones would wobble.
+  const at = points.map((v) => (v.smooth ? worldToScreen(s.camera, place(v)) : pixel(s, place(v))));
+  const curves = edgeCurves(points);
   // Runs over the first edge again instead of using closePath, which gets
   // slower with every shape already in the path (10 ms a frame at 1,000 slopes).
-  [...at, at[0]!, at[1]!].forEach((q, i) => (i === 0 ? p.moveTo(q.x, q.y) : p.lineTo(q.x, q.y)));
+  p.moveTo(at[0]!.x, at[0]!.y);
+  for (let i = 0; i <= n; i++) {
+    const q = at[(i + 1) % n]!;
+    const c = curves[i % n];
+    if (!c) {
+      p.lineTo(q.x, q.y);
+      continue;
+    }
+    const c1 = worldToScreen(s.camera, place(c[0]));
+    const c2 = worldToScreen(s.camera, place(c[1]));
+    p.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, q.x, q.y);
+  }
 }
 
 function platformRect(s: LevelScene, e: PlatformElement): Rect {

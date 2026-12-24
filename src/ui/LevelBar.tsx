@@ -2,6 +2,7 @@ import type { Editor } from '../editor/editor';
 import { roomBounds } from '../model/rooms';
 import { tileSize } from '../model/levels';
 import type { CanvasView } from '../view/canvasView';
+import { Segmented } from './fields';
 import { useSubscribe } from './useSubscribe';
 
 /** "24 × 16 tiles": the size of a room's level. */
@@ -14,7 +15,28 @@ export function levelSizeText(editor: Editor, roomId: string): string {
   return `${n(b.width)} × ${n(b.height)} tiles`;
 }
 
-/** The bar over an open level: back to the map, which room this is, and its size. */
+/** Tiles or Freehand: how terrain is drawn from now on. It never changes what is already there. */
+export function DrawModeToggle(props: { editor: Editor; testId: string; onPick?: () => void }) {
+  const { editor, testId, onPick } = props;
+  return (
+    <span title="How you draw (Shift+G)">
+      <Segmented
+        testId={testId}
+        value={editor.freehand ? 'freehand' : 'tiles'}
+        options={[
+          { value: 'tiles', label: 'Tiles' },
+          { value: 'freehand', label: 'Freehand' },
+        ]}
+        onChange={(v) => {
+          editor.freehand = v === 'freehand';
+          onPick?.();
+        }}
+      />
+    </span>
+  );
+}
+
+/** The bar over an open level: back to the map, which room this is, its size, and how you draw. */
 export function LevelBar(props: { editor: Editor; view: CanvasView | null; roomId: string }) {
   const { editor, view, roomId } = props;
   useSubscribe(editor);
@@ -39,6 +61,7 @@ export function LevelBar(props: { editor: Editor; view: CanvasView | null; roomI
       <span class="muted" data-testid="level-size">
         {levelSizeText(editor, roomId)}
       </span>
+      <DrawModeToggle editor={editor} testId="draw-mode" onPick={() => view?.canvas.focus()} />
     </div>
   );
 }

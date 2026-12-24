@@ -458,7 +458,6 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         body: [
           'Press {tool.block} and drag to fill a box of tiles, or click for one tile. Hold [Shift] and drag to paint tile by tile.',
           '- {tool.eraser} is the eraser: drag to cut tiles away, or hold [Shift] to cut a box.',
-          '- The eraser takes a slope away whole.',
         ],
         image: '/whats-new/v2-step-2/blocks.png',
         imageAlt: 'A block being drawn as a box, with its size in tiles beside it',
@@ -505,7 +504,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
           '- A shape can’t cross itself: the point stops at its last good spot.',
         ],
         image: '/whats-new/v2-shapes/points.png',
-        imageAlt: 'A selected slope with a round point at each corner and a small dot on each edge',
+        imageAlt: 'A selected slope with a point at each corner and a small dot on each edge',
       },
       {
         title: 'Add and remove points',
@@ -522,10 +521,54 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         body: [
           'Select a block and choose Edit points in the inspector to turn it into a shape.',
           '- Blocks with a hole in them can’t be turned into one shape.',
-          '- The eraser still takes a whole shape away. Cutting through one comes later.',
         ],
         image: '/whats-new/v2-shapes/block.png',
         imageAlt: 'A block turned into a shape, with its points listed in the inspector',
+      },
+    ],
+  },
+  {
+    id: 'v2-step-3',
+    title: "What's new: drawing freehand",
+    slides: [
+      {
+        title: 'Draw ground by hand',
+        body: [
+          'Switch from Tiles to Freehand at the top of a level, or press {grid.toggleSnap}. Then press {tool.block} and draw round the ground you want, like a pencil on paper.',
+          '- Let go and it is joined up, filled in, smoothed and trimmed to the room.',
+          '- The switch changes how you draw, never what is already there. One level can use both.',
+        ],
+        image: '/whats-new/v2-step-3/draw.png',
+        imageAlt: 'A cave floor being drawn by hand, faintly filled, with a dashed line where it will close',
+      },
+      {
+        title: 'Every tool goes off the grid',
+        body: [
+          'With Freehand on, slopes and platforms go anywhere, and pieces and points move freely.',
+          '- Hold [Mod] to swap for one drag: off the tiles while on Tiles, or back on them while on Freehand.',
+        ],
+        image: '/whats-new/v2-step-3/toggle.png',
+        imageAlt: 'The bar over a level with Freehand chosen, above ground drawn by hand',
+      },
+      {
+        title: 'Rounded or sharp',
+        body: [
+          'Double-click a point to round it off or make it sharp. Round points are circles, sharp ones are squares.',
+          '- It works on slopes too, and on blocks after Edit points.',
+          '- The inspector can round or sharpen every point at once.',
+        ],
+        image: '/whats-new/v2-step-3/round.png',
+        imageAlt: 'A ledge with two rounded points and sharp corners, selected',
+      },
+      {
+        title: 'Cut through anything',
+        body: [
+          '{tool.eraser} now cuts slopes and shapes too, instead of taking them away whole. Cut right through one and it becomes two pieces.',
+          '- With Freehand on it is a round brush. Set its size at the top of the level.',
+          '- Hold [Shift] to cut a box.',
+        ],
+        image: '/whats-new/v2-step-3/erase.png',
+        imageAlt: 'A round tunnel being erased through solid ground',
       },
     ],
   },

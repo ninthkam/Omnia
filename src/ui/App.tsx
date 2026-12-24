@@ -6,6 +6,7 @@ import { LATEST_WHATS_NEW, unseenWhatsNew } from '../tutorial/whatsNew';
 import { CanvasView } from '../view/canvasView';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
+import { EraserToolBar } from './EraserToolBar';
 import { SlopeToolBar } from './SlopeToolBar';
 import { LayersPanel } from './LayersPanel';
 import { Outliner } from './Outliner';
@@ -98,6 +99,7 @@ export function App(props: {
           <>
             <LevelBar editor={props.editor} view={view} roomId={levelRoom} />
             <SlopeToolBar editor={props.editor} view={view} />
+            <EraserToolBar editor={props.editor} view={view} />
           </>
         )}
         {props.presence && <OtherTabWarning presence={props.presence} />}

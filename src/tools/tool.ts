@@ -42,6 +42,8 @@ export interface ToolPointer {
   mod: boolean;
   shift: boolean;
   alt: boolean;
+  /** Every map point passed since the last move, ending with `world`, for tools that draw by hand. */
+  trail?: readonly Vec[];
 }
 
 /** What a tool may use. Tools change the document only through the editor's commands. */
@@ -71,6 +73,8 @@ export interface ToolHost {
   showGuides(r: Rect, probes: Probes, exclude: SnapExclude, gaps?: boolean): void;
   clearGuides(): void;
   setMarquee(r: Rect | null): void;
+  /** The line being drawn by hand, in map units. */
+  setInk(points: readonly Vec[] | null): void;
   /** Map units per screen pixel at the current zoom. */
   worldPerPixel(): number;
   setDoorGhost(g: DoorGhost | null): void;

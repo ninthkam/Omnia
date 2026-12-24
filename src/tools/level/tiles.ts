@@ -2,7 +2,7 @@ import { roomBounds } from '../../model/rooms';
 import { combineRects } from '../../geometry/rectRegion';
 import { roomRects } from '../../geometry/levelTerrain';
 import type { Rect, Vec } from '../../model/types';
-import type { LevelFrame } from '../tool';
+import type { LevelFrame, ToolHost } from '../tool';
 
 /** A tile, by column and row from the level's origin. */
 export interface Tile {
@@ -12,6 +12,16 @@ export interface Tile {
 
 /** Rounding slack, in tiles. */
 const SLACK = 1e-6;
+
+/** Whether a gesture ignores the tiles: the Tiles / Freehand toggle, swapped while Mod is held. */
+export function drawsFree(host: Pick<ToolHost, 'editor'>, mod: boolean): boolean {
+  return host.editor.freehand !== mod;
+}
+
+/** The box between two points. */
+export function boxBetween(a: Vec, b: Vec): Rect {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) };
+}
 
 export function toLocal(f: LevelFrame, world: Vec): Vec {
   return { x: world.x - f.origin.x, y: world.y - f.origin.y };

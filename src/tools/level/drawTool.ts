@@ -15,7 +15,7 @@ export abstract class DrawTool<Gesture> implements Tool {
   private gesture: { state: Gesture; frame: LevelFrame } | null = null;
 
   /** Starts a gesture. */
-  protected abstract begin(p: ToolPointer, f: LevelFrame): Gesture;
+  protected abstract begin(p: ToolPointer, f: LevelFrame, host: ToolHost): Gesture;
   /** The piece as it is now, or null if there is nothing to draw yet. */
   protected abstract shape(g: Gesture, p: ToolPointer, f: LevelFrame, host: ToolHost): LevelElement | null;
 
@@ -26,7 +26,7 @@ export abstract class DrawTool<Gesture> implements Tool {
   down(p: ToolPointer, host: ToolHost): boolean {
     const frame = host.levelFrame();
     if (!frame) return false;
-    this.gesture = { state: this.begin(p, frame), frame };
+    this.gesture = { state: this.begin(p, frame, host), frame };
     this.move(p, host);
     return true;
   }

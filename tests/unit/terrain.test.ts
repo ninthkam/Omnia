@@ -8,7 +8,8 @@ import { runAction } from '../../src/editor/actions';
 import { parseClip, parseTerrain, serializeClip, serializeTerrain } from '../../src/editor/clipboard';
 import { Editor } from '../../src/editor/editor';
 import { editBlockPoints, placeTerrain, selectedTerrain } from '../../src/editor/levelActions';
-import { clockwise, isSimplePolygon, polygonArea, polygonCentre, polygonContains } from '../../src/geometry/polygon';
+import { runningClockwise, shapeRings } from '../../src/geometry/curves';
+import { isSimplePolygon, polygonArea, polygonCentre, polygonContains } from '../../src/geometry/polygon';
 import { blockPoints, eraseElements, sharedArea } from '../../src/geometry/levelTerrain';
 import { areaOf, combineRects, connectedRects, shareArea } from '../../src/geometry/rectRegion';
 import { createProject } from '../../src/model/project';
@@ -126,14 +127,17 @@ describe('shapes', () => {
     expect(polygonCentre(pts([0, 0], [6, 0], [0, 3]))).toEqual({ x: 2, y: 1 });
     expect(polygonCentre(cup).x).toBeCloseTo(4);
     expect([polygonContains(cup, { x: 1, y: 1 }), polygonContains(cup, { x: 4, y: 2 }), polygonContains(cup, { x: 4, y: 5 })]).toEqual([true, false, true]);
-    expect(clockwise(cup)).toBe(cup);
-    expect(clockwise([...cup].reverse())).toEqual(cup);
+    expect(runningClockwise(cup, true)).toBe(cup);
+    expect(runningClockwise([...cup].reverse(), true)).toEqual(cup);
+    expect(runningClockwise(cup, false)).toEqual([...cup].reverse());
   });
 
   it('share the right area with a box, also when they are hollow', () => {
-    expect(sharedArea(cup, { x: 2, y: 0, width: 4, height: 4 })).toBeCloseTo(0);
-    expect(sharedArea(cup, { x: 1, y: 1, width: 6, height: 2 })).toBeCloseTo(4);
-    expect(sharedArea([...cup].reverse(), { x: -1, y: -1, width: 20, height: 20 })).toBeCloseTo(32);
+    expect(sharedArea([cup], { x: 2, y: 0, width: 4, height: 4 })).toBeCloseTo(0);
+    expect(sharedArea([cup], { x: 1, y: 1, width: 6, height: 2 })).toBeCloseTo(4);
+    expect(sharedArea([[...cup].reverse()], { x: -1, y: -1, width: 20, height: 20 })).toBeCloseTo(32);
+    const hole = pts([3, 4.5], [5, 4.5], [5, 5.5], [3, 5.5]);
+    expect(sharedArea([cup, hole], { x: 4, y: 0, width: 4, height: 6 })).toBeCloseTo(15);
   });
 
   it('are proper only when no edge crosses, touches or folds back', () => {
@@ -158,10 +162,13 @@ describe('shapes', () => {
     expect(blockPoints(thirds)).toHaveLength(4);
   });
 
-  it('erasing takes them whole, only where they are solid; what is outside is judged by the real shape', () => {
+  it('erasing cuts them, only where they are solid; what is outside is judged by the real shape', () => {
     const big = shape('u', [0, 0], [4, 0], [4, 8], [12, 8], [12, 0], [16, 0], [16, 12], [0, 12]);
     expect(eraseElements([big], [tiles(5, 0, 6, 7)])).toEqual([big]);
-    expect(eraseElements([big], [tiles(5, 8, 1, 1)])).toEqual([]);
+    const [cut, ...more] = eraseElements([big], [tiles(5, 8, 1, 1)]);
+    expect(more).toEqual([]);
+    expect(cut!.id).toBe('u');
+    expect(ring(cut)).toEqual([...ring(big), '5,8', '5,9', '6,8', '6,9'].sort());
     const { room } = setup(big);
     expect(outsideIds(room())).toEqual([]);
     const { room: other } = setup(shape('u', [20, 0], [26, 0], [20, 8]));
@@ -342,10 +349,14 @@ describe('the eraser', () => {
     expect(erased([platform('p', 0, 4, 10)], tiles(0, 3, 10, 1))).toEqual([platform('p', 0, 4, 10)]);
   });
 
-  it('takes a slope whole when it touches its ground, not the empty half of its box', () => {
+  it('cuts a slope along the tiles, where there is ground and not in the empty half of its box', () => {
     const s = slope('s', 0, 0, 4, 4, 'se');
     expect(erased([s], tiles(0, 0, 1, 1))).toEqual([s]);
-    expect(erased([s], tiles(3, 3, 1, 1))).toEqual([]);
+    expect(ring(erased([s], tiles(3, 3, 1, 1))[0])).toEqual(['0,4', '3,3', '3,4', '4,0', '4,3']);
+    const halves = erased([s], tiles(2, 0, 1, 4));
+    expect(halves.map(ring)).toEqual([['0,4', '2,2', '2,4'], ['3,1', '3,4', '4,0', '4,4']]);
+    expect(halves[0]!.id).toBe('s');
+    expect(erased([s], tiles(0, 0, 4, 4))).toEqual([]);
   });
 
   it('gives the same result for many cuts at once as for one at a time', () => {
@@ -354,9 +365,11 @@ describe('the eraser', () => {
     for (let i = 0; i < 60; i++) {
       const elements: LevelElement[] = [block('a', [rnd(6), rnd(6), 8, 3], [rnd(6), 9, 3, 4]), slope('s', rnd(16), rnd(10), 4, 3, 'se'), platform('p', rnd(10), rnd(16), 9)];
       const cuts = Array.from({ length: 12 }, () => tiles(rnd(24), rnd(16), 1 + rnd(3), 1 + rnd(5)));
-      const shape = (list: readonly LevelElement[]) => list.map(({ id: _, ...rest }) => JSON.stringify(rest)).sort();
+      const shape = (list: readonly LevelElement[]) => list.filter((e) => !isShape(e)).map(({ id: _, ...rest }) => JSON.stringify(rest)).sort();
+      const ground = (list: readonly LevelElement[]) => list.filter(isShape).reduce((sum, e) => sum + sharedArea(shapeRings(e), tiles(-99, -99, 300, 300)), 0);
       const oneByOne = cuts.reduce<readonly LevelElement[]>((list, c) => eraseElements(list, [c]), elements);
       expect(shape(eraseElements(elements, cuts))).toEqual(shape(oneByOne));
+      expect(ground(eraseElements(elements, cuts))).toBeCloseTo(ground(oneByOne), 0);
     }
   });
 
@@ -417,14 +430,14 @@ describe('merging and splitting rooms', () => {
     expect(world(room())).toEqual(before);
   });
 
-  it('detaching a part takes its terrain: blocks are cut at the join, the rest goes by its middle', () => {
+  it('detaching a part takes its terrain: blocks and shapes are cut at the join, platforms go by their middle', () => {
     const { editor, sheetId, hall, side, room } = setup();
     editor.dispatch(mergeRooms(editor.doc, sheetId, [hall.id, side.id])!.command);
-    editor.dispatch(addElements(editor.doc, sheetId, hall.id, [block('floor', [0, 14, 40, 2]), platform('left', 18, 8, 8), platform('right', 22, 4, 8), slope('s', 26, 10, 4, 4, 'se')], 'Draw'));
+    editor.dispatch(addElements(editor.doc, sheetId, hall.id, [block('floor', [0, 14, 40, 2]), platform('left', 18, 8, 8), platform('right', 22, 4, 8), slope('s', 26, 10, 4, 4, 'se'), slope('over', 20, 4, 8, 4, 'se')], 'Draw'));
     const out = detachParts(editor.doc, sheetId, hall.id, [side.parts[0]!.id])!;
     roundTrip(editor, () => editor.dispatch(out.command));
-    expect(world(room())).toEqual([['block', 8, 22, 24, 2], ['platform', 26, 16, 8, 0]]);
-    expect(world(room(out.newRoomId))).toEqual([['block', 32, 22, 16, 2], ['platform', 30, 12, 8, 0], ['shape', 34, 18, 4, 4]]);
+    expect(world(room())).toEqual([['block', 8, 22, 24, 2], ['platform', 26, 16, 8, 0], ['shape', 28, 14, 4, 2]]);
+    expect(world(room(out.newRoomId))).toEqual([['block', 32, 22, 16, 2], ['platform', 30, 12, 8, 0], ['shape', 34, 18, 4, 4], ['shape', 32, 12, 4, 4]]);
     const ids = [...room().level!.elements, ...room(out.newRoomId).level!.elements].map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     // Merging them again puts the floor back together.

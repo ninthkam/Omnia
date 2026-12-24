@@ -281,6 +281,23 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | Edit points in the inspector turns a block into a shape, one way (undo brings the block back); not offered when the block has a hole or parts that only meet at a corner, because one ring of points cannot describe it | Claude Code, v2 step 2b |
 | 2026-12-24 | The eraser still takes a shape whole, and detaching a part still sends it whole to the room holding its middle; cutting through shapes is left for step 3, where freehand needs it too | Claude Code, v2 step 2b |
 | 2026-12-24 | Esc in a level lets go of selected points before the selection | Claude Code, v2 step 2b |
+| 2026-12-24 | With Freehand on, dragging with the ground tool draws the outline of a piece of ground, like a pencil; letting go joins the end to the start and fills it in | User (answered Claude Code, v2 step 3) |
+| 2026-12-24 | Hand-drawn edges are tidied into a smooth line with few points, and each point can be rounded or sharp, on slopes and blocks turned into shapes too | User (answered Claude Code, v2 step 3) |
+| 2026-12-24 | The Tiles / Freehand toggle changes every terrain tool: ground is drawn by hand, slopes, platforms and moved pieces ignore the grid, and the eraser is a round brush; holding Mod snaps to tiles for one drag | User (answered Claude Code, v2 step 3) |
+| 2026-12-24 | The polygon-clipping library (MIT, with two small helper packages) does the cutting and trimming of shapes, which is easy to get subtly wrong by hand; it is used from one module only | User (accepted Claude Code's plan, v2 step 3) |
+| 2026-12-24 | Shift+G switches Tiles / Freehand inside a level, in place of Guide only / Snap, which had almost no effect there; the map keeps its own setting | User (accepted Claude Code's plan, v2 step 3) |
+| 2026-12-24 | The eraser cuts slopes and shapes instead of removing them whole, and detaching part of a room cuts them at the join like blocks (replaces the rules from v2 steps 2 and 2b) | User (accepted Claude Code's plan, v2 step 3) |
+| 2026-12-24 | Shapes gain rounded points and holes and the file format moves to schema 8; both are optional, so older worlds open unchanged | Claude Code, v2 step 3 |
+| 2026-12-24 | A rounded point curves the edges on both sides of it, following an arc; a flat edge runs on smoothly into a round end, and rounding one corner of a long wall does not bow the whole wall | Claude Code, v2 step 3 |
+| 2026-12-24 | Hand-drawn lines are tidied by how they look on screen (to within 2 px), so zooming in gives finer shapes; clear corners stay sharp and long straight runs stay straight | Claude Code, v2 step 3 |
+| 2026-12-24 | A stroke that crosses itself is filled without the crossing, and the parts that then only meet at a point become separate pieces, because one shape cannot touch itself | Claude Code, v2 step 3 |
+| 2026-12-24 | The toggle and the eraser size are not saved with the world and are not undo steps, because they change how you draw and not what is drawn; each visit starts on Tiles with a 2-tile eraser | Claude Code, v2 step 3 |
+| 2026-12-24 | The round eraser is 0.5 to 8 tiles wide, set at the top of the level; a block it cuts becomes a shape, because a block can only have square edges | Claude Code, v2 step 3 |
+| 2026-12-24 | While dragging, nothing hand-drawn is added until the pointer is let go: only the line and a faint fill show, so long strokes stay quick | Claude Code, v2 step 3 |
+| 2026-12-24 | Rounded points are drawn as circles and sharp ones as squares, so they can be told apart without selecting them | Claude Code, v2 step 3 |
+| 2026-12-24 | If a cut cannot be worked out, the piece is left as it was and a notice says so; ground is never lost | Claude Code, v2 step 3 |
+| 2026-12-24 | The Block tool is now called Ground, since it draws both blocks and freehand shapes; its key stays B | Claude Code, v2 step 3 |
+| 2026-12-24 | The world map will show each room's level (its terrain), as its own small step 3b straight after step 3: it gives an overview of the whole world, and the neighbour view in step 7 can reuse it. This changes the design document's rule that only the open level is drawn | User (accepted Claude Code's recommendation, v2 step 3b) |
 
 ## Open questions
 

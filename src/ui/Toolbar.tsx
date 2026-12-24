@@ -21,7 +21,7 @@ const TOOLS = [
 
 const LEVEL_TOOLS = [
   { id: 'select', label: 'Select', glyph: TOOLS[0].glyph, action: 'tool.select' },
-  { id: 'block', label: 'Block', glyph: 'M4 10h16v10H4zM12 10v10M4 15h16', action: 'tool.block' },
+  { id: 'block', label: 'Ground', glyph: 'M4 10h16v10H4zM12 10v10M4 15h16', action: 'tool.block' },
   { id: 'slope', label: 'Slope', glyph: 'M4 19h16V6z', action: 'tool.slope' },
   { id: 'platform', label: 'Platform', glyph: 'M3 10h18M6 14v1M12 14v1M18 14v1', action: 'tool.platform' },
   { id: 'eraser', label: 'Eraser', glyph: 'M9 19l-5-5 9-9 7 7-7 7zM8.5 9.5l7 7M9 19h11', action: 'tool.eraser' },

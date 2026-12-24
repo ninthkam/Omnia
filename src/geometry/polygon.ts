@@ -4,7 +4,7 @@ import { EPS } from './rectRegion';
 /** Plain helpers for shapes given as a ring of points (the last joins the first). */
 
 /** Twice the area, positive when the points run clockwise on screen (y down). */
-function twiceArea(points: readonly Vec[]): number {
+export function twiceArea(points: readonly Vec[]): number {
   let sum = 0;
   points.forEach((a, i) => {
     const b = points[(i + 1) % points.length]!;
@@ -15,15 +15,6 @@ function twiceArea(points: readonly Vec[]): number {
 
 export function polygonArea(points: readonly Vec[]): number {
   return Math.abs(twiceArea(points)) / 2;
-}
-
-const turned = new WeakMap<readonly Vec[], readonly Vec[]>();
-
-/** The same ring running clockwise. Moving a point can turn a shape inside out, so files may hold either. */
-export function clockwise(points: readonly Vec[]): readonly Vec[] {
-  let out = turned.get(points);
-  if (!out) turned.set(points, (out = twiceArea(points) < 0 ? [...points].reverse() : points));
-  return out;
 }
 
 /** The balance point. */
@@ -52,21 +43,44 @@ export function polygonContains(points: readonly Vec[], p: Vec): boolean {
   return inside;
 }
 
-/** Whether the ring is a proper shape: some area, and no edge that crosses, touches or folds back on another. */
+/** Whether a point is in an area given as its outside ring and holes. */
+export function areaContains(rings: readonly (readonly Vec[])[], p: Vec): boolean {
+  return rings.length > 0 && polygonContains(rings[0]!, p) && !rings.slice(1).some((h) => polygonContains(h, p));
+}
+
+/** Whether one ring is a proper shape. */
 export function isSimplePolygon(points: readonly Vec[]): boolean {
-  const n = points.length;
-  if (n < 3 || polygonArea(points) <= EPS) return false;
-  for (let i = 0; i < n; i++) {
-    const a = points[i]!;
-    const b = points[(i + 1) % n]!;
-    const c = points[(i + 2) % n]!;
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (length <= EPS) return false;
-    // The next edge must not run back over this one.
-    if (Math.abs(sideOf(a, b, c)) <= EPS && (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0) return false;
-    for (let j = i + 2; j < n; j++) {
-      if (i === 0 && j === n - 1) continue; // neighbours, round the end
-      if (touches(a, b, points[j]!, points[(j + 1) % n]!)) return false;
+  return isProperArea([points]);
+}
+
+/**
+ * Whether an outside ring and its holes are a proper shape: some area, no
+ * edge that crosses, touches or folds back on another, and holes inside.
+ */
+export function isProperArea(rings: readonly (readonly Vec[])[]): boolean {
+  const edges: { a: Vec; b: Vec; ring: number; i: number; n: number; left: number; right: number }[] = [];
+  for (const [ring, points] of rings.entries()) {
+    const n = points.length;
+    if (n < 3 || polygonArea(points) <= EPS) return false;
+    if (ring > 0 && !polygonContains(rings[0]!, points[0]!)) return false;
+    for (let i = 0; i < n; i++) {
+      const a = points[i]!;
+      const b = points[(i + 1) % n]!;
+      const c = points[(i + 2) % n]!;
+      if (Math.hypot(b.x - a.x, b.y - a.y) <= EPS) return false;
+      // The next edge must not run back over this one.
+      if (Math.abs(sideOf(a, b, c)) <= EPS && (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0) return false;
+      edges.push({ a, b, ring, i, n, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x) });
+    }
+  }
+  // From left to right, so each edge only meets the ones beside it.
+  edges.sort((p, q) => p.left - q.left);
+  for (let k = 0; k < edges.length; k++) {
+    const p = edges[k]!;
+    for (let m = k + 1; m < edges.length && edges[m]!.left <= p.right + EPS; m++) {
+      const q = edges[m]!;
+      const neighbours = p.ring === q.ring && ((p.i + 1) % p.n === q.i || (q.i + 1) % q.n === p.i);
+      if (!neighbours && touches(p.a, p.b, q.a, q.b)) return false;
     }
   }
   return true;

@@ -31,7 +31,7 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
   const { grid, scale } = editor.displayDoc.settings;
   const division = { 1: 'full cell', 2: '½ cell', 4: '¼ cell' }[grid.snapDivision];
   const level = editor.levelRoomId === null ? null : (editor.index.room(editor.levelRoomId) ?? null);
-  const flipped = (grid.mode === 'snap') !== snapActive;
+  const flipped = (level ? !editor.freehand : grid.mode === 'snap') !== snapActive;
   const mod = IS_MAC ? '⌘' : 'Ctrl';
 
   return (
@@ -48,7 +48,7 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
           : '—'}
       </span>
       <span data-testid="snap" class={snapActive ? 'accent' : ''}>
-        {snapActive ? `Snap: ${level ? 'tile' : division}` : 'Guide only'}
+        {snapActive ? `Snap: ${level ? 'tile' : division}` : level ? 'Freehand' : 'Guide only'}
         {flipped ? ` (${mod} held)` : ''}
       </span>
       {!level && selected > 0 && <span data-testid="selected">{selectionText(editor)}</span>}

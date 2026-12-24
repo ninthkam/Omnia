@@ -19,6 +19,7 @@
     "shots": "playwright test --project=shots"
   },
   "dependencies": {
+    "polygon-clipping": "^0.15.7",
     "preact": "^11.2.0"
   },
   "devDependencies": {

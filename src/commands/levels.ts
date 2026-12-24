@@ -55,8 +55,14 @@ export function flipShapes(doc: Project, sheetId: string, roomId: string, ids: R
   return editSome(doc, sheetId, roomId, 'Flip', (e) => (ids.has(e.id) && isShape(e) ? flipShape(e) : e));
 }
 
-export function eraseTerrain(doc: Project, sheetId: string, roomId: string, cuts: readonly Rect[]): Command | null {
-  return edit(doc, sheetId, roomId, 'Erase', (elements) => eraseElements(elements, cuts));
+/** Cuts boxes out of the terrain. Pieces that could not be cut are left whole and named in `failed`. */
+export function eraseTerrain(doc: Project, sheetId: string, roomId: string, cuts: readonly Rect[], failed?: Set<string>): Command | null {
+  return edit(doc, sheetId, roomId, 'Erase', (elements) => eraseElements(elements, cuts, failed));
+}
+
+/** Replaces everything in a level, as worked out by a longer gesture. Nothing happens if it is the same list. */
+export function setElements(doc: Project, sheetId: string, roomId: string, next: readonly LevelElement[], label: string): Command | null {
+  return edit(doc, sheetId, roomId, label, () => next);
 }
 
 /** Ids of everything in a level that is partly or wholly outside its room. */

@@ -24,7 +24,10 @@ import { EraserTool } from '../tools/level/eraserTool';
 import { LevelSelectTool } from '../tools/level/levelSelectTool';
 import { PlatformTool } from '../tools/level/platformTool';
 import { SlopeTool } from '../tools/level/slopeTool';
-import { boxOf, snapCorner, tileAt, toWorldRect } from '../tools/level/tiles';
+import { boxOf, drawsFree, snapCorner, tileAt, toWorldRect } from '../tools/level/tiles';
+import { EitherTool } from '../tools/level/eitherTool';
+import { PencilTool } from '../tools/level/pencilTool';
+import { RoundEraserTool } from '../tools/level/roundEraserTool';
 import type { DoorGhost } from '../render/doors';
 import { SelectTool } from '../tools/selectTool';
 import type { HandleTarget, LevelFrame, LevelToolId, MapToolId, SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
@@ -65,10 +68,10 @@ export class CanvasView implements ToolHost {
   };
   private levelTools: Record<LevelToolId, Tool> = {
     select: new LevelSelectTool(),
-    block: new BlockTool(),
+    block: new EitherTool('block', new BlockTool(), new PencilTool()),
     slope: new SlopeTool(),
     platform: new PlatformTool(),
-    eraser: new EraserTool(),
+    eraser: new EitherTool('eraser', new EraserTool(), new RoundEraserTool()),
   };
   /** The tool to go back to on the map while a level is open. */
   private mapTool: MapToolId = 'select';
@@ -90,6 +93,7 @@ export class CanvasView implements ToolHost {
   private blocked: ReadonlySet<string> = new Set();
   private guides: { lines: Guide[]; gaps: Gap[] } | null = null;
   private marquee: Rect | null = null;
+  private ink: readonly Vec[] | null = null;
   private doorGhost: DoorGhost | null = null;
   private iconGhost: IconGhost | null = null;
   private measureFor: { font: string; fn: MeasureText } | null = null;
@@ -168,10 +172,9 @@ export class CanvasView implements ToolHost {
   }
 
   private snapToTiles(room: Room, p: Vec, mod: boolean): Vec {
-    const { settings } = this.editor.displayDoc;
-    if (!isSnapActive(settings.grid, mod)) return p;
+    if (drawsFree(this, mod)) return p;
     const o = levelOrigin(room);
-    const tile = tileSize(settings);
+    const tile = tileSize(this.editor.displayDoc.settings);
     return { x: o.x + snapValue(p.x - o.x, tile), y: o.y + snapValue(p.y - o.y, tile) };
   }
 
@@ -273,6 +276,11 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
+  setInk(points: readonly Vec[] | null): void {
+    this.ink = points;
+    this.requestRender();
+  }
+
   worldPerPixel(): number {
     return 1 / this.camera.zoom;
   }
@@ -350,7 +358,7 @@ export class CanvasView implements ToolHost {
 
   get info(): ViewInfo {
     const grid = this.editor.displayDoc.settings.grid;
-    const snapActive = isSnapActive(grid, this.modHeld);
+    const snapActive = this.levelRoom() ? !drawsFree(this, this.modHeld) : isSnapActive(grid, this.modHeld);
     let pointer: Vec | null = null;
     if (this.pointerScreen) pointer = this.snap(screenToWorld(this.camera, this.pointerScreen), this.modHeld);
     return { camera: this.camera, pointer, snapActive, tool: this.tool.id };
@@ -491,6 +499,7 @@ export class CanvasView implements ToolHost {
     if (this.tool.active) this.tool.cancel(this);
     this.guides = null;
     this.marquee = null;
+    this.ink = null;
     this.toolPointerId = null;
     this.pan = null;
     this.updateCursor();
@@ -535,7 +544,7 @@ export class CanvasView implements ToolHost {
     const grid = doc.settings.grid;
     const measureText = this.measureText();
     const showMarker =
-      this.pointerScreen !== null && isSnapActive(grid, this.modHeld) && !this.pan && !this.spaceHeld;
+      this.pointerScreen !== null && this.info.snapActive && !this.pan && !this.spaceHeld;
     const snapMarker = showMarker ? this.snap(screenToWorld(this.camera, this.pointerScreen!), this.modHeld) : null;
     const level = this.levelRoom();
     if (level) {
@@ -557,6 +566,8 @@ export class CanvasView implements ToolHost {
         snapMarker: this.levelMarker(snapMarker),
         hoverTile: this.hoverTile(),
         marquee: this.marquee,
+        ink: this.ink,
+        eraser: this.eraserAt(),
         measure: this.measure,
         terrain: this.editor.levelIndex,
         elementSelection: this.editor.elementSelection,
@@ -606,23 +617,30 @@ export class CanvasView implements ToolHost {
   /** The points of the selected shape, for the Select tool; the dots that add one are hidden while dragging. */
   private shapePoints(): TerrainScene['shapePoints'] {
     const shape = this.tool.id === 'select' ? this.editor.selectedShape : null;
-    return shape && { points: shape.points, selected: this.editor.pointSelection, dots: !this.tool.active };
+    return shape && { shape, selected: this.editor.pointSelection, dots: !this.tool.active };
+  }
+
+  /** The round eraser under the pointer, in map units. */
+  private eraserAt(): (Vec & { radius: number }) | null {
+    const f = this.levelFrame();
+    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || this.tool.id !== 'eraser' || !drawsFree(this, this.modHeld)) return null;
+    return { ...screenToWorld(this.camera, this.pointerScreen), radius: (this.editor.eraserSize * f.tile) / 2 };
   }
 
   /** The tile under the pointer, for the tools that work on tiles. */
   private hoverTile(): Rect | null {
     const f = this.levelFrame();
-    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || (this.tool.id !== 'block' && this.tool.id !== 'eraser')) return null;
+    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || (this.tool.id !== 'block' && this.tool.id !== 'eraser') || drawsFree(this, this.modHeld)) return null;
     const t = tileAt(f, screenToWorld(this.camera, this.pointerScreen));
     return toWorldRect(f, boxOf(f, t, t));
   }
 
-  /** Slopes and platforms start at a crossing of tile lines, whatever the grid mode; Select shows the marker as on the map. */
+  /** On tiles, slopes and platforms start at a crossing of tile lines; Select shows the marker as on the map. */
   private levelMarker(marker: Vec | null): Vec | null {
     const { id } = this.tool;
     if (id === 'select') return marker;
     const f = this.levelFrame();
-    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || (id !== 'slope' && id !== 'platform')) return null;
+    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || (id !== 'slope' && id !== 'platform') || drawsFree(this, this.modHeld)) return null;
     const p = snapCorner(f, screenToWorld(this.camera, this.pointerScreen));
     return { x: p.x + f.origin.x, y: p.y + f.origin.y };
   }
@@ -759,6 +777,13 @@ export class CanvasView implements ToolHost {
     };
   }
 
+  /** Chrome hands over one move a frame; the points it passed in between keep a quick stroke round. */
+  private trail(e: PointerEvent): Vec[] {
+    const r = this.canvas.getBoundingClientRect();
+    const at = [...e.getCoalescedEvents().slice(0, -1), e];
+    return at.map((q) => screenToWorld(this.camera, { x: q.clientX - r.left, y: q.clientY - r.top }));
+  }
+
   private localPoint(e: MouseEvent): Vec {
     const r = this.canvas.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -804,7 +829,7 @@ export class CanvasView implements ToolHost {
       this.camera = panBy(this.camera, screen.x - this.pan.last.x, screen.y - this.pan.last.y);
       this.pan.last = screen;
     } else if (this.toolPointerId === e.pointerId) {
-      this.lastPointer = this.toolPointer(e);
+      this.lastPointer = { ...this.toolPointer(e), trail: this.trail(e) };
       this.tool.move(this.lastPointer, this);
     } else {
       this.updateCursor();

@@ -29,6 +29,8 @@ each one stands for files people already have on disk.
   (one with an unknown field) and a platform.
 - `v7-shapes.omnia.json`: schema version 7 (editable shapes): the same terrain with
   the slopes as shapes, plus a five-point hill with an unknown field.
+- `v8-freehand.omnia.json`: schema version 8 (v2 step 3): the v7 shapes sample plus a
+  shape with rounded points (one with an unknown field) and one with a hole.
 - `v1-unknown-fields.omnia.json`: version 1 with extra fields at every level,
   including a part of a shape type this build does not know. All of them must
   survive opening, editing and saving.

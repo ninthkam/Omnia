@@ -112,13 +112,20 @@ export interface BlockElement extends LevelElement {
   rects: Rect[];
 }
 
+/** A point of a shape. Edges run straight to a sharp point and curve through a rounded (`smooth`) one. */
+export interface ShapePoint extends Vec {
+  smooth?: boolean;
+}
+
 /**
  * Solid ground of any shape: a ring of points, in either direction, the last
- * joined to the first. Slopes are shapes with three points.
+ * joined to the first, and rings for the holes in it. Slopes are shapes with
+ * three sharp points.
  */
 export interface ShapeElement extends LevelElement {
   type: 'shape';
-  points: Vec[];
+  points: ShapePoint[];
+  holes?: ShapePoint[][];
 }
 
 /** A thin platform to jump up through. `y` is the surface you stand on. */

@@ -1,26 +1,31 @@
 import { EPS } from '../../geometry/rectRegion';
 import { newId } from '../../model/ids';
-import type { PlatformElement } from '../../model/types';
-import type { LevelFrame, ToolPointer } from '../tool';
+import type { PlatformElement, Vec } from '../../model/types';
+import type { LevelFrame, ToolHost, ToolPointer } from '../tool';
 import { DrawTool } from './drawTool';
-import { boxOf, localBounds, snapCorner, tileAt, type Tile } from './tiles';
+import { boxOf, drawsFree, localBounds, placePoint, tileAt, type Tile } from './tiles';
 
-type Gesture = { id: string; start: Tile; y: number };
+type Gesture = { id: string; tile: Tile; point: Vec };
 
-/** Platform tool: drag sideways for a thin platform along the nearest tile line. */
+/** Platform tool: drag sideways for a thin platform along the nearest tile line, or by hand from point to point. */
 export class PlatformTool extends DrawTool<Gesture> {
   readonly id = 'platform' as const;
   protected readonly label = 'Draw platform';
 
-  protected begin(p: ToolPointer, f: LevelFrame): Gesture {
-    return { id: newId(), start: tileAt(f, p.world), y: snapCorner(f, p.world).y };
+  protected begin(p: ToolPointer, f: LevelFrame, host: ToolHost): Gesture {
+    return { id: newId(), tile: tileAt(f, p.world), point: placePoint(f, p.world, drawsFree(host, p.mod)) };
   }
 
-  protected shape(g: Gesture, p: ToolPointer, f: LevelFrame): PlatformElement | null {
-    const r = boxOf(f, g.start, tileAt(f, p.world));
+  protected shape(g: Gesture, p: ToolPointer, f: LevelFrame, host: ToolHost): PlatformElement | null {
     const b = localBounds(f);
-    const x = Math.max(r.x, b.x);
-    const width = Math.min(r.x + r.width, b.x + b.width) - x;
-    return width > EPS ? { id: g.id, type: 'platform', x, y: g.y, width } : null;
+    let [from, to] = [0, 0];
+    if (drawsFree(host, p.mod)) {
+      const at = placePoint(f, p.world, true);
+      [from, to] = [Math.min(g.point.x, at.x), Math.max(g.point.x, at.x)];
+    } else {
+      const r = boxOf(f, g.tile, tileAt(f, p.world));
+      [from, to] = [Math.max(r.x, b.x), Math.min(r.x + r.width, b.x + b.width)];
+    }
+    return to - from > EPS ? { id: g.id, type: 'platform', x: from, y: g.point.y, width: to - from } : null;
   }
 }

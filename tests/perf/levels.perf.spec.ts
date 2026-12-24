@@ -174,3 +174,39 @@ test('a level with 4,000 pieces: dragging a point of a 200-point shape is smooth
   expect(moved).toBe(true);
   check(r);
 });
+
+test('a level with 4,000 pieces, 1,000 of them curved: panning, drawing by hand and the round eraser are smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    // Every slope becomes a rounded boulder of eight points.
+    const boulder = (e: any) => {
+      const [c, r] = [e.points[1], 11];
+      return { ...e, points: Array.from({ length: 8 }, (_, i) => ({ x: c.x + 12 + Math.cos((i / 8) * 2 * Math.PI) * r * (i % 2 ? 1 : 0.8), y: c.y - 8 + Math.sin((i / 8) * 2 * Math.PI) * r, smooth: true })) };
+    };
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: r.level.elements.map((e: any) => (e.type === 'shape' ? boulder(e) : e)) } } : r));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    editor.freehand = true;
+    view.setTool('block');
+  });
+  await settle(page);
+  const run = async (name: string, go: () => Promise<unknown>) => {
+    await startFrames(page);
+    await go();
+    const r = await stopFrames(page);
+    report(name, r);
+    return r;
+  };
+  const results = [await run('curved, pan', () => wheelFrames(page, 'pan')), await run('curved, draw by hand', () => strokeFrames(page, false))];
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    view.setTool('eraser');
+    editor.eraserSize = 8;
+  });
+  results.push(await run('curved, round eraser', () => strokeFrames(page, false)));
+  results.forEach(check);
+});

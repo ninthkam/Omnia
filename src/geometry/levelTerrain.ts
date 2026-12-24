@@ -1,11 +1,13 @@
 import { newId } from '../model/ids';
 import { levelOrigin } from '../model/levels';
 import { partBounds } from '../model/rooms';
-import { elementBounds, elementCentre, isBlock, isPlatform, isShape } from '../model/terrain';
-import type { BlockElement, Level, LevelElement, Part, PlatformElement, Rect, Room, Vec } from '../model/types';
+import { allPoints, elementBounds, elementCentre, isBlock, isPlatform, isShape } from '../model/terrain';
+import type { BlockElement, Level, LevelElement, Part, PlatformElement, Rect, Room, ShapeElement, Vec } from '../model/types';
+import { shapeRings } from './curves';
+import { cutGround, trimGround } from './cutShapes';
 import { fuseRects } from './outline';
 import { polygonArea } from './polygon';
-import { areaOf, combineRects, connectedRects, EPS, lineAt, lines, shareArea } from './rectRegion';
+import { areaOf, combineRects, connectedRects, cutSpan, EPS, lineAt, lines, shareArea } from './rectRegion';
 
 /** How terrain meets the room it is in, the eraser, and rooms being split. */
 
@@ -46,21 +48,36 @@ export function outsideElements(room: Room): readonly LevelElement[] {
   return out;
 }
 
+/** Curves are tidied to within a hair of where they were cut, so they may pass a wall by this much (map units). */
+const CURVE_SLACK = 0.25;
+
 /** Whether an element lies wholly in an area (given as boxes that do not overlap). */
-function coveredBy(e: LevelElement, area: readonly Rect[]): boolean {
+export function coveredBy(e: LevelElement, area: readonly Rect[]): boolean {
   const slack = (b: Rect) => EPS * (b.width + b.height + 1);
   const b = elementBounds(e);
   if (!b) return true;
   if (area.some((r) => b.x >= r.x - EPS && b.y >= r.y - EPS && b.x + b.width <= r.x + r.width + EPS && b.y + b.height <= r.y + r.height + EPS)) return true;
   if (isBlock(e)) return areaOf(combineRects(e.rects, { within: area })) >= areaOf(e.rects) - slack(b);
-  if (isShape(e)) return area.reduce((sum, r) => sum + sharedArea(e.points, r), 0) >= polygonArea(e.points) - slack(b);
+  if (isShape(e)) {
+    const curved = allPoints(e).some((p) => p.smooth);
+    const grown = (r: Rect) => ({ x: r.x - CURVE_SLACK, y: r.y - CURVE_SLACK, width: r.width + CURVE_SLACK * 2, height: r.height + CURVE_SLACK * 2 });
+    const room = curved ? combineRects(area.map(grown)) : area;
+    const rings = shapeRings(e);
+    const size = rings.reduce((sum, ring, i) => sum + (i === 0 ? 1 : -1) * polygonArea(ring), 0);
+    return room.reduce((sum, r) => sum + sharedArea(rings, r), 0) >= size - slack(b);
+  }
   // A platform is a line: it may run along the edge of the area.
   const spans = area.filter((r) => b.y >= r.y - EPS && b.y <= r.y + r.height + EPS).map((r) => [r.x, r.x + r.width] as const);
   return cutSpan(b.x, b.x + b.width, spans).length === 0;
 }
 
-/** Area shared by a shape and a box. (Clipping a hollow shape leaves edges that run back over each other, which add nothing.) */
-export function sharedArea(points: readonly Vec[], r: Rect): number {
+/** Area shared by a shape (its outside ring, then its holes) and a box. */
+export function sharedArea(rings: readonly (readonly Vec[])[], r: Rect): number {
+  return rings.reduce((sum, ring, i) => sum + (i === 0 ? 1 : -1) * sharedByRing(ring, r), 0);
+}
+
+/** Clipping a hollow ring leaves edges that run back over each other, which add nothing. */
+function sharedByRing(points: readonly Vec[], r: Rect): number {
   let poly = [...points];
   const sides: ((p: Vec) => number)[] = [(p) => p.x - r.x, (p) => r.x + r.width - p.x, (p) => p.y - r.y, (p) => r.y + r.height - p.y];
   for (const depth of sides) {
@@ -82,24 +99,15 @@ export function sharedArea(points: readonly Vec[], r: Rect): number {
   return Math.abs(twice) / 2;
 }
 
-/** What is left of a span after cutting others out of it. */
-function cutSpan(from: number, to: number, cuts: readonly (readonly [number, number])[]): [number, number][] {
-  let left: [number, number][] = [[from, to]];
-  for (const [a, b] of cuts) {
-    left = left.flatMap(([x0, x1]): [number, number][] => (b <= x0 + EPS || a >= x1 - EPS ? [[x0, x1]] : [[x0, a], [b, x1]]));
-    left = left.filter(([x0, x1]) => x1 - x0 > EPS);
-  }
-  return left;
-}
-
 // ------------------------------------------------------------- eraser --
 
 /**
- * Cuts boxes out of terrain. Blocks lose the tiles under them (and fall into
- * separate pieces when cut through), platforms are shortened or split, and a
- * shape (a slope, for one) that is touched goes whole. Returns the same list if nothing changed.
+ * Cuts boxes out of terrain. Blocks and shapes lose what is under them (and
+ * fall into separate pieces when cut through), and platforms are shortened or
+ * split. Returns the same list if nothing changed. A shape whose cut cannot
+ * be worked out is left as it is and named in `failed`.
  */
-export function eraseElements(elements: readonly LevelElement[], cuts: readonly Rect[]): readonly LevelElement[] {
+export function eraseElements(elements: readonly LevelElement[], cuts: readonly Rect[], failed?: Set<string>): readonly LevelElement[] {
   let changed = false;
   // Sorted from top to bottom, so each element only meets the cuts beside it.
   const sorted = [...cuts].sort((a, b) => a.y - b.y);
@@ -107,7 +115,7 @@ export function eraseElements(elements: readonly LevelElement[], cuts: readonly 
   const out = elements.flatMap((e): LevelElement[] => {
     const b = elementBounds(e);
     const near = b ? cutsNear(sorted, tallest, b) : [];
-    const next = near.length ? eraseOne(e, near) : null;
+    const next = near.length ? eraseOne(e, near, failed) : null;
     if (next === null) return [e];
     changed = true;
     return next;
@@ -133,13 +141,19 @@ function cutsNear(sorted: readonly Rect[], tallest: number, b: Rect): Rect[] {
 }
 
 /** What is left of one element, or null if it is not touched. */
-function eraseOne(e: LevelElement, cuts: readonly Rect[]): LevelElement[] | null {
+function eraseOne(e: LevelElement, cuts: readonly Rect[], failed?: Set<string>): LevelElement[] | null {
   if (isBlock(e)) {
     const hits = cuts.filter((c) => e.rects.some((r) => shareArea(r, c)));
     if (hits.length === 0) return null;
     return pieces(e, connectedRects(combineRects(e.rects, { cut: hits })).map((rects) => ({ rects })));
   }
-  if (isShape(e)) return cuts.some((c) => sharedArea(e.points, c) > EPS) ? [] : null;
+  if (isShape(e)) {
+    const hits = cuts.filter((c) => sharedArea(shapeRings(e), c) > EPS);
+    if (hits.length === 0) return null;
+    const left = cutShape(e, hits);
+    if (!left) failed?.add(e.id);
+    return left;
+  }
   if (isPlatform(e)) {
     const spans = cuts.filter((c) => e.y >= c.y - EPS && e.y < c.y + c.height - EPS).map((c) => [c.x, c.x + c.width] as const);
     const left = cutSpan(e.x, e.x + e.width, spans);
@@ -147,6 +161,16 @@ function eraseOne(e: LevelElement, cuts: readonly Rect[]): LevelElement[] | null
     return pieces(e, left.map(([a, b]): Partial<PlatformElement> => ({ x: a, width: b - a })));
   }
   return null;
+}
+
+/** The last cut made in each shape: while the eraser is dragged, most shapes it has passed are not cut further. */
+const lastCut = new WeakMap<ShapeElement, { key: string; left: ShapeElement[] | null }>();
+
+function cutShape(e: ShapeElement, cuts: readonly Rect[]): ShapeElement[] | null {
+  const key = cuts.map((c) => `${c.x},${c.y},${c.width},${c.height}`).join(' ');
+  let last = lastCut.get(e);
+  if (last?.key !== key) lastCut.set(e, (last = { key, left: cutGround(e, cuts) }));
+  return last.left;
 }
 
 const rings = new WeakMap<BlockElement, Vec[][]>();
@@ -184,8 +208,8 @@ function pieces<T extends LevelElement>(e: T, shapes: Partial<T>[]): T[] {
 /**
  * Divides a level when some of its room's parts become a room of their own.
  * Everything stays where it is and goes to the room now holding that spot:
- * blocks are cut at the join, other elements go whole by their middle. What
- * is outside both stays with the original room.
+ * blocks and shapes are cut at the join, other elements go whole by their
+ * middle. What is outside both stays with the original room.
  */
 export function splitLevel(level: Level, moving: readonly Part[]): { stays: LevelElement[]; moves: LevelElement[] } {
   const area = roomRects(moving, level);
@@ -202,6 +226,17 @@ export function splitLevel(level: Level, moving: readonly Part[]): { stays: Leve
         moves.push({ ...e, id: newId(), rects: there } as LevelElement);
       }
       continue;
+    }
+    if (isShape(e)) {
+      const there = trimGround(e, area);
+      const here = there?.length ? cutGround(e, area) : there && [e];
+      // If the cut cannot be worked out, the shape goes whole.
+      if (there && here) {
+        const split = there.length > 0 && here.length > 0;
+        stays.push(...(split ? here : there.length ? [] : [e]));
+        moves.push(...(split ? there.map((p) => ({ ...p, id: newId() })) : there.length ? [e] : []));
+        continue;
+      }
     }
     const c = elementCentre(e);
     const goes = c !== null && area.some((r) => c.x >= r.x && c.x <= r.x + r.width && c.y >= r.y && c.y <= r.y + r.height);

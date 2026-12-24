@@ -11,7 +11,7 @@ import { drawGlyph, drawIconLabel, fontAt, iconColor } from './items';
 import { newPath } from './paths';
 import { drawGrid, drawMarquee, drawSnapMarker, intersect, type RenderResult } from './renderer';
 import { addOutline, drawMeasure, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
-import { drawHoverTile, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
+import { drawEraser, drawHoverTile, drawInk, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
 
 /**
  * Draws one open level: the room's outline as its walls, with real gaps at
@@ -38,6 +38,10 @@ export interface LevelScene {
   /** The tile a tile tool would act on. */
   hoverTile: Rect | null;
   marquee: Rect | null;
+  /** The line being drawn by hand, in map units. */
+  ink: readonly Vec[] | null;
+  /** The round eraser under the pointer, in map units. */
+  eraser: (Vec & { radius: number }) | null;
   measure: { rect: Rect; text: string } | null;
 }
 
@@ -125,6 +129,8 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   for (const o of shown) drawOpeningLabel(ctx, s, o);
   drawTerrainSelection(ctx, s);
   if (s.hoverTile) drawHoverTile(ctx, s, s.hoverTile);
+  if (s.ink) drawInk(ctx, s, s.ink, color);
+  if (s.eraser) drawEraser(ctx, s, s.eraser);
   if (s.marquee) drawMarquee(ctx, s, s.marquee);
   if (s.measure) drawMeasure(ctx, s.measure.rect, s.measure.text, s);
   if (s.snapMarker) drawSnapMarker(ctx, s, s.snapMarker);
