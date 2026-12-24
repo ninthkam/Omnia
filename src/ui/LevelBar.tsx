@@ -1,8 +1,10 @@
 import type { Editor } from '../editor/editor';
+import type { PrefsStore } from '../editor/prefs';
 import { roomBounds } from '../model/rooms';
 import { tileSize } from '../model/levels';
 import type { CanvasView } from '../view/canvasView';
 import { Segmented } from './fields';
+import { PresetsToggle } from './PresetsDrawer';
 import { useSubscribe } from './useSubscribe';
 
 /** "24 × 16 tiles": the size of a room's level. */
@@ -36,9 +38,9 @@ export function DrawModeToggle(props: { editor: Editor; testId: string; onPick?:
   );
 }
 
-/** The bar over an open level: back to the map, which room this is, its size, and how you draw. */
-export function LevelBar(props: { editor: Editor; view: CanvasView | null; roomId: string }) {
-  const { editor, view, roomId } = props;
+/** The bar over an open level: back to the map, which room this is, its size, how you draw, and the presets. */
+export function LevelBar(props: { editor: Editor; prefs: PrefsStore; view: CanvasView | null; roomId: string }) {
+  const { editor, prefs, view, roomId } = props;
   useSubscribe(editor);
   const room = editor.index.room(roomId);
   if (!room) return null;
@@ -62,6 +64,7 @@ export function LevelBar(props: { editor: Editor; view: CanvasView | null; roomI
         {levelSizeText(editor, roomId)}
       </span>
       <DrawModeToggle editor={editor} testId="draw-mode" onPick={() => view?.canvas.focus()} />
+      <PresetsToggle editor={editor} prefs={prefs} class="btn" />
     </div>
   );
 }

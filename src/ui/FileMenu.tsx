@@ -88,7 +88,7 @@ export function FileMenu(props: { editor: Editor; session: ProjectSession }) {
             { label: 'Recover…', testId: 'file-recover', onClick: () => setRecover(true) },
             'separator',
             { label: 'Import presets…', testId: 'file-import-presets', onClick: () => void importLibrary(editor) },
-            { label: 'Export presets…', testId: 'file-export-presets', disabled: editor.doc.presets.length === 0, onClick: () => void exportLibrary(editor) },
+            { label: 'Export presets…', testId: 'file-export-presets', disabled: editor.doc.presets.length + editor.doc.levelPresets.length === 0, onClick: () => void exportLibrary(editor) },
           ]}
         />
       )}

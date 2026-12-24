@@ -520,6 +520,16 @@ export interface Preset {
   requirements: Requirement[];
 }
 
+/** Pieces of a level saved to place again in any level: a jump puzzle, a trap. */
+export interface LevelPreset {
+  id: Id;
+  name: string;
+  /** Measured from the preset's own first tile. */
+  elements: LevelElement[];
+  /** The keys and abilities its items give and ask for. */
+  requirements: Requirement[];
+}
+
 // ------------------------------------------------------------------ sheets --
 
 export interface Layer {
@@ -578,6 +588,7 @@ export interface Project {
   settings: ProjectSettings;
   requirements: Requirement[];
   presets: Preset[];
+  levelPresets: LevelPreset[];
   /** Pictures that trace photos in levels show. */
   pictures: Picture[];
   sheets: Sheet[];

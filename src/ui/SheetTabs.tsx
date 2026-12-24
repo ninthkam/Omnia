@@ -5,6 +5,7 @@ import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import { InlineName } from './InlineName';
 import { Menu } from './Menu';
+import { PresetsToggle } from './PresetsDrawer';
 import { useSubscribe } from './useSubscribe';
 
 /**
@@ -15,12 +16,10 @@ import { useSubscribe } from './useSubscribe';
 export function SheetTabs(props: { editor: Editor; prefs: PrefsStore }) {
   const { editor, prefs } = props;
   useSubscribe(editor);
-  useSubscribe(prefs);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const doc = editor.displayDoc;
-  const presetsOpen = prefs.get().presetsOpen;
 
   const rename = (id: string, name: string | null) => {
     setRenaming(null);
@@ -94,16 +93,7 @@ export function SheetTabs(props: { editor: Editor; prefs: PrefsStore }) {
         +
       </button>
       <div class="grow" />
-      <button
-        type="button"
-        class={`presets-toggle ${presetsOpen ? 'on' : ''}`}
-        data-testid="presets-toggle"
-        aria-pressed={presetsOpen}
-        title={presetsOpen ? 'Hide presets' : 'Show presets'}
-        onClick={() => prefs.set({ presetsOpen: !presetsOpen })}
-      >
-        Presets{doc.presets.length ? ` (${doc.presets.length})` : ''}
-      </button>
+      <PresetsToggle editor={editor} prefs={prefs} class="presets-toggle" />
       {menu && (
         <Menu
           x={menu.x}

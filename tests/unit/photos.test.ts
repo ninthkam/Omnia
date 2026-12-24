@@ -204,9 +204,9 @@ describe('files', () => {
     expect(parseProject(serializeProject(editor.doc))).toEqual(editor.doc);
   });
 
-  it('a version 13 world gains only a place for pictures, and a version 14 one opens as it is', () => {
+  it('a version 13 world gains only places for pictures and level presets, and a version 14 one the latter', () => {
     expect(JSON.parse(JSON.stringify(parseProject(file('v13-zones'))))).toEqual(upgraded(file('v13-zones')));
-    expect(JSON.parse(serializeProject(parseProject(file('v14-photos'))))).toEqual(JSON.parse(file('v14-photos')));
+    expect(JSON.parse(serializeProject(parseProject(file('v14-photos'))))).toEqual(upgraded(file('v14-photos')));
   });
 
   it('unknown fields survive edits, and a picture that is not well formed is dropped', () => {

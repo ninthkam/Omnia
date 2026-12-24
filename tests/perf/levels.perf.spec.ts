@@ -623,3 +623,55 @@ test('a level with 4,000 pieces and three trace photos: pan, zoom, move a photo 
   console.log(`saving the stress world with 3 photos: ${ms.toFixed(1)} ms of writing`);
   expect(ms).toBeLessThan(120);
 });
+
+/** A 300-piece preset held over a full level: its pieces are drawn anew at every step of the drag. */
+test('a level with 4,000 pieces: drag a preset of 300 pieces in smoothly', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await page.evaluate(() => {
+    const { editor, prefs } = (window as any).__omnia;
+    const t = 8;
+    const elements = Array.from({ length: 300 }, (_, i) => {
+      const [x, y] = [(i % 20) * 3 * t, Math.floor(i / 20) * 3 * t];
+      if (i % 3 === 0) return { id: `q${i}`, type: 'platform', x, y, width: 2 * t };
+      if (i % 3 === 1) return { id: `q${i}`, type: 'shape', points: [{ x: x + 2 * t, y: y + 2 * t }, { x, y: y + 2 * t }, { x: x + 2 * t, y }] };
+      return { id: `q${i}`, type: 'block', rects: [{ x, y, width: 2 * t, height: t }] };
+    });
+    const { doc, levelRoomId } = editor;
+    editor.replaceDocument({ ...doc, levelPresets: [{ id: 'big', name: 'Big', elements, requirements: [] }] });
+    editor.openLevel(levelRoomId);
+    prefs.set({ presetsOpen: true });
+  });
+  await page.getByTestId('preset-card').waitFor();
+  await settle(page);
+  const count = () => page.evaluate(() => (window as any).__omnia.editor.levelContents.length as number);
+  const was = await count();
+  await startFrames(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const card = document.querySelector('[data-testid=preset-card]')!;
+        const b = card.getBoundingClientRect();
+        const r = (window as any).__omnia.view.canvas.getBoundingClientRect();
+        const send = (target: EventTarget, type: string, clientX: number, clientY: number) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, buttons: 1, clientX, clientY }));
+        send(card, 'pointerdown', b.left + 20, b.top + 20);
+        let i = 0;
+        const step = () => {
+          const a = (i / 90) * Math.PI * 2;
+          const [x, y] = [r.left + r.width * (0.5 + Math.cos(a) * 0.3), r.top + r.height * (0.5 + Math.sin(a) * 0.3)];
+          if (i++ < 90) {
+            send(window, 'pointermove', x, y);
+            requestAnimationFrame(step);
+          } else {
+            send(window, 'pointerup', x, y);
+            requestAnimationFrame(() => resolve());
+          }
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+  const r = await stopFrames(page);
+  report('drag a 300-piece preset', r);
+  expect(await count()).toBe(was + 300);
+  check(r);
+});

@@ -70,6 +70,7 @@ export function createProject(name = 'Untitled world'): Project {
     settings: { ...DEFAULT_SETTINGS, grid: { ...DEFAULT_GRID }, scale: { ...DEFAULT_SCALE } },
     requirements: [],
     presets: [],
+    levelPresets: [],
     pictures: [],
     sheets: [createSheet()],
   };

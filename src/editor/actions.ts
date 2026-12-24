@@ -12,6 +12,7 @@ import { doorsOfRooms, itemsToCopy, wholeGroups } from './copies';
 import type { Editor } from './editor';
 import { runLevelAction } from './levelActions';
 import { placeCopies } from './paste';
+import { saveLevelPreset } from './levelPresets';
 import { presetNaming, savePresetFromSelection } from './presets';
 
 const NUDGE: Record<string, [number, number]> = {
@@ -104,7 +105,7 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       return; // handled by main.tsx, which opens the Export dialog
     case 'preset.save':
       if (busy) return;
-      if (savePresetFromSelection(editor)) view?.prefs.set({ presetsOpen: true });
+      if (editor.levelRoomId !== null ? saveLevelPreset(editor) : savePresetFromSelection(editor)) view?.prefs.set({ presetsOpen: true });
       return;
     case 'door.type1':
     case 'door.type2':

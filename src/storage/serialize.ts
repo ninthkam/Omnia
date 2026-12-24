@@ -2,8 +2,8 @@ import { deepFreeze } from '../model/freeze';
 import { withoutUnusedPictures } from '../model/photos';
 import { DEFAULT_SCREEN_FRAME, DEFAULT_SETTINGS, createSheet } from '../model/project';
 import { FILE_FORMAT } from '../model/schema';
-import type { Project } from '../model/types';
-import { doorDefaults, iconDefaults, migrate, noteDefaults, presetDefaults, ProjectFileError, roomDefaults, type RawProject } from './migrate';
+import type { LevelPreset, Project } from '../model/types';
+import { doorDefaults, iconDefaults, levelPresetDefaults, migrate, noteDefaults, presetDefaults, ProjectFileError, roomDefaults, type RawProject } from './migrate';
 
 /** Writes a project as human-readable JSON. */
 export function serializeProject(doc: Project): string {
@@ -63,9 +63,16 @@ function normalize(raw: RawProject): Project {
     presets: Array.isArray(raw.presets)
       ? raw.presets.map((p) => (isObject(p) ? presetDefaults({ ...p, id: typeof p.id === 'string' ? p.id : crypto.randomUUID() }) : p))
       : [],
+    levelPresets: readLevelPresets(raw.levelPresets),
     pictures: Array.isArray(raw.pictures) ? raw.pictures.filter((p) => isObject(p) && typeof p.id === 'string' && typeof p.data === 'string') : [],
     sheets,
   } as unknown as Project;
+}
+
+/** Level presets from a world or library file. */
+export function readLevelPresets(list: unknown): LevelPreset[] {
+  if (!Array.isArray(list)) return [];
+  return list.filter(isObject).map((p) => levelPresetDefaults({ ...p, id: typeof p.id === 'string' ? p.id : crypto.randomUUID(), name: typeof p.name === 'string' ? p.name : 'Preset' }) as unknown as LevelPreset);
 }
 
 export function isObject(v: unknown): v is RawProject {

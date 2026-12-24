@@ -262,8 +262,7 @@ export function flipSelected(editor: Editor): void {
  */
 export function placeTerrain(editor: Editor, source: readonly LevelElement[], step: number, label: string, pictures: readonly Picture[] = []): boolean {
   const room = openRoom(editor);
-  // Routes and jumps may run out of the room, so only where they start is kept inside, and camera zones and photos may be larger than it.
-  const bounds = unionRects(source.map((e) => (isMarkup(e) ? { ...markupStart(e), width: 0, height: 0 } : isZone(e) || isTrace(e) ? { ...elementCentre(e)!, width: 0, height: 0 } : elementBounds(e, playerHeight(editor.doc.settings)))).filter((b): b is Rect => b !== null));
+  const bounds = anchorBounds(source, playerHeight(editor.doc.settings));
   const box = room && roomBounds(room);
   if (!room || !bounds || !box) return false;
   const tile = tileSize(editor.doc.settings);
@@ -276,10 +275,16 @@ export function placeTerrain(editor: Editor, source: readonly LevelElement[], st
   return true;
 }
 
-/** Moves a span by whole tiles until it is inside another, or starts with it if it is too long. */
-function fitInside(at: number, size: number, from: number, length: number, tile: number): number {
+/** What of some copies is kept inside a room. Routes and jumps may run out of it, so only where they start is, and camera zones and photos may be larger than it. */
+export function anchorBounds(source: readonly LevelElement[], player: number): Rect | null {
+  return unionRects(source.map((e) => (isMarkup(e) ? { ...markupStart(e), width: 0, height: 0 } : isZone(e) || isTrace(e) ? { ...elementCentre(e)!, width: 0, height: 0 } : elementBounds(e, player))).filter((b): b is Rect => b !== null));
+}
+
+/** Moves a span by whole tiles until it is inside another, or starts with it if it is too long. No further than needed if `tile` is 0. */
+export function fitInside(at: number, size: number, from: number, length: number, tile: number): number {
+  const steps = (v: number) => (tile > 0 ? Math.ceil(v / tile - EPS) * tile : v);
   const over = at + size - (from + length);
-  if (over > EPS) at -= Math.ceil(over / tile - EPS) * tile;
-  if (at < from - EPS) at += Math.ceil((from - at) / tile - EPS) * tile;
+  if (over > EPS) at -= steps(over);
+  if (at < from - EPS) at += steps(from - at);
   return at;
 }

@@ -241,19 +241,19 @@ describe('presets', () => {
     const { editor, a } = arena();
     editor.setSelection([a.id]);
     const p = { ...presetFromSelection(editor)!, futureField: 7 } as any;
-    const text = serializeLibrary([p]);
+    const text = serializeLibrary({ presets: [p], levelPresets: [] });
     expect(JSON.parse(text)).toMatchObject({ format: 'omnia-presets', schemaVersion: CURRENT_SCHEMA_VERSION });
-    const back = parseLibrary(text);
+    const back = parseLibrary(text).presets;
     expect(back).toEqual([p]);
     editor.dispatch(addPresets(editor.doc, [p]));
-    const imported = presetsToImport(editor.doc, [...back, ...back]);
+    const imported = presetsToImport(editor.doc.presets, [...back, ...back]);
     expect(imported.map((x) => x.name)).toEqual(['Arena (2)', 'Arena (3)']);
     expect(imported[0]!.id).not.toBe(p.id);
     expect(uniqueName('A', ['A', 'A (2)'])).toBe('A (3)');
     expect(() => parseLibrary('{"format":"omnia-project","schemaVersion":5}')).toThrow(/not an Omnia preset library/);
     expect(() => parseLibrary(JSON.stringify({ format: 'omnia-presets', schemaVersion: 99, presets: [] }))).toThrow(/newer version/);
     // A library entry missing fields gets them.
-    expect(parseLibrary(JSON.stringify({ format: 'omnia-presets', schemaVersion: 5, presets: [{ id: 'x', name: 'Bare' }] }))[0]).toMatchObject({ rooms: [], doors: [], requirements: [] });
+    expect(parseLibrary(JSON.stringify({ format: 'omnia-presets', schemaVersion: 5, presets: [{ id: 'x', name: 'Bare' }] })).presets[0]).toMatchObject({ rooms: [], doors: [], requirements: [] });
   });
 });
 

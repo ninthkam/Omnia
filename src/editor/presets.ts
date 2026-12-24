@@ -8,12 +8,12 @@ import { withoutPhotos } from '../model/photos';
 import { findSheet } from '../model/project';
 import { regionMap, ancestors } from '../model/regions';
 import { roomBounds, unionRects } from '../model/rooms';
-import type { Door, Icon, Note, Preset, Project, Rect, Region, Requirement, Room } from '../model/types';
+import type { Door, Icon, LevelPreset, Note, Preset, Project, Rect, Region, Requirement, Room } from '../model/types';
 import { addCopies, copyIds, makeCopies, shiftCopies, type Copies } from './copies';
 import type { Editor } from './editor';
 import { copySource } from './actions';
 import { fileNameFor, LIBRARY_FILE, openFile, saveFile } from '../storage/files';
-import { parseLibrary, serializeLibrary } from '../storage/presetLibrary';
+import { parseLibrary, serializeLibrary, type Library } from '../storage/presetLibrary';
 
 /**
  * Presets: a saved room or group, with its doors, icons and notes, ready to
@@ -29,11 +29,29 @@ export function addPresets(doc: Project, presets: Preset[], label = presets.leng
   return patchCommand(label, presetsLens, doc, { presets: [...doc.presets, ...presets] });
 }
 
+export function addLevelPresets(doc: Project, presets: LevelPreset[]): Command | null {
+  if (presets.length === 0) return null;
+  return patchCommand('Save preset', presetsLens, doc, { levelPresets: [...doc.levelPresets, ...presets] });
+}
+
+/** Adds everything from a library file, as one undo step. */
+export function addLibrary(doc: Project, { presets, levelPresets }: Library): Command | null {
+  const count = presets.length + levelPresets.length;
+  if (count === 0) return null;
+  return patchCommand(count === 1 ? 'Import preset' : 'Import presets', presetsLens, doc, {
+    ...(presets.length > 0 && { presets: [...doc.presets, ...presets] }),
+    ...(levelPresets.length > 0 && { levelPresets: [...doc.levelPresets, ...levelPresets] }),
+  });
+}
+
 export function renamePreset(doc: Project, id: string, name: string): Command | null {
-  return patchCommand('Rename preset', presetsLens, doc, { presets: doc.presets.map((p) => (p.id === id ? { ...p, name } : p)) });
+  const named = <T extends { id: string }>(list: readonly T[]) => list.map((p) => (p.id === id ? { ...p, name } : p));
+  if (doc.levelPresets.some((p) => p.id === id)) return patchCommand('Rename preset', presetsLens, doc, { levelPresets: named(doc.levelPresets) });
+  return patchCommand('Rename preset', presetsLens, doc, { presets: named(doc.presets) });
 }
 
 export function deletePreset(doc: Project, id: string): Command | null {
+  if (doc.levelPresets.some((p) => p.id === id)) return patchCommand('Delete preset', presetsLens, doc, { levelPresets: doc.levelPresets.filter((p) => p.id !== id) });
   if (!doc.presets.some((p) => p.id === id)) return null;
   return patchCommand('Delete preset', presetsLens, doc, { presets: doc.presets.filter((p) => p.id !== id) });
 }
@@ -46,8 +64,8 @@ export function uniqueName(name: string, taken: Iterable<string>): string {
 }
 
 /** Presets read from a library file, given new ids and names that do not clash with the project's. */
-export function presetsToImport(doc: Project, incoming: readonly Preset[]): Preset[] {
-  const names = doc.presets.map((p) => p.name);
+export function presetsToImport<T extends { id: string; name: string }>(taken: readonly T[], incoming: readonly T[]): T[] {
+  const names = taken.map((p) => p.name);
   return incoming.map((p) => {
     const name = uniqueName(p.name, names);
     names.push(name);
@@ -171,20 +189,9 @@ export function placePreset(doc: Project, sheetId: string, preset: Preset, dx: n
   if (newRegions.length) add(setSheetList(at, sheetId, 'regions', [...findSheet(at, sheetId).regions, ...newRegions], 'Place preset'));
 
   // Keys and abilities.
-  const reqIds = new Map<string, string>();
-  const newReqs: Requirement[] = [];
-  for (const r of preset.requirements) {
-    const existing = doc.requirements.find((x) => x.id === r.id) ?? doc.requirements.find((x) => x.name === r.name && x.kind === r.kind);
-    if (existing) reqIds.set(r.id, existing.id);
-    else {
-      const id = newId();
-      reqIds.set(r.id, id);
-      newReqs.push({ ...r, id });
-    }
-  }
-  if (newReqs.length) add(patchCommand('Place preset', presetsLens, at, { requirements: [...at.requirements, ...newReqs] }));
+  const { req, command: newReqs } = matchRequirements(at, preset.requirements);
+  add(newReqs);
 
-  const req = (id: string | null) => (id ? (reqIds.get(id) ?? (doc.requirements.some((r) => r.id === id) ? id : null)) : null);
   const rooms = preset.rooms.map((r) => ({ ...r, regionId: r.regionId ? (regionIds.get(r.regionId) ?? null) : null, level: mapLevelRequirements(r.level, req) }));
   const doors: Door[] = preset.doors.map((d) => ({ ...d, requirementId: req(d.requirementId) }));
   const icons: Icon[] = preset.icons.map((i) => ({ ...i, givesRequirementId: req(i.givesRequirementId), ...(i.requirementId && { requirementId: req(i.requirementId) }) }));
@@ -192,6 +199,25 @@ export function placePreset(doc: Project, sheetId: string, preset: Preset, dx: n
   add(addCopies(at, sheetId, copies, 'Place preset'));
   if (parts.length === 0) return null;
   return { command: compound(`Place ${preset.name}`, parts), roomIds: copies.rooms.map((r) => r.id), select: copyIds(copies) };
+}
+
+/**
+ * The world's own keys and abilities for those of a preset: matched by id,
+ * then by name and kind. `command` adds the ones the world does not have.
+ */
+export function matchRequirements(doc: Project, wanted: readonly Requirement[], label = 'Place preset'): { req: (id: string | null) => string | null; command: Command | null } {
+  const ids = new Map<string, string>();
+  const missing: Requirement[] = [];
+  for (const r of wanted) {
+    const existing = doc.requirements.find((x) => x.id === r.id) ?? doc.requirements.find((x) => x.name === r.name && x.kind === r.kind);
+    const id = existing?.id ?? newId();
+    ids.set(r.id, id);
+    if (!existing) missing.push({ ...r, id });
+  }
+  return {
+    req: (id) => (id ? (ids.get(id) ?? (doc.requirements.some((r) => r.id === id) ? id : null)) : null),
+    command: missing.length ? patchCommand(label, presetsLens, doc, { requirements: [...doc.requirements, ...missing] }) : null,
+  };
 }
 
 // ------------------------------------------------------ session state --
@@ -235,18 +261,26 @@ export function savePresetFromSelection(editor: Editor): string | null {
 
 // ------------------------------------------------------- library files --
 
+/** "3 presets", and how many are for the other place when there are both kinds, as only one kind is listed at a time. */
+export function countText({ presets, levelPresets }: Readonly<Library>): string {
+  const n = (count: number, what: string) => `${count} ${what} ${count === 1 ? 'preset' : 'presets'}`;
+  if (levelPresets.length === 0) return presets.length === 1 ? '1 preset' : `${presets.length} presets`;
+  const levels = n(levelPresets.length, 'level');
+  return presets.length === 0 ? levels : `${n(presets.length, 'room')} and ${levels}`;
+}
+
 /** Adds the presets from a library file (one undo step). Name clashes get "(2)". */
 export async function importLibrary(editor: Editor): Promise<number> {
   try {
     const file = await openFile(LIBRARY_FILE);
     if (!file) return 0;
-    const incoming = presetsToImport(editor.doc, parseLibrary(file.text));
-    if (incoming.length === 0) editor.say('That library has no presets');
-    else if (editor.dispatch(addPresets(editor.doc, incoming, incoming.length === 1 ? 'Import preset' : 'Import presets'))) {
-      editor.say(`Imported ${incoming.length} ${incoming.length === 1 ? 'preset' : 'presets'} from ${file.name}`);
-    }
+    const read = parseLibrary(file.text);
+    const incoming: Library = { presets: presetsToImport(editor.doc.presets, read.presets), levelPresets: presetsToImport(editor.doc.levelPresets, read.levelPresets) };
+    const count = incoming.presets.length + incoming.levelPresets.length;
+    if (count === 0) editor.say('That library has no presets');
+    else if (editor.dispatch(addLibrary(editor.doc, incoming))) editor.say(`Imported ${countText(incoming)} from ${file.name}`);
     editor.dispatch(null);
-    return incoming.length;
+    return count;
   } catch (e) {
     editor.say(`Could not import: ${(e as Error).message}`);
     editor.dispatch(null);
@@ -256,15 +290,15 @@ export async function importLibrary(editor: Editor): Promise<number> {
 
 /** Saves the project's presets as a library file. */
 export async function exportLibrary(editor: Editor): Promise<void> {
-  const { presets, name } = editor.doc;
-  if (presets.length === 0) {
+  const { presets, levelPresets, name } = editor.doc;
+  if (presets.length + levelPresets.length === 0) {
     editor.say('There are no presets to export');
     editor.dispatch(null);
     return;
   }
   try {
-    const written = await saveFile(serializeLibrary(presets), LIBRARY_FILE, fileNameFor(`${name} presets`, LIBRARY_FILE), null);
-    if (written !== undefined) editor.say(`Exported ${presets.length} ${presets.length === 1 ? 'preset' : 'presets'}`);
+    const written = await saveFile(serializeLibrary({ presets, levelPresets }), LIBRARY_FILE, fileNameFor(`${name} presets`, LIBRARY_FILE), null);
+    if (written !== undefined) editor.say(`Exported ${countText({ presets, levelPresets })}`);
   } catch (e) {
     editor.say(`Could not export: ${(e as Error).message}`);
   }

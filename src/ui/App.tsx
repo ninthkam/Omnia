@@ -102,7 +102,7 @@ export function App(props: {
           </>
         ) : (
           <>
-            <LevelBar editor={props.editor} view={view} roomId={levelRoom} />
+            <LevelBar editor={props.editor} prefs={props.prefs} view={view} roomId={levelRoom} />
             <GroundToolBar editor={props.editor} view={view} />
             <LevelItemToolBar editor={props.editor} view={view} />
             <MovingToolBar editor={props.editor} view={view} />
@@ -136,7 +136,7 @@ export function App(props: {
         </button>
       </main>
       <div class="bottom-bar">
-        {levelRoom === null && presetsOpen && <PresetsDrawer editor={props.editor} view={view} />}
+        {presetsOpen && <PresetsDrawer editor={props.editor} view={view} />}
         {levelRoom === null && <SheetTabs editor={props.editor} prefs={props.prefs} />}
       </div>
       {rightPanel && <Inspector editor={props.editor} prefs={props.prefs} view={view} />}

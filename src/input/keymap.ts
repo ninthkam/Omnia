@@ -59,6 +59,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'edit.delete',
   'edit.selectAll',
   'edit.duplicate',
+  'preset.save',
   'nudge.left',
   'nudge.right',
   'nudge.up',

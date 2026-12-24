@@ -910,6 +910,44 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-7b',
+    title: "What's new: level presets",
+    slides: [
+      {
+        title: 'Save a piece of a level',
+        body: [
+          'A jump puzzle, a trap or a neat bit of ground can now be saved and used again.',
+          '- Select the pieces and press {preset.save}. Type a name and press [Enter].',
+          '- Wires between the pieces are saved too, with any keys and abilities they use.',
+          '- Trace photos are left out.',
+        ],
+        image: '/whats-new/v2-step-7b/save.png',
+        imageAlt: 'A pit and two platforms selected in a level, and their new preset being named in the drawer',
+      },
+      {
+        title: 'Drag it into any level',
+        body: [
+          'Drag a card from the drawer into the open level. It snaps to the tiles, and {edit.undo} takes it out again in one step.',
+          '- A preset stays inside the room if it fits.',
+          '- Hold [Mod] to place it off the tiles, or on them if you are drawing freehand.',
+          '- A key or ability this world does not have is added with it.',
+        ],
+        image: '/whats-new/v2-step-7b/drag.png',
+        imageAlt: 'A spike pit being dragged from the drawer into a gap in the ground',
+      },
+      {
+        title: 'Find and share them',
+        body: [
+          'Presets in the bar above a level opens the drawer. In a level it lists pieces of levels, and on the map it lists rooms.',
+          '- Double-click a name to change it.',
+          '- Export… saves both kinds in one file, and Import… adds them to another world.',
+        ],
+        image: '/whats-new/v2-step-7b/cards.png',
+        imageAlt: 'The drawer inside a level with three presets: a spike pit, a trap door and a climb',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

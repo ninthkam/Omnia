@@ -133,6 +133,8 @@ export class CanvasView implements ToolHost {
   private wireDraft: WireDraft | null = null;
   private zoneGhost: Rect | null = null;
   private photos = new PhotoCache(() => this.requestRender());
+  /** The selection that was last looked through for photos. */
+  private lookedAt: ReadonlySet<string> | null = null;
   private measureFor: { font: string; fn: MeasureText } | null = null;
   private text: TextOverlay;
   private targetCache: { exclude: SnapExclude; camera: Camera; rects: Rect[] } | null = null;
@@ -428,7 +430,16 @@ export class CanvasView implements ToolHost {
 
   /** Markup is never worked on while hidden: picking one of its tools, or selecting some (by pasting it, say), shows it. The same goes for photos. */
   private keepMarkupShown(): void {
-    if (!this.prefs.get().showPhotos && this.editor.levelRoomId !== null && [...this.editor.elementSelection].some((id) => this.isPhotoId(id))) this.prefs.set({ showPhotos: true });
+    // Looked at once for each selection: this runs at every step of a drag, which can move thousands of pieces.
+    const { elementSelection } = this.editor;
+    if (elementSelection !== this.lookedAt) {
+      const photo = [...elementSelection].some((id) => this.isPhotoId(id));
+      if (photo && !this.prefs.get().showPhotos) this.prefs.set({ showPhotos: true });
+      // A photo is lined up with the Select tool, so adding or adjusting one while drawing puts the pencil down, once a stroke being drawn is finished.
+      const drawing = photo && this.tool.id !== 'select';
+      if (!drawing || !this.tool.active) this.lookedAt = elementSelection;
+      if (drawing && !this.tool.active) this.setTool('select');
+    }
     if (this.prefs.get().showMarkup || this.editor.levelRoomId === null) return;
     const { editor } = this;
     if (MARKUP_TOOLS.has(this.tool.id) || [...editor.elementSelection].some((id) => this.isMarkupId(id))) this.prefs.set({ showMarkup: true });
@@ -513,7 +524,10 @@ export class CanvasView implements ToolHost {
     if (this.tool.id === id) return;
     const tools: Partial<Record<ToolId, Tool>> = this.levelRoom() ? this.levelTools : this.mapTools;
     const next = tools[id];
-    if (next) this.useTool(next);
+    if (!next) return;
+    // Picking another tool is another way to be done with a photo.
+    if (id !== 'select') this.editor.setElementSelection([...this.editor.elementSelection].filter((e) => !this.isPhotoId(e)));
+    this.useTool(next);
   }
 
   /** The map and a level each have their own tools: a level starts with Select, and leaving it brings the map's tool back. */

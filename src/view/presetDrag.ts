@@ -1,41 +1,95 @@
+import type { Command } from '../commands/command';
+import { levelPlacer, levelPresetBounds, type LevelPlacement } from '../editor/levelPresets';
 import { placePreset, presetBounds, type Placement } from '../editor/presets';
-import type { Preset } from '../model/types';
+import { levelOrigin, playerHeight } from '../model/levels';
+import type { LevelPreset, Preset, Vec } from '../model/types';
 import type { CanvasView } from './canvasView';
 
 /** How far (screen px) the pointer must move before a press on a card becomes a drag. */
 const DRAG_PX = 4;
 
-/**
- * Dragging a preset card onto the map. While the pointer is over the map,
- * the placed copy is shown live (snapped, with its doors and icons); letting
- * go there places it as one undo step and selects it. Letting go elsewhere,
- * or pressing Esc, places nothing.
- */
+/** What a drag carries: where it would land under a point of the map, and how it is put down. */
+interface Carried<P extends { command: Command }> {
+  /** `mod` is whether Mod is held, which swaps snapping. */
+  at(world: Vec, mod: boolean): P | null;
+  /** Commits the preview of `placed`. */
+  drop(placed: P): boolean;
+}
+
+/** Dragging a preset of rooms from the drawer onto the map. */
 export function startPresetDrag(view: CanvasView, preset: Preset, down: PointerEvent, onEnd?: (placed: boolean) => void): void {
   const { editor } = view;
   const bounds = presetBounds(preset, view.measureText());
   if (!bounds) return;
+  let last: { dx: number; dy: number; placed: Placement | null } | null = null;
+  carry<Placement>(
+    view,
+    down,
+    {
+      at: (world, mod) => {
+        // The pointer holds the preset by its middle; its top-left corner snaps.
+        const corner = view.snap({ x: world.x - bounds.width / 2, y: world.y - bounds.height / 2 }, mod);
+        const [dx, dy] = [corner.x - bounds.x, corner.y - bounds.y];
+        if (!last || last.dx !== dx || last.dy !== dy) last = { dx, dy, placed: placePreset(editor.doc, editor.activeSheetId, preset, dx, dy, editor.activeLayerId) };
+        return last.placed;
+      },
+      drop: (placed) => {
+        editor.resetContext();
+        return editor.commitPreview({ touched: placed.roomIds, select: placed.select });
+      },
+    },
+    onEnd,
+  );
+}
+
+/** Dragging a preset of pieces of a level into the open level. */
+export function startLevelPresetDrag(view: CanvasView, preset: LevelPreset, down: PointerEvent, onEnd?: (placed: boolean) => void): void {
+  const { editor } = view;
+  const room = editor.levelRoomId === null ? undefined : editor.index.room(editor.levelRoomId);
+  const bounds = levelPresetBounds(preset, playerHeight(editor.doc.settings));
+  const place = levelPlacer(editor, preset);
+  if (!room || !bounds || !place) return;
+  const origin = levelOrigin(room);
+  let last: { x: number; y: number; placed: LevelPlacement | null } | null = null;
+  carry<LevelPlacement>(
+    view,
+    down,
+    {
+      at: (world, mod) => {
+        // Its first tile snaps, rather than its edge, so pieces drawn off the tiles keep their place on them.
+        const free = editor.freehand !== mod;
+        const first = view.snap({ x: world.x - bounds.x - bounds.width / 2, y: world.y - bounds.y - bounds.height / 2 }, mod);
+        const [x, y] = [first.x - origin.x, first.y - origin.y];
+        if (!last || last.x !== x || last.y !== y) last = { x, y, placed: place({ x, y }, free) };
+        return last.placed;
+      },
+      drop: (placed) => {
+        if (!editor.commitPreview()) return false;
+        view.setTool('select');
+        editor.setElementSelection(placed.ids);
+        return true;
+      },
+    },
+    onEnd,
+  );
+}
+
+/**
+ * Follows the pointer from a press on a card. While it is over the canvas,
+ * the placed copy is shown live; letting go there places it as one undo step
+ * and selects it. Letting go elsewhere, or pressing Esc, places nothing.
+ */
+function carry<P extends { command: Command }>(view: CanvasView, down: PointerEvent, carried: Carried<P>, onEnd?: (placed: boolean) => void): void {
+  const { editor } = view;
   let dragging = false;
-  let placement: Placement | null = null;
-  let lastKey = '';
+  let shown: P | null = null;
 
   const update = (e: PointerEvent) => {
     const world = view.clientToWorld(e.clientX, e.clientY);
-    if (!world) {
-      if (placement) editor.setPreview(null);
-      placement = null;
-      lastKey = '';
-      return;
-    }
-    // The pointer holds the preset by its middle; its top-left corner snaps.
-    const corner = view.snap({ x: world.x - bounds.width / 2, y: world.y - bounds.height / 2 }, e.metaKey || e.ctrlKey);
-    const dx = corner.x - bounds.x;
-    const dy = corner.y - bounds.y;
-    const key = `${dx},${dy}`;
-    if (key === lastKey) return;
-    lastKey = key;
-    placement = placePreset(editor.doc, editor.activeSheetId, preset, dx, dy, editor.activeLayerId);
-    editor.setPreview(placement?.command ?? null);
+    const next = world && carried.at(world, e.metaKey || e.ctrlKey);
+    if (next === shown) return;
+    shown = next;
+    editor.setPreview(next?.command ?? null);
   };
 
   const finish = (place: boolean) => {
@@ -44,14 +98,13 @@ export function startPresetDrag(view: CanvasView, preset: Preset, down: PointerE
     window.removeEventListener('keydown', key, true);
     document.body.classList.remove('dragging-preset');
     let placed = false;
-    if (place && placement) {
-      editor.resetContext();
-      placed = editor.commitPreview({ touched: placement.roomIds, select: placement.select });
+    if (place && shown) {
+      placed = carried.drop(shown);
       if (placed) view.canvas.focus({ preventScroll: true });
-    } else if (placement) {
+    } else if (shown) {
       editor.cancelPreview();
     }
-    placement = null;
+    shown = null;
     onEnd?.(placed);
   };
   const move = (e: PointerEvent) => {

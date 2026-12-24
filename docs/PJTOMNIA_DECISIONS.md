@@ -417,6 +417,16 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | Splitting a room keeps each photo whole, in the room its middle is in, and photos are never flagged as outside the room | Claude Code, v2 step 7 |
 | 2026-12-24 | Dropping a file on Omnia never makes Chrome leave the page to show it. On the map, a dropped or pasted picture gets a message to open a level first | Claude Code, v2 step 7 |
 | 2026-12-24 | Only pictures stored in the file are drawn, never links, so opening a world from someone else contacts no other site. A picture that can't be read shows as a dashed box | Claude Code, v2 step 7 |
+| 2026-12-24 | Level presets are a list of their own in the world, `levelPresets`, beside the room presets. The file format moves to schema 15; older worlds and library files gain only the empty list | Claude Code, v2 step 7 |
+| 2026-12-24 | ⌘⇧P works inside levels too, where it saves the selected pieces. With nothing selected it only says so | Claude Code, v2 step 7 |
+| 2026-12-24 | A level preset keeps its pieces' place on the tiles: it is measured from its first whole tile, so what was drawn off the tiles stays off them by as much | Claude Code, v2 step 7 |
+| 2026-12-24 | Dragged in, a level preset snaps by whole tiles, or goes anywhere in Freehand, with ⌘ swapping the two as for other pieces. It stays inside the room, except in a direction where it is larger than the room | Claude Code, v2 step 7 |
+| 2026-12-24 | A map icon saved in a level preset becomes an item only in the level, so placing a preset never adds icons to the map | Claude Code, v2 step 7 |
+| 2026-12-24 | Wires to doors are left out of level presets, because the doors belong to the room | Claude Code, v2 step 7 |
+| 2026-12-24 | The drawer is open or closed for the map and levels together, as one setting. Its button is in the level's top bar, because the sheet tabs are hidden there | Claude Code, v2 step 7 |
+| 2026-12-24 | Import and Export always act on both kinds of preset, and the message says how many of each, because the drawer lists one kind at a time | Claude Code, v2 step 7 |
+| 2026-12-24 | Level presets keep their size in map cells when placed in a world with another tile size, as pasting already does | Claude Code, v2 step 7 |
+| 2026-12-24 | Fix to step 7a: adding or adjusting a trace photo switches to the Select tool, and picking another tool finishes adjusting. Before, a photo added while drawing could not be moved until Select was chosen | Claude Code, v2 step 7 |
 
 ## Open questions
 

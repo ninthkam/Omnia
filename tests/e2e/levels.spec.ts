@@ -125,7 +125,7 @@ test('map shortcuts do nothing inside a level, and editing keys do nothing when 
   await frames(page);
   const doc = await docText(page);
   const cam = await camera(page);
-  for (const k of ['Delete', 'ArrowLeft', 'Shift+ArrowDown', 'ControlOrMeta+d', 'ControlOrMeta+x', 'ControlOrMeta+c', 'ControlOrMeta+v', 'ControlOrMeta+a', 'ControlOrMeta+g', 'ControlOrMeta+Shift+p', 'ControlOrMeta+Shift+e', 'r', 'd', 'm']) await page.keyboard.press(k);
+  for (const k of ['Delete', 'ArrowLeft', 'Shift+ArrowDown', 'ControlOrMeta+d', 'ControlOrMeta+x', 'ControlOrMeta+c', 'ControlOrMeta+v', 'ControlOrMeta+Shift+p', 'ControlOrMeta+a', 'ControlOrMeta+g', 'ControlOrMeta+Shift+e', 'r', 'd', 'm']) await page.keyboard.press(k);
   expect(await docText(page)).toBe(doc);
   expect(await camera(page)).toEqual(cam);
   expect(await levelRoom(page)).not.toBeNull();

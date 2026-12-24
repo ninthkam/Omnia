@@ -58,3 +58,5 @@ old build before changing the layout, and a migration in
   later version, and a zone in the preset.
 - `v14-photos.omnia.json`: schema version 14 (v2 step 7a): the v13 zones sample plus two pictures
   (one with an unknown field) and two trace photos, one turned and in front of the ground.
+- `v15-level-presets.omnia.json`: schema version 15 (v2 step 7b): the v14 photos sample plus two level
+  presets, one with a wired lever, a key of its own and unknown fields.

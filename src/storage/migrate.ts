@@ -107,11 +107,14 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
   }),
   /** 13 -> 14 (v2 step 7a): worlds hold the pictures that trace photos in levels show. */
   13: (data) => ({ ...data, pictures: Array.isArray(data.pictures) ? data.pictures : [] }),
+  /** 14 -> 15 (v2 step 7b): worlds and library files hold presets of pieces of levels. */
+  14: (data) => ({ ...data, levelPresets: Array.isArray(data.levelPresets) ? data.levelPresets : [] }),
 };
 
 /**
  * A future migration that changes rooms, doors, icons or notes must change
- * them inside presets too (each preset holds the same kinds of items).
+ * them inside presets too (each preset holds the same kinds of items). One
+ * that changes what is in levels must also change it in `levelPresets`.
  */
 
 /** Missing preset fields get defaults (and its items get theirs); anything present is kept. */
@@ -128,6 +131,12 @@ export function presetDefaults(preset: RawProject): RawProject {
     regions: list(preset.regions),
     requirements: list(preset.requirements),
   };
+}
+
+/** Missing level preset fields get defaults; anything present is kept. */
+export function levelPresetDefaults(preset: RawProject): RawProject {
+  const list = (v: unknown) => (Array.isArray(v) ? v : []);
+  return { name: 'Preset', ...preset, elements: mapArray(list(preset.elements).filter(isRaw), elementDefaults), requirements: list(preset.requirements) };
 }
 
 /** Missing room fields get defaults; anything present is kept. */

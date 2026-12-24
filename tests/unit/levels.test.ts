@@ -68,7 +68,7 @@ describe('schema 6', () => {
     const again = parseProject(serializeProject(editor.doc));
     expect(again).toEqual(editor.doc);
     expect(again.sheets[0]!.rooms[0]!.level).toEqual({ ...original, x: C });
-    expect(parseLibrary(serializeLibrary(before.presets))).toEqual(before.presets);
+    expect(parseLibrary(serializeLibrary(before))).toEqual({ presets: before.presets, levelPresets: [] });
   });
 });
 
@@ -272,7 +272,7 @@ describe('opening and leaving a level', () => {
     editor.openLevel(hall.id);
     const doc = editor.doc;
     const blocked = DEFAULT_KEYMAP.map((b) => b.action).filter((a: ActionId) => !LEVEL_ACTIONS.has(a));
-    expect(blocked).toEqual(expect.arrayContaining(['edit.merge', 'edit.group', 'door.type1', 'tool.room', 'file.export', 'preset.save']));
+    expect(blocked).toEqual(expect.arrayContaining(['edit.merge', 'edit.group', 'door.type1', 'tool.room', 'file.export', 'view.minimap']));
     for (const a of blocked) runAction(a, editor, null);
     expect(editor.doc).toBe(doc);
     expect(editor.levelRoomId).toBe(hall.id);
