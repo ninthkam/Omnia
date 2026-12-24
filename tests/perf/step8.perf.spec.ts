@@ -166,7 +166,7 @@ for (const format of ['png', 'svg'] as const) {
       const opts = { format, area: 'map', themeId: 'neon-draft', grid: true, scale: 1, transparent: false };
       const planned = planExport(o.editor.doc, o.editor.activeSheet, opts, { selectionSheet: null, view: null });
       const t0 = performance.now();
-      const out = format === 'png' ? await renderPng(o.editor.doc, planned.plan, opts, 'all') : renderSvg(o.editor.doc, planned.plan, opts, 'all');
+      const out = format === 'png' ? await renderPng(o.editor.doc, planned.plan, opts, { tethers: 'all', levels: true }) : renderSvg(o.editor.doc, planned.plan, opts, { tethers: 'all', levels: true });
       const ms = performance.now() - t0;
       const bytes = typeof out === 'string' ? out.length : out.size;
       return { ms, mb: bytes / 1e6, plan: planned.plan };

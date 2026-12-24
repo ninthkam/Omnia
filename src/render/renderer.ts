@@ -62,6 +62,8 @@ export interface Scene {
   iconGhost: IconGhost | null;
   /** Requirement tethers: all of them, or only those of selected doors and icons. */
   tethers: 'all' | 'selected';
+  /** Show the level inside each room: the size of a level tile in map units, or null or left out for plain rooms. */
+  levelTile?: number | null;
   /** A note being edited in place (drawn by the text box instead). */
   editingNote: string | null;
   /** Measures label text in the theme's note font. */
@@ -90,6 +92,8 @@ export interface RenderResult {
   wallsDrawn: number;
   /** Pieces of terrain drawn (in a level). */
   terrainDrawn?: number;
+  /** Rooms whose level was drawn inside them (on the map). */
+  levelsDrawn?: number;
 }
 
 export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResult {
@@ -130,9 +134,10 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
     height: s.height,
     showRoomNames: s.showRoomNames,
     cellSize: s.cellSize,
+    levelTile: s.levelTile,
   };
   beginGroup(ctx, 'rooms', 'Rooms');
-  const visible = drawRooms(ctx, layer);
+  const { rooms: visible, levelsDrawn } = drawRooms(ctx, layer);
   endGroup(ctx);
   beginGroup(ctx, 'walls', 'Walls');
   const wallsDrawn = drawWalls(ctx, layer);
@@ -171,7 +176,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResu
   const notesDrawn = drawNotes(ctx, items, inView);
   endGroup(ctx);
 
-  const result = { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn, doorsDrawn, iconsDrawn, notesDrawn, tethersDrawn, wallsDrawn };
+  const result = { roomsDrawn: visible.length, overlapAreasDrawn, regionLabelsDrawn, roomNamesDrawn, doorsDrawn, iconsDrawn, notesDrawn, tethersDrawn, wallsDrawn, levelsDrawn };
   if (!aids) return result;
   if (bounds) drawMapBounds(ctx, s, bounds);
   if (s.sheet.screenFrame.visible) drawScreenFrame(ctx, s);

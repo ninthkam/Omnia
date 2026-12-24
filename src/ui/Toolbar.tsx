@@ -45,6 +45,7 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
   useSubscribe(view);
   useSubscribe(prefs);
   const tethers = prefs.get().showTethers;
+  const levels = prefs.get().showLevels;
   const minimap = prefs.get().minimap;
   const current = view?.toolId ?? 'select';
   // Map tools and map views are put away while a level is open.
@@ -78,6 +79,19 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
           aria-label="Show tethers"
         >
           <Glyph d="M5.5 18.5l2-2M10 14l2.5-2.5M15 9l1.5-1.5M18 4a2 2 0 110 4 2 2 0 010-4zM4 18.5h3v3H4z" />
+        </button>
+      )}
+      {onMap && (
+        <button
+          type="button"
+          class={`tool ${levels ? 'on' : ''}`}
+          data-testid="levels-toggle"
+          aria-pressed={levels}
+          title={`${levels ? 'Hide' : 'Show'} the level inside each room (${key('view.levels')})`}
+          onClick={() => view?.toggleLevels()}
+          aria-label="Show levels"
+        >
+          <Glyph d="M3 5h18v14H3zM3 15h5l4-4h4v4h5" />
         </button>
       )}
       {onMap && (

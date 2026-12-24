@@ -1,7 +1,7 @@
 import type { Editor } from '../editor/editor';
 import { fileNameFor, PNG_FILE, saveFile, SVG_FILE } from '../storage/files';
 import type { CanvasView } from '../view/canvasView';
-import { exportName, planExport, renderPng, renderSvg, selectionSheet, type ExportOptions, type PlanResult } from './exportMap';
+import { exportName, planExport, renderPng, renderSvg, selectionSheet, type ExportOptions, type MapShows, type PlanResult } from './exportMap';
 
 /** Plans an export of the sheet being shown, from the editor and view as they are now. */
 export function planFor(editor: Editor, view: CanvasView | null, opts: ExportOptions): PlanResult {
@@ -21,10 +21,11 @@ export async function exportToFile(editor: Editor, view: CanvasView | null, opts
   if (!planned.ok) return planned.error;
   const { plan } = planned;
   const doc = editor.doc;
-  const tethers = view?.prefs.get().showTethers ? 'all' : 'selected';
+  const prefs = view?.prefs.get();
+  const show: MapShows = { tethers: prefs?.showTethers ? 'all' : 'selected', levels: prefs?.showLevels ?? true };
   const name = exportName(doc, editor.activeSheet);
   const kind = opts.format === 'png' ? PNG_FILE : SVG_FILE;
-  const data = opts.format === 'png' ? await renderPng(doc, plan, opts, tethers) : renderSvg(doc, plan, opts, tethers, name);
+  const data = opts.format === 'png' ? await renderPng(doc, plan, opts, show) : renderSvg(doc, plan, opts, show, name);
   const written = await saveFile(data, kind, fileNameFor(name, kind), null);
   if (written === undefined) return null;
   const size = opts.format === 'png' ? `${plan.pixelWidth.toLocaleString()} × ${plan.pixelHeight.toLocaleString()} px` : `${plan.width.toLocaleString()} × ${plan.height.toLocaleString()}`;

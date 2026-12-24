@@ -386,12 +386,15 @@ export class SvgContext {
   /** The SVG starts transparent; nothing to clear. */
   clearRect(): void {}
 
-  /** Clips what follows (until restore) to the current path. */
-  clip(): void {
-    if (!this.path.d) return;
+  /** Clips what follows (until restore) to a path, or the current one. */
+  clip(a?: Path2D | CanvasFillRule, b?: CanvasFillRule): void {
+    const own = a instanceof SvgPath;
+    const path = own ? (a as SvgPath) : this.path;
+    const rule = (own ? b : (a as CanvasFillRule | undefined)) ?? 'nonzero';
+    if (!path.d) return;
     this.flush();
     const id = this.uniqueId('clip');
-    this.defs.push(`<clipPath id="${id}"><path d="${this.path.d}"/></clipPath>`);
+    this.defs.push(`<clipPath id="${id}"><path d="${path.d}"${own ? this.transformAttr() : ''}${rule === 'evenodd' ? ' clip-rule="evenodd"' : ''}/></clipPath>`);
     this.out.push(`<g clip-path="url(#${id})">`);
     this.state.clips++;
   }

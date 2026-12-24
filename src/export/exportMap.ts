@@ -3,6 +3,7 @@ import type { Editor } from '../editor/editor';
 import { contentBounds } from '../editor/presets';
 import { SheetIndex } from '../editor/sheetIndex';
 import type { MeasureText } from '../model/items';
+import { tileSize } from '../model/levels';
 import type { Project, Rect, Sheet } from '../model/types';
 import { createTextMeasure } from '../render/items';
 import { renderScene, type Scene } from '../render/renderer';
@@ -40,6 +41,13 @@ export interface ExportOptions {
  */
 export const MAX_SIDE = 16384;
 export const MAX_PIXELS = 16384 * 8192;
+
+/** What the map shows, as switched on screen. */
+export interface MapShows {
+  tethers: 'all' | 'selected';
+  /** The level inside each room. */
+  levels: boolean;
+}
 
 /** What the person is looking at, for "current view" exports. */
 export interface ViewState {
@@ -149,7 +157,7 @@ export function selectionSheet(editor: Editor): Sheet | null {
 }
 
 /** The renderer's scene for an export: no selection, no previews, no editing aids. */
-export function exportScene(doc: Project, plan: ExportPlan, opts: ExportOptions, tethers: 'all' | 'selected'): Scene {
+export function exportScene(doc: Project, plan: ExportPlan, opts: ExportOptions, show: MapShows): Scene {
   const theme = getTheme(opts.themeId);
   const measure = createTextMeasure(theme.note.font);
   const index = new SheetIndex();
@@ -182,7 +190,8 @@ export function exportScene(doc: Project, plan: ExportPlan, opts: ExportOptions,
     requirements: new Map(doc.requirements.map((r) => [r.id, r])),
     doorGhost: null,
     iconGhost: null,
-    tethers,
+    tethers: show.tethers,
+    levelTile: show.levels ? tileSize(doc.settings) : null,
     editingNote: null,
     measureText: measure,
     background: !(opts.format === 'png' && opts.transparent),
@@ -191,20 +200,20 @@ export function exportScene(doc: Project, plan: ExportPlan, opts: ExportOptions,
 }
 
 /** The SVG document for an export. */
-export function renderSvg(doc: Project, plan: ExportPlan, opts: ExportOptions, tethers: 'all' | 'selected', title = ''): string {
+export function renderSvg(doc: Project, plan: ExportPlan, opts: ExportOptions, show: MapShows, title = ''): string {
   const ctx = new SvgContext(plan.width, plan.height, title);
-  renderScene(ctx as unknown as CanvasRenderingContext2D, exportScene(doc, plan, opts, tethers));
+  renderScene(ctx as unknown as CanvasRenderingContext2D, exportScene(doc, plan, opts, show));
   return ctx.toString();
 }
 
 /** The PNG for an export. Throws if the browser cannot make a canvas that size. */
-export async function renderPng(doc: Project, plan: ExportPlan, opts: ExportOptions, tethers: 'all' | 'selected'): Promise<Blob> {
+export async function renderPng(doc: Project, plan: ExportPlan, opts: ExportOptions, show: MapShows): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = plan.pixelWidth;
   canvas.height = plan.pixelHeight;
   const ctx = canvas.getContext('2d', { alpha: opts.transparent });
   if (!ctx || canvas.width !== plan.pixelWidth || canvas.height !== plan.pixelHeight) throw new Error('The image is too large for this browser; try a smaller scale');
-  renderScene(ctx, exportScene(doc, plan, opts, tethers));
+  renderScene(ctx, exportScene(doc, plan, opts, show));
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   // Free the pixels now rather than when the canvas is collected.
   canvas.width = 0;

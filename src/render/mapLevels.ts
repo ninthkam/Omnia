@@ -1,0 +1,134 @@
+import { outsideElements } from '../geometry/levelTerrain';
+import { roomOutline } from '../geometry/roomOutline';
+import { isPlatform } from '../model/terrain';
+import type { LevelElement, Room } from '../model/types';
+import type { Theme } from '../themes/theme';
+import type { Camera } from '../view/camera';
+import { mixColor } from './color';
+import { beginGroup, endGroup, isRecording, newPath } from './paths';
+import { addOutline } from './rooms';
+import { groundPath } from './terrain';
+
+/**
+ * The levels inside rooms, as the world map shows them: solid ground and
+ * platforms in a softer version of the room's colour. Each level's shapes
+ * are prepared once, measured from the level's origin, and reused until its
+ * contents change; moving its room only moves where they are drawn.
+ */
+
+/** Cell size on screen at which terrain starts to fade, and is gone (10% and 5% zoom at the usual cell size). */
+const FADE_FROM_PX = 3.2;
+const FADE_TO_PX = 1.6;
+/** Ground has an edge line from this cell size on screen (50% zoom at the usual cell size). */
+const EDGE_FROM_PX = 16;
+/** Platforms are never thinner than this on screen. */
+const MIN_PLATFORM_PX = 1;
+
+/** How strongly terrain shows on the map, from 0 (too small to read) to 1. */
+export function mapLevelStrength(cellPx: number): number {
+  return Math.max(0, Math.min(1, (cellPx - FADE_TO_PX) / (FADE_FROM_PX - FADE_TO_PX)));
+}
+
+interface Shapes {
+  ground: Path2D | null;
+  /** The tops of the platforms, as lines. */
+  platforms: Path2D | null;
+}
+
+/** By the list of elements, which is replaced whenever anything in the level changes. */
+const prepared = new WeakMap<readonly LevelElement[], Shapes>();
+
+export function levelShapes(elements: readonly LevelElement[]): Shapes {
+  let s = prepared.get(elements);
+  if (!s) prepared.set(elements, (s = shapesAt(null, elements, { x: 0, y: 0, zoom: 1 }, { x: 0, y: 0 }, FINE)));
+  return s;
+}
+
+/** Prepared shapes are drawn at any zoom, so their points are kept to a tiny fraction of a map unit. */
+const FINE = 1024;
+
+function shapesAt(ctx: CanvasRenderingContext2D | null, elements: readonly LevelElement[], camera: Camera, origin: { x: number; y: number }, dpr: number): Shapes {
+  const make = () => (ctx ? newPath(ctx) : new Path2D());
+  const flat = elements.filter(isPlatform);
+  const solid = elements.some((e) => e.type === 'block' || e.type === 'shape');
+  let platforms: Path2D | null = null;
+  if (flat.length > 0) {
+    platforms = make();
+    for (const e of flat) {
+      const x = (e.x + origin.x - camera.x) * camera.zoom;
+      const y = (e.y + origin.y - camera.y) * camera.zoom;
+      platforms.moveTo(x, y);
+      platforms.lineTo(x + e.width * camera.zoom, y);
+    }
+  }
+  return { ground: solid ? groundPath(make(), { origin, camera, dpr }, elements) : null, platforms };
+}
+
+export interface MapLevelLook {
+  theme: Theme;
+  camera: Camera;
+  dpr: number;
+  cellSize: number;
+  /** Size of a level tile, in map units. */
+  tile: number;
+}
+
+/** Draws the levels of some rooms of one colour and layer opacity. Returns how many were drawn. */
+export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, rooms: readonly Room[], color: string, opacity: number): number {
+  const { camera, dpr } = L;
+  const cellPx = L.cellSize * camera.zoom;
+  const alpha = mapLevelStrength(cellPx) * opacity;
+  if (alpha <= 0) return 0;
+  const look = L.theme.level;
+  const fill = mixColor(color, look.mapGround.toward, look.mapGround.amount);
+  const edge = mixColor(color, look.mapEdge.toward, look.mapEdge.amount);
+  const thick = Math.max(MIN_PLATFORM_PX, L.tile * camera.zoom * look.platformThickness * 0.7);
+  // An edge is drawn under the fill, so it would show through a faded one.
+  const edged = cellPx >= EDGE_FROM_PX && alpha === 1;
+  const recording = isRecording(ctx);
+  let drawn = 0;
+  for (const room of rooms) {
+    const { level } = room;
+    if (!level || level.elements.length === 0) continue;
+    if (drawn++ === 0) beginGroup(ctx, 'levels', 'Levels');
+    // Close up, the clip also keeps edge lines within the room's rounded corners.
+    const clipped = edged || outsideElements(room).length > 0;
+    ctx.save();
+    if (clipped) {
+      const inside = newPath(ctx);
+      addOutline(inside, roomOutline(room), camera, dpr, edged ? L.theme.room.cornerRadius : 0);
+      ctx.clip(inside, 'evenodd');
+    }
+    // SVG gets shapes in place; the screen moves the prepared ones there.
+    let scale = 1;
+    let shapes: Shapes;
+    if (recording) shapes = shapesAt(ctx, level.elements, camera, level, dpr);
+    else {
+      shapes = levelShapes(level.elements);
+      scale = camera.zoom;
+      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, (level.x - camera.x) * scale * dpr, (level.y - camera.y) * scale * dpr);
+    }
+    ctx.globalAlpha = alpha;
+    if (shapes.ground) {
+      if (edged) {
+        ctx.strokeStyle = edge;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = (look.mapEdgeWidth * 2) / scale;
+        ctx.stroke(shapes.ground);
+      }
+      ctx.fillStyle = fill;
+      ctx.fill(shapes.ground, 'nonzero');
+    }
+    if (shapes.platforms) {
+      // The line is centred on the platform's top, so it is moved down by half its thickness.
+      ctx.translate(0, thick / 2 / scale);
+      ctx.strokeStyle = edge;
+      ctx.lineCap = 'butt';
+      ctx.lineWidth = thick / scale;
+      ctx.stroke(shapes.platforms);
+    }
+    ctx.restore();
+  }
+  if (drawn > 0) endGroup(ctx);
+  return drawn;
+}

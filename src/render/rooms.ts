@@ -8,6 +8,7 @@ import type { Rect, Room, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
 import { mixColor } from './color';
+import { drawMapLevels } from './mapLevels';
 import { layerGroups, newPath } from './paths';
 
 /** Rooms smaller than this on screen (both sides) are drawn as plain fills. */
@@ -34,6 +35,8 @@ export interface RoomLayer {
   showRoomNames: boolean;
   /** Map units per grid cell. */
   cellSize: number;
+  /** Show the level inside each room: the size of a level tile in map units, or null or left out for plain rooms. */
+  levelTile?: number | null;
 }
 
 function px(v: number, dpr: number): number {
@@ -90,16 +93,17 @@ export function themedRoomColors(theme: Theme, color: string): { fill: string; s
 }
 
 /** Draws visible rooms in order, batching consecutive rooms of one colour into one path. */
-export function drawRooms(ctx: CanvasRenderingContext2D, L: RoomLayer): Room[] {
+export function drawRooms(ctx: CanvasRenderingContext2D, L: RoomLayer): { rooms: Room[]; levelsDrawn: number } {
   const rooms = L.index.roomsIn(L.view);
-  drawRoomList(ctx, L, rooms);
-  return rooms;
+  return { rooms, levelsDrawn: drawRoomList(ctx, L, rooms) };
 }
 
-export function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]): void {
+/** Returns how many levels were drawn inside the rooms. */
+export function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms: Room[]): number {
   const { theme, camera, dpr, index } = L;
   const t = theme.room;
   const groups = layerGroups(ctx, 'rooms', index);
+  let levelsDrawn = 0;
   let i = 0;
   while (i < rooms.length) {
     const first = rooms[i]!;
@@ -112,6 +116,7 @@ export function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms:
     const tiny = newPath(ctx);
     let hasShapes = false;
     let hasTiny = false;
+    const withLevels: Room[] = [];
     while (i < rooms.length && rooms[i]!.layerId === layerId && roomColor(L, rooms[i]!) === color && index.opacityOf(rooms[i]!) === alpha) {
       const room = rooms[i]!;
       const b = index.rooms.boundsOf(room.id) ?? roomBounds(room);
@@ -125,6 +130,7 @@ export function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms:
         const r = Math.min(t.cornerRadius, Math.min(s.width, s.height) / 4);
         addOutline(shapes, roomOutline(room), camera, dpr, r);
         hasShapes = true;
+        if (L.levelTile && room.level && room.level.elements.length > 0) withLevels.push(room);
       }
     }
     if (alpha <= 0) continue;
@@ -135,6 +141,8 @@ export function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms:
         ctx.globalAlpha = t.fillOpacity * alpha;
         ctx.fill(shapes, 'evenodd');
       }
+      // Over the fill and under the outline, so the room's edge stays whole.
+      if (L.levelTile && withLevels.length > 0) levelsDrawn += drawMapLevels(ctx, { theme, camera, dpr, cellSize: L.cellSize, tile: L.levelTile }, withLevels, color, alpha);
       if (t.outlineWidth > 0) {
         ctx.strokeStyle = stroke;
         ctx.lineJoin = 'round';
@@ -161,6 +169,7 @@ export function drawRoomList(ctx: CanvasRenderingContext2D, L: RoomLayer, rooms:
     ctx.globalAlpha = 1;
   }
   groups.close();
+  return levelsDrawn;
 }
 
 /**

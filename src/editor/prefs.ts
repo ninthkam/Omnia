@@ -13,6 +13,8 @@ export interface Prefs {
   rightPanel: boolean;
   /** Draw every requirement tether (on), or only those of selected doors and icons (off). */
   showTethers: boolean;
+  /** Show the level inside each room on the world map (Shift+L). */
+  showLevels: boolean;
   /** Whether the presets drawer above the sheet tabs is open. */
   presetsOpen: boolean;
   /** Whether the minimap is shown in the corner of the map (M). */
@@ -24,7 +26,7 @@ export interface Prefs {
 }
 
 const STORAGE_KEY = 'omnia.prefs.v1';
-const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, presetsOpen: false, minimap: true, tourSeen: false, splash: true };
+const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, showLevels: true, presetsOpen: false, minimap: true, tourSeen: false, splash: true };
 
 export class PrefsStore {
   private value: Prefs;

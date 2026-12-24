@@ -298,6 +298,14 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | If a cut cannot be worked out, the piece is left as it was and a notice says so; ground is never lost | Claude Code, v2 step 3 |
 | 2026-12-24 | The Block tool is now called Ground, since it draws both blocks and freehand shapes; its key stays B | Claude Code, v2 step 3 |
 | 2026-12-24 | The world map will show each room's level (its terrain), as its own small step 3b straight after step 3: it gives an overview of the whole world, and the neighbour view in step 7 can reuse it. This changes the design document's rule that only the open level is drawn | User (accepted Claude Code's recommendation, v2 step 3b) |
+| 2026-12-24 | Show levels is switched with Shift+L, a toolbar button and Settings; it starts on and is remembered on this computer, not in the world, like tethers | User (accepted Claude Code's plan, v2 step 3b) |
+| 2026-12-24 | Map image exports include levels when Show levels is on, so a picture matches the screen; in SVG they are shapes, not a picture | User (accepted Claude Code's plan, v2 step 3b) |
+| 2026-12-24 | On the map, levels are for looking at only: clicks still pick the room and Enter opens its level. The minimap, preset thumbnails and the start menu's picture stay plain | User (accepted Claude Code's plan, v2 step 3b) |
+| 2026-12-24 | Terrain left outside its room is not drawn on the map; the level still keeps and flags it | User (accepted Claude Code's plan, v2 step 3b) |
+| 2026-12-24 | Terrain is drawn over the room's fill and under its outline, so walls, doors, names and icons stay clear, and a room lying over another hides its level too | Claude Code, v2 step 3b |
+| 2026-12-24 | Levels fade out as a map cell goes from 3.2 to 1.6 px on screen (10% to 5% zoom at the usual cell size), and ground has an edge line from 16 px (50%): beyond that they are too small to read | Claude Code, v2 step 3b |
+| 2026-12-24 | Each level's shapes are prepared once and reused until its contents change, so moving a room costs nothing extra; small pictures of levels were not needed, as 2,000 rooms with 40,000 pieces stay within the frame budget | Claude Code, v2 step 3b |
+| 2026-12-24 | How levels look on the map is part of each theme: ground is the room's colour darkened, except in Flat Blocks, where it is lightened so it shows on solid rooms and dark names stay readable | Claude Code, v2 step 3b |
 
 ## Open questions
 

@@ -69,6 +69,7 @@ export type ActionId =
   | 'tool.eraser'
   | 'terrain.flip'
   | 'view.tethers'
+  | 'view.levels'
   | 'preset.save'
   | 'file.save'
   | 'file.saveAs'
@@ -126,6 +127,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'terrain.flip', keys: ['F'] },
   // Show every requirement tether, or only those of the selected doors and icons.
   { action: 'view.tethers', keys: ['L'] },
+  // Show or hide the levels inside rooms on the world map (an addition to the design's list).
+  { action: 'view.levels', keys: ['Shift+L'] },
   // Show or hide the minimap (an addition to the design's list).
   { action: 'view.minimap', keys: ['M'] },
   // Door types, in the order open, locked, breakable, one-way, secret, gate.

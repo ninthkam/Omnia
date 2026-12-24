@@ -572,6 +572,32 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-3b',
+    title: "What's new: levels on the map",
+    slides: [
+      {
+        title: 'See every level at once',
+        body: [
+          'The world map now shows the ground and platforms inside each room, so you can see which rooms are designed and how they line up.',
+          '- Terrain moves with its room, and follows the layer it is on.',
+          '- To change a level, select its room and press {level.open}, as before.',
+        ],
+        image: '/whats-new/v2-step-3b/map.png',
+        imageAlt: 'A map of connected rooms in three colours, with ground, slopes and platforms showing inside most of them',
+      },
+      {
+        title: 'Show or hide levels',
+        body: [
+          'Press {view.levels}, or the button above the minimap one on the left toolbar, for the plain map.',
+          '- Image exports follow the switch: levels are in the picture when they are on the map.',
+          '- Zoomed far out, levels fade away once rooms are too small to read.',
+        ],
+        image: '/whats-new/v2-step-3b/plain.png',
+        imageAlt: 'The same map with levels hidden: plain rooms, doors and names',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

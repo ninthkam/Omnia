@@ -40,7 +40,7 @@ export const TOUR: readonly TourChapter[] = [
         body: [
           'Each time Omnia opens, the start menu comes up. [Enter] continues the world you were working on.',
           '- New world starts a blank one; Load world opens a .omnia.json file; Sample world opens Lantern Hollow to explore. The world they replace is kept in Recover.',
-          '- Settings holds this computer\'s preferences: scrolling, the minimap, tethers and the splash.',
+          '- Settings holds this computer\'s preferences: scrolling, the minimap, levels, tethers and the splash.',
           '- World menu → Main menu brings the start menu back.',
         ],
         image: '/tour/start.png',
@@ -435,6 +435,7 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Zoom to selection', actions: ['view.fitSelection'] },
       { label: 'Show grid, snap to grid', actions: ['grid.toggleVisible', 'grid.toggleSnap'] },
       { label: 'All tethers or selection only', actions: ['view.tethers'] },
+      { label: 'Show or hide levels on the map', actions: ['view.levels'] },
       { label: 'Minimap', actions: ['view.minimap'] },
       { label: 'Search the outliner', actions: ['outliner.search'] },
     ],

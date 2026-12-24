@@ -64,6 +64,9 @@ export function SettingsDialog(props: { prefs: PrefsStore; onClose: () => void }
         <Row label="Show the minimap">
           <Toggle testId="settings-minimap" checked={p.minimap} onChange={(v) => prefs.set({ minimap: v })} />
         </Row>
+        <Row label="Show levels" hint="The ground and platforms inside each room, on the world map">
+          <Toggle testId="settings-levels" checked={p.showLevels} onChange={(v) => prefs.set({ showLevels: v })} />
+        </Row>
         <Row label="Show every tether" hint="Off: only the tethers of selected doors and icons">
           <Toggle testId="settings-tethers" checked={p.showTethers} onChange={(v) => prefs.set({ showTethers: v })} />
         </Row>

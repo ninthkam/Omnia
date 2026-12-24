@@ -99,3 +99,32 @@ export function check(r: Awaited<ReturnType<typeof stopFrames>>) {
 
 export const setCamera = (page: Page, cam: { x: number; y: number; zoom: number }) =>
   page.evaluate((cam) => (window as any).__omnia.view.setCamera(cam), cam);
+
+/** Puts about 20 pieces of terrain in every room (40,000 in all), one in ten of them curved; every tenth room has a piece left outside. */
+export async function fillEveryRoom(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const { editor } = (window as any).__omnia;
+    const sheet = editor.doc.sheets[0];
+    const t = 8;
+    let count = 0;
+    const rooms = sheet.rooms.map((room: any, n: number) => {
+      const { x, y, width, height } = room.parts[0];
+      const elements: object[] = [];
+      for (let i = 0; i < 20; i++) {
+        const w = Math.floor(width / t / 5);
+        const px = (i % 5) * w * t;
+        const py = Math.floor(i / 5) * Math.floor(height / t / 4) * t;
+        const id = `${n}-${i}`;
+        if (i % 10 === 3) elements.push({ id, type: 'shape', points: [[0, 2], [1, 0.4], [2, 0], [3, 1], [3, 2.6], [1.5, 3]].map(([a, b]) => ({ x: px + a! * t, y: py + b! * t, smooth: true })) });
+        else if (i % 4 === 0) elements.push({ id, type: 'shape', points: [{ x: px + 3 * t, y: py + 3 * t }, { x: px, y: py + 3 * t }, { x: px + 3 * t, y: py }] });
+        else if (i % 4 === 1) elements.push({ id, type: 'platform', x: px, y: py + t, width: 4 * t });
+        else elements.push({ id, type: 'block', rects: [{ x: px, y: py + t, width: w * t, height: 2 * t }] });
+      }
+      if (n % 10 === 0) elements.push({ id: `${n}-out`, type: 'block', rects: [{ x: -6 * t, y: 0, width: 8 * t, height: 2 * t }] });
+      count += elements.length;
+      return { ...room, level: { x, y, elements } };
+    });
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    return count;
+  });
+}

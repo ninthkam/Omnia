@@ -32,7 +32,7 @@ export const OUTLINE: Theme = {
     roomSize: 10,
     roomColor: 'rgba(235, 238, 245, 0.5)',
   },
-  level: { ...NEON_DRAFT.level, solidMix: 0.14, solidEdge: 1.25 },
+  level: { ...NEON_DRAFT.level, solidMix: 0.14, solidEdge: 1.25, mapGround: { toward: '#0f1013', amount: 0.78 }, mapEdge: { toward: '#0f1013', amount: 0.45 }, mapEdgeWidth: 0.75 },
   door: { color: '#e9edf5', thickness: 4, glyph: 7, secretOpacity: 0.55 },
   icon: {
     ...NEON_DRAFT.icon,

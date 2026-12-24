@@ -94,6 +94,10 @@ export interface Theme {
     /** Thin platforms: thickness as a share of a tile, and the colour theirs leans toward. */
     platformThickness: number;
     platformTint: string;
+    /** Levels on the world map: ground is the room's colour moved toward another, and so are its edge and platforms. */
+    mapGround: { toward: string; amount: number };
+    mapEdge: { toward: string; amount: number };
+    mapEdgeWidth: number;
   };
   /** The selection box (marquee). */
   marquee: { stroke: string; fill: string };

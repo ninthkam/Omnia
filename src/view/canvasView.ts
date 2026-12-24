@@ -310,6 +310,14 @@ export class CanvasView implements ToolHost {
     this.editor.dispatch(null);
   }
 
+  /** Shift+L: show or hide the levels inside rooms on the world map. */
+  toggleLevels(): void {
+    const on = !this.prefs.get().showLevels;
+    this.prefs.set({ showLevels: on });
+    this.editor.say(on ? 'Showing levels on the map (Shift+L)' : 'Levels hidden on the map (Shift+L)');
+    this.editor.dispatch(null);
+  }
+
   /** M: show or hide the minimap. */
   toggleMinimap(): void {
     const on = !this.prefs.get().minimap;
@@ -607,6 +615,7 @@ export class CanvasView implements ToolHost {
       doorGhost: this.doorGhost,
       iconGhost: this.tool.id === 'icon' ? this.iconGhost : null,
       tethers: this.prefs.get().showTethers ? 'all' : 'selected',
+      levelTile: this.prefs.get().showLevels ? tileSize(doc.settings) : null,
       editingNote: this.text.editingId,
       measureText,
     });

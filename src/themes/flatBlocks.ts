@@ -33,7 +33,7 @@ export const FLAT_BLOCKS: Theme = {
     roomSize: 11,
     roomColor: 'rgba(10, 12, 16, 0.78)',
   },
-  level: { ...NEON_DRAFT.level, solidMix: 0.8, solidEdge: 1 },
+  level: { ...NEON_DRAFT.level, solidMix: 0.8, solidEdge: 1, mapGround: { toward: '#ffffff', amount: 0.12 }, mapEdge: { toward: '#ffffff', amount: 0.6 }, mapEdgeWidth: 0.75 },
   door: { color: '#ffffff', thickness: 5, glyph: 8, secretOpacity: 0.7 },
   icon: {
     ...NEON_DRAFT.icon,

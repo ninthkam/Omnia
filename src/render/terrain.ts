@@ -37,7 +37,7 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, s: Scene, view: Rect,
   const look = s.theme.level;
   const edge = themedRoomColors(s.theme, color).stroke;
   const solid = mixColor(s.theme.canvas.background, color, look.solidMix);
-  const ground = groundPath(ctx, s, visible);
+  const ground = groundPath(newPath(ctx), s, visible);
   const platforms = visible.filter(isPlatform);
 
   ctx.save();
@@ -55,7 +55,7 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, s: Scene, view: Rect,
     beyond.rect(0, 0, s.width, s.height);
     addRoom(beyond);
     ctx.clip(beyond, 'evenodd');
-    const shapes = groundPath(ctx, s, out);
+    const shapes = groundPath(newPath(ctx), s, out);
     drawGround(ctx, s, shapes, mixColor(s.theme.canvas.background, warn, 0.18), warn);
     drawPlatforms(ctx, s, out.filter(isPlatform), warn);
     ctx.clip(shapes, 'nonzero');
@@ -178,8 +178,11 @@ export function platformPx(s: Pick<LevelScene, 'theme' | 'tile' | 'camera'>): nu
   return Math.max(3, s.tile * s.camera.zoom * s.theme.level.platformThickness);
 }
 
-function groundPath(ctx: CanvasRenderingContext2D, s: LevelScene, elements: readonly LevelElement[]): Path2D {
-  const p = newPath(ctx);
+/** Where map positions land on screen. */
+type Placing = Pick<LevelScene, 'origin' | 'camera' | 'dpr'>;
+
+/** Adds every solid piece to a path. */
+export function groundPath(p: Path2D, s: Placing, elements: readonly LevelElement[]): Path2D {
   // Every shape runs clockwise and its holes the other way, so overlapping pieces never cancel out.
   for (const e of elements) {
     if (isBlock(e)) {
@@ -250,7 +253,7 @@ function addOutlineOf(p: Path2D, s: LevelScene, e: LevelElement): void {
   }
 }
 
-function addRing(p: Path2D, s: LevelScene, points: readonly ShapePoint[]): void {
+function addRing(p: Path2D, s: Placing, points: readonly ShapePoint[]): void {
   const n = points.length;
   const place = (v: Vec) => ({ x: v.x + s.origin.x, y: v.y + s.origin.y });
   // Sharp points sit on device pixels, so straight edges meet the ones beside them; rounded ones would wobble.
@@ -279,13 +282,13 @@ function platformRect(s: LevelScene, e: PlatformElement): Rect {
 }
 
 /** Screen box with its edges on device pixels, so boxes that touch meet exactly. */
-function toScreen(s: LevelScene, r: Rect): Rect {
+function toScreen(s: Pick<Placing, 'camera' | 'dpr'>, r: Rect): Rect {
   const a = pixel(s, r);
   const b = pixel(s, { x: r.x + r.width, y: r.y + r.height });
   return { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
 }
 
-function pixel(s: LevelScene, world: Vec): Vec {
+function pixel(s: Pick<Placing, 'camera' | 'dpr'>, world: Vec): Vec {
   const p = worldToScreen(s.camera, world);
   return { x: Math.round(p.x * s.dpr) / s.dpr, y: Math.round(p.y * s.dpr) / s.dpr };
 }

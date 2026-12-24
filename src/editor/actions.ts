@@ -64,6 +64,9 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'view.tethers':
       view?.toggleTethers();
       return;
+    case 'view.levels':
+      view?.toggleLevels();
+      return;
     case 'view.minimap':
       view?.toggleMinimap();
       return;

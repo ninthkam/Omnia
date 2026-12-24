@@ -313,7 +313,7 @@ describe('export', () => {
       const opts = { ...OPTS, format: 'svg' as const, themeId };
       const r = planExport(editor.doc, editor.activeSheet, opts, { selectionSheet: null, view: null });
       if (!r.ok) throw new Error(r.error);
-      const svg = renderSvg(editor.doc, r.plan, opts, 'all', 'Untitled world');
+      const svg = renderSvg(editor.doc, r.plan, opts, { tethers: 'all', levels: true }, 'Untitled world');
       expect(svg.startsWith('<?xml')).toBe(true);
       expect(wellFormed(svg)).toBe(true);
       for (const id of ['background', 'grid', 'rooms', 'rooms-Rooms', 'doors', 'room-names', 'region-names', 'tethers', 'icons', 'text']) expect(svg).toContain(`id="${id}"`);
@@ -327,7 +327,7 @@ describe('export', () => {
     // No grid when asked.
     const opts = { ...OPTS, format: 'svg' as const, grid: false };
     const r = planExport(editor.doc, editor.activeSheet, opts, { selectionSheet: null, view: null });
-    expect(r.ok && renderSvg(editor.doc, r.plan, opts, 'all')).not.toContain('id="grid"');
+    expect(r.ok && renderSvg(editor.doc, r.plan, opts, { tethers: 'all', levels: true })).not.toContain('id="grid"');
   });
 });
 
