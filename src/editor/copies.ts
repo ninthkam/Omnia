@@ -5,6 +5,7 @@ import { addRooms } from '../commands/rooms';
 import { compound, type Command } from '../commands/command';
 import { newId } from '../model/ids';
 import { shiftItem, withoutPlace } from '../model/items';
+import { relinkLevel } from '../model/levels';
 import { cloneRooms, translateRoom } from '../model/rooms';
 import type { Door, Group, Icon, Note, Project, Room, Sheet } from '../model/types';
 
@@ -72,7 +73,14 @@ export function makeCopies(
   const groupMap = new Map(groups.map((g) => [g.id, { ...g, id: newId() }]));
   const layers = new Set(sheet.layers.map((l) => l.id));
   const regions = new Set(sheet.regions.map((r) => r.id));
-  const cloned = cloneRooms(source, dx, dy);
+  // Old id -> new id of everything a wire may join: what is in the levels, doors and icons.
+  const ids = new Map<string, string>();
+  const fresh = (old: string) => {
+    const id = newId();
+    ids.set(old, id);
+    return id;
+  };
+  const cloned = cloneRooms(source, dx, dy, ids);
   // Old part id -> new part id and new room id, so copied doors stay on the copied walls.
   const partMap = new Map<string, { partId: string; roomId: string }>();
   source.forEach((room, i) => room.parts.forEach((p, j) => partMap.set(p.id, { partId: cloned[i]!.parts[j]!.id, roomId: cloned[i]!.id })));
@@ -81,22 +89,22 @@ export function makeCopies(
   for (const d of sourceDoors) {
     const to = partMap.get(d.partId);
     if (!to) continue;
-    doors.push({ ...d, id: newId(), ...to, toRoomId: null, layerId: layers.has(d.layerId) ? d.layerId : doorLayer });
+    doors.push({ ...d, id: fresh(d.id), ...to, toRoomId: null, layerId: layers.has(d.layerId) ? d.layerId : doorLayer });
   }
-  const rooms = cloned.map((r) => ({
+  const placed = cloned.map((r) => ({
     ...r,
     layerId: layers.has(r.layerId) ? r.layerId : activeLayerId,
     regionId: r.regionId && regions.has(r.regionId) ? r.regionId : null,
     groupId: r.groupId ? (groupMap.get(r.groupId)?.id ?? null) : null,
   }));
-  const usedGroups = new Set(rooms.map((r) => r.groupId));
+  const usedGroups = new Set(placed.map((r) => r.groupId));
   // Copied items stay in their copied room; items whose room is not copied land loose (and attach where they land).
   const roomMap = new Map(source.map((r, i) => [r.id, cloned[i]!.id]));
   const itemLayer = (layerId: string, name: string) =>
     layers.has(layerId) ? layerId : (sheet.layers.find((l) => l.name === name)?.id ?? activeLayerId);
   const icons = sourceItems.icons.map((i) => ({
     ...shiftItem(i.roomId && roomMap.has(i.roomId) ? i : withoutPlace(i), dx, dy),
-    id: newId(),
+    id: fresh(i.id),
     roomId: i.roomId ? (roomMap.get(i.roomId) ?? null) : null,
     layerId: itemLayer(i.layerId, 'Icons'),
   }));
@@ -108,6 +116,7 @@ export function makeCopies(
     roomId: n.roomId ? (roomMap.get(n.roomId) ?? null) : null,
     layerId: itemLayer(n.layerId, 'Annotations'),
   }));
+  const rooms = placed.map((r) => ({ ...r, level: relinkLevel(r.level, ids) }));
   return { rooms, groups: [...groupMap.values()].filter((g) => usedGroups.has(g.id)), doors, icons, notes };
 }
 

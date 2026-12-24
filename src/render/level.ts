@@ -13,7 +13,8 @@ import { drawGhosts, drawItems } from './levelItems';
 import { newPath } from './paths';
 import { drawGrid, drawMarquee, drawSnapMarker, intersect, type RenderResult } from './renderer';
 import { addOutline, drawMeasure, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
-import { isMarkup } from '../model/markup';
+import { isOverlay } from '../model/logic';
+import { drawAppearing, drawAreas, drawTriggerGhost, drawTriggers, drawWireDraft, drawWires, type TriggerGhost, type WireDraft } from './logic';
 import { drawBeats, drawCallouts, drawMarkupLines } from './markup';
 import { drawMoving } from './moving';
 import { drawEraser, drawHoverTile, drawInk, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
@@ -57,6 +58,9 @@ export interface LevelScene {
   /** What the Item and Player tools would place, on the map. */
   itemGhost: IconGhost | null;
   figureGhost: Vec | null;
+  /** What the Logic tool would place, and the wire it is drawing. */
+  triggerGhost: TriggerGhost | null;
+  wireDraft: WireDraft | null;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -134,12 +138,15 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   // A margin, so spikes, springs and labels at the edge of the window are not cut off.
   const near = inflateRect(view, Math.max(s.tile, 24 / camera.zoom));
   const all = s.terrain.elementsIn({ ...near, x: near.x - s.origin.x, y: near.y - s.origin.y });
-  const visible = s.terrain.markup ? all : all.filter((e) => !isMarkup(e));
+  const visible = s.terrain.markup ? all : all.filter((e) => !isOverlay(e));
   const outside = new Set(outsideElements(room, s.contents, s.player));
   drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
+  drawAreas(ctx, s, visible, outside);
   drawMoving(ctx, s, visible, outside);
+  drawTriggers(ctx, s, visible, outside);
   drawMarkupLines(ctx, s, visible, outside);
   const iconsDrawn = drawItems(ctx, s, visible, outside);
+  drawAppearing(ctx, s, visible);
 
   // Walls, with a gap at every opening.
   const walls = wallsWithGaps(outline, openings);
@@ -148,10 +155,13 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const shown = openings.filter((o) => onScreen(o, view));
   for (const o of shown) if (drawOpening(ctx, s, o)) doorsDrawn++;
   for (const o of shown) drawOpeningLabel(ctx, s, o);
+  drawWires(ctx, s, visible);
   drawBeats(ctx, s, visible, outside);
   drawCallouts(ctx, s, visible, outside);
   drawTerrainSelection(ctx, s, visible);
   drawGhosts(ctx, s, s.itemGhost, s.figureGhost);
+  if (s.triggerGhost) drawTriggerGhost(ctx, s, s.triggerGhost);
+  if (s.wireDraft) drawWireDraft(ctx, s, s.wireDraft, visible);
   if (s.hoverTile) drawHoverTile(ctx, s, s.hoverTile);
   if (s.ink) drawInk(ctx, s, s.ink, s.inkRoute ?? color, s.inkRoute === null);
   if (s.eraser) drawEraser(ctx, s, s.eraser);

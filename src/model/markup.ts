@@ -188,7 +188,11 @@ export function markupLine(e: MarkupElement): readonly Vec[] {
 }
 
 export function distanceToMarkup(e: MarkupElement, p: Vec): number {
-  const line = markupLine(e);
+  return distanceToLine(markupLine(e), p);
+}
+
+/** How far a point is from a line of straight pieces. */
+export function distanceToLine(line: readonly Vec[], p: Vec): number {
   let best = Infinity;
   for (let i = 0; i + 1 < line.length; i++) {
     const [a, b] = [line[i]!, line[i + 1]!];
@@ -203,13 +207,17 @@ export function distanceToMarkup(e: MarkupElement, p: Vec): number {
 /** Whether any of it is in a box. */
 export function markupTouches(e: MarkupElement, r: Rect, measure?: MeasureText): boolean {
   if (e.type !== 'callout' && !meets(markupBounds(e), r)) return false;
-  const line = markupLine(e);
-  if (line.some((p, i) => i > 0 && crossesBox(line[i - 1]!, p, r))) return true;
+  if (lineTouches(markupLine(e), r)) return true;
   if (e.type !== 'callout') return false;
   return meets(calloutBox(e, measure), r);
 }
 
 const meets = (a: Rect, b: Rect) => a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
+
+/** Whether any of a line of straight pieces is in a box. */
+export function lineTouches(line: readonly Vec[], r: Rect): boolean {
+  return line.some((p, i) => i > 0 && crossesBox(line[i - 1]!, p, r));
+}
 
 /** Whether a straight piece is partly in a box. */
 function crossesBox(a: Vec, b: Vec, r: Rect): boolean {

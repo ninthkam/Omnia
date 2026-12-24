@@ -32,7 +32,7 @@ export const OUTLINE: Theme = {
     roomSize: 10,
     roomColor: 'rgba(235, 238, 245, 0.5)',
   },
-  level: { ...NEON_DRAFT.level, solidMix: 0.14, solidEdge: 1.25, mapGround: { toward: '#0f1013', amount: 0.78 }, mapEdge: { toward: '#0f1013', amount: 0.45 }, mapEdgeWidth: 0.75, mapSurface: 0.5, moving: '#f2dd7c', movingMix: 0.12,
+  level: { ...NEON_DRAFT.level, solidMix: 0.14, solidEdge: 1.25, mapGround: { toward: '#0f1013', amount: 0.78 }, mapEdge: { toward: '#0f1013', amount: 0.45 }, mapEdgeWidth: 0.75, mapSurface: 0.5, moving: '#f2dd7c', movingMix: 0.12, logic: '#8fdcf0',
     markup: { arc: '#e6e9f0', routes: { intended: '#8fe0ad', secret: '#c6abee', return: '#f0b083' }, callout: { fill: 'rgba(15, 16, 19, 0.94)', line: '#8d94a3', text: '#dfe3ec' }, idea: '#8fd8ce' },
     surfaces: {
       kill: { color: '#ff6b78', mix: 0.18, opacity: 1 },

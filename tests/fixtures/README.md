@@ -49,3 +49,7 @@ old build before changing the layout, and a migration in
 - `v11-markup.omnia.json`: schema version 11 (v2 step 5): the v10 moving sample plus a jump arc,
   a secret route with two beats (saved out of order), a return route, a callout and
   an idea, with unknown fields on the arc, on a point and on a beat.
+- `v12-logic.omnia.json`: schema version 12 (v2 step 6a): the v11 markup sample plus a lever, a
+  pressure plate, an area and a kind of trigger from a later version, wires to a
+  mover, an item and a door (one from a map icon), and a wired plate in the preset,
+  with unknown fields on a trigger and on a wire.

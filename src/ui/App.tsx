@@ -5,6 +5,7 @@ import type { ProjectSession } from '../editor/projectSession';
 import { LATEST_WHATS_NEW, unseenWhatsNew } from '../tutorial/whatsNew';
 import { CanvasView } from '../view/canvasView';
 import { Inspector } from './Inspector';
+import { LogicToolBar } from './LogicSection';
 import { MarkupToolBar } from './MarkupSection';
 import { MovingToolBar } from './MovingSection';
 import { LevelBar } from './LevelBar';
@@ -105,6 +106,7 @@ export function App(props: {
             <LevelItemToolBar editor={props.editor} view={view} />
             <MovingToolBar editor={props.editor} view={view} />
             <MarkupToolBar editor={props.editor} view={view} />
+            <LogicToolBar editor={props.editor} view={view} />
             <SlopeToolBar editor={props.editor} view={view} />
             <EraserToolBar editor={props.editor} view={view} />
           </>

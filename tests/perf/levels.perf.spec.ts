@@ -417,3 +417,79 @@ test('a level with 4,000 pieces and 900 pieces of markup: pan, slide a beat and 
   expect(await depth()).toBe(was + 1);
   results.forEach(check);
 });
+
+/** The full level with 300 triggers and 600 wires, some of them right across it. */
+test('a level with 4,000 pieces and 600 wires: pan, draw a wire and move everything smoothly', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const wires = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const rooms = sheet.rooms.map((r: any) => {
+      if (r.id !== id) return r;
+      const old = r.level.elements;
+      const placeOf = (e: any) => e.rects?.[0] ?? e.points?.[0] ?? e;
+      const elements = old.map((e: any, i: number) => {
+        if (i % 4 || i >= 3600) return e;
+        const { x, y } = placeOf(e);
+        const n = i / 4;
+        if (n % 3 === 0) {
+          const kind = ['lever', 'plate', 'area'][(n / 3) % 3]!;
+          const [width, height] = kind === 'lever' ? [8, 8] : kind === 'plate' ? [16, 2] : [40, 32];
+          return { id: e.id, type: 'trigger', kind, x, y, width, height };
+        }
+        // Two wires for each trigger: to the item after it, and to one much further on.
+        if (n % 3 === 1) return { id: e.id, type: 'wire', from: old[i - 4].id, to: old[i + 6].id, text: n % 2 ? 'after 3 seconds' : '' };
+        return { id: e.id, type: 'wire', from: old[i - 8].id, to: old[(i + 402) % 3600].id, text: '' };
+      });
+      // What the wires lead to.
+      const targets = new Set(elements.filter((e: any) => e.type === 'wire').map((e: any) => e.to));
+      const ready = elements.map((e: any, i: number) => {
+        if (!targets.has(e.id)) return e;
+        const { x, y } = placeOf(old[i]);
+        return i % 3 ? { id: e.id, type: 'item', kind: 'enemy', x, y, size: 8, label: '', givesRequirementId: null, requirementId: null } : { id: e.id, type: 'trapDoor', x, y, width: 16, hinge: 'left' };
+      });
+      return { ...r, level: { ...r.level, elements: ready } };
+    });
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.setTool('select');
+    return editor.levelIndex.allWires.filter((w: any) => editor.levelIndex.wirePath(w.id) && !editor.levelIndex.wirePath(w.id).loose).length;
+  });
+  expect(wires).toBe(600);
+  await settle(page);
+  const run = async (name: string, go: () => Promise<unknown>) => {
+    await startFrames(page);
+    await go();
+    const r = await stopFrames(page);
+    report(name, r);
+    return r;
+  };
+  const depth = () => page.evaluate(() => (window as any).__omnia.editor.undoDepth as number);
+  const results = [await run('600 wires, whole level, pan', () => wheelFrames(page, 'pan'))];
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).parts[0];
+    view.setCamera({ x: x + 200, y: y + 200, zoom: 1.6 });
+  });
+  results.push(await run('600 wires, pan close up', () => wheelFrames(page, 'pan')));
+  /** Puts a lever well inside the level under the start of the stroke. */
+  const aim = (all: boolean) =>
+    page.evaluate((all) => {
+      const { editor, view } = (window as any).__omnia;
+      const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).level;
+      const e = editor.levelContents.findLast((e: any) => e.type === 'trigger' && e.kind === 'lever' && e.x > 900 && e.y > 500);
+      const r = view.canvas.getBoundingClientRect();
+      view.setCamera({ x: x + e.x + 4 - (r.width * 0.85) / 1.6, y: y + e.y + 4 - (r.height * 0.5) / 1.6, zoom: 1.6 });
+      editor.setElementSelection(all ? editor.levelIndex.pickable : []);
+      view.setTool(all ? 'select' : 'logic');
+    }, all);
+  await aim(false);
+  results.push(await run('600 wires, draw a wire', () => strokeFrames(page, false, 90)));
+  await aim(true);
+  const was = await depth();
+  results.push(await run('600 wires, move everything', () => strokeFrames(page, false, 90)));
+  expect(await depth()).toBe(was + 1);
+  results.forEach(check);
+});

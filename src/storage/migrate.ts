@@ -93,6 +93,8 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
   9: (data) => data,
   // 11 adds markup (jump arcs, routes and callouts) in the same way.
   10: (data) => data,
+  // 12 adds triggers and wires in the same way.
+  11: (data) => data,
 };
 
 /**

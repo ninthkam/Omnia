@@ -4,6 +4,7 @@ import { blockRings } from '../geometry/levelTerrain';
 import { HANDLE_SIZE, handlePoints, type HandleId } from '../geometry/handles';
 import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { beatPlace, isCallout, isMarkup, isRoute } from '../model/markup';
+import { isWire } from '../model/logic';
 import { bodyBox, isMoving } from '../model/moving';
 import type { PointedElement } from '../model/points';
 import { isBlock, isPlatform, isShape, isTerrain, ringsOf } from '../model/terrain';
@@ -357,7 +358,7 @@ function addOutlineOf(p: Path2D, s: Scene, e: LevelElement): void {
   else if (isPlatform(e)) {
     const r = platformRect(s, e);
     p.rect(r.x, r.y, r.width, r.height);
-  } else if (isMarkup(e) && !isCallout(e)) return; // it glows instead
+  } else if ((isMarkup(e) && !isCallout(e)) || isWire(e)) return; // it glows instead
   else {
     const b = isCallout(e) ? s.terrain.calloutBox(e) : isMoving(e) ? bodyBox(e) : s.terrain.boundsOf(e.id);
     if (!b) return;

@@ -3,7 +3,7 @@ import { copySource, deleteSelection, runAction } from './editor/actions';
 import { Editor } from './editor/editor';
 import { PrefsStore } from './editor/prefs';
 import { parseClip, parseTerrain, serializeClip, serializeTerrain } from './editor/clipboard';
-import { deleteTerrain, placeTerrain, selectedTerrain } from './editor/levelActions';
+import { deleteTerrain, placeTerrain, selectedToCopy } from './editor/levelActions';
 import { placeCopies } from './editor/paste';
 import { DEFAULT_KEYMAP, LEVEL_ACTIONS, matchAction, REPEATING_ACTIONS } from './input/keymap';
 import { IS_MAC, isTypingTarget, isPressable } from './input/platform';
@@ -77,7 +77,7 @@ window.addEventListener('keydown', (e) => {
 let pasteStep = 1;
 const popupOpen = () => document.querySelector('dialog[open]') !== null;
 const copySelection = () => {
-  if (editor.levelRoomId !== null) return serializeTerrain(selectedTerrain(editor));
+  if (editor.levelRoomId !== null) return serializeTerrain(selectedToCopy(editor));
   const c = copySource(editor);
   return serializeClip(c.rooms, c.groups, c.doors, c);
 };

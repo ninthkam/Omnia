@@ -1,9 +1,10 @@
 import { outsideElements } from '../geometry/levelTerrain';
 import { roomOutline } from '../geometry/roomOutline';
 import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
+import { isArea, isTrigger } from '../model/logic';
 import { isMoving } from '../model/moving';
 import { isItem, isPlatform, isTerrain } from '../model/terrain';
-import type { LevelElement, Room } from '../model/types';
+import type { LevelElement, Room, TriggerElement } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
 import { mixColor } from './color';
@@ -15,7 +16,7 @@ import { groundPath } from './terrain';
 /**
  * The levels inside rooms, as the world map shows them: ground and platforms
  * in a softer version of the room's colour (special surfaces in their own),
- * moving things as outlines, and items as dots. Player figures are left out. Each level's shapes
+ * moving things as outlines, levers and plates as small marks, and items as dots. Player figures are left out. Each level's shapes
  * are prepared once, measured from the level's origin, and reused until its
  * contents change; moving its room only moves where they are drawn.
  */
@@ -30,7 +31,7 @@ const MIN_PLATFORM_PX = 1;
 /** Items are dots this large, as a share of their size, once a tile's worth of dot is this large on screen. */
 const DOT = 0.3;
 const DOT_FROM_PX = 0.6;
-/** Moving things show once a tile is this large on screen. */
+/** Moving things, levers and plates show once a tile is this large on screen. */
 const MOVING_FROM_PX = 1.5;
 /** Water is see-through on the map too. */
 const MAP_WATER = 0.6;
@@ -48,6 +49,8 @@ interface Shapes {
   items: Path2D | null;
   /** Moving things, as outlines where they start. */
   moving: Path2D | null;
+  /** Levers and pressure plates, as solid marks. */
+  triggers: Path2D | null;
 }
 
 /** By the list of elements, which is replaced whenever anything in the level changes. */
@@ -57,6 +60,11 @@ export function levelShapes(elements: readonly LevelElement[]): Shapes {
   let s = prepared.get(elements);
   if (!s) prepared.set(elements, (s = shapesAt(null, elements, { x: 0, y: 0, zoom: 1 }, { x: 0, y: 0 }, FINE)));
   return s;
+}
+
+/** Areas, wires and markup stay in the level. */
+function isRealTrigger(e: LevelElement): e is TriggerElement {
+  return isTrigger(e) && !isArea(e);
 }
 
 /** Prepared shapes are drawn at any zoom, so their points are kept to a tiny fraction of a map unit. */
@@ -92,7 +100,16 @@ function shapesAt(ctx: CanvasRenderingContext2D | null, elements: readonly Level
   const things = elements.filter(isMoving);
   const moving = things.length ? make() : null;
   for (const e of things) addMapOutline(moving!, e, at, camera.zoom);
-  return { ground, platforms, items, moving };
+  const levers = elements.filter(isRealTrigger);
+  const triggers = levers.length ? make() : null;
+  for (const e of levers) {
+    // A lever is a small upright mark, and a plate a flat one.
+    const flat = e.width > e.height * 2;
+    const [w, h] = flat ? [e.width, e.width * 0.25] : [e.width * 0.4, e.height * 0.9];
+    const p = at(e.x + (e.width - w) / 2, e.y + e.height - h);
+    triggers!.rect(p.x, p.y, w * camera.zoom, h * camera.zoom);
+  }
+  return { ground, platforms, items, moving, triggers };
 }
 
 export interface MapLevelLook {
@@ -120,7 +137,7 @@ export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, ro
   let drawn = 0;
   for (const room of rooms) {
     const { level } = room;
-    if (!level || !level.elements.some((e) => isTerrain(e) || isItem(e) || isMoving(e))) continue;
+    if (!level || !level.elements.some((e) => isTerrain(e) || isItem(e) || isMoving(e) || isRealTrigger(e))) continue;
     if (drawn++ === 0) beginGroup(ctx, 'levels', 'Levels');
     // Close up, the clip also keeps edge lines within the room's rounded corners.
     const clipped = edged || outsideElements(room).length > 0;
@@ -157,6 +174,10 @@ export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, ro
       ctx.strokeStyle = mixColor(look.moving, look.mapGround.toward, look.mapSurface);
       ctx.lineWidth = Math.max(1, thick * 0.6) / scale;
       ctx.stroke(shapes.moving);
+    }
+    if (shapes.triggers && L.tile * camera.zoom >= MOVING_FROM_PX) {
+      ctx.fillStyle = mixColor(look.logic, look.mapGround.toward, look.mapSurface);
+      ctx.fill(shapes.triggers);
     }
     if (shapes.items && L.tile * camera.zoom * DOT >= DOT_FROM_PX) {
       ctx.fillStyle = L.theme.icon.color;

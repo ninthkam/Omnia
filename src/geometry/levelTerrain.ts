@@ -3,6 +3,7 @@ import { levelOrigin } from '../model/levels';
 import { partBounds } from '../model/rooms';
 import { rectContains } from './rect';
 import { isMarkup, markupStart, markupTouches } from '../model/markup';
+import { isTrigger } from '../model/logic';
 import { hasPath, isMoving } from '../model/moving';
 import { allPoints, elementBounds, elementCentre, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
 import type { BlockElement, Level, LevelElement, Part, PlatformElement, Rect, Room, ShapeElement, Vec } from '../model/types';
@@ -79,7 +80,7 @@ export function coveredBy(e: LevelElement, area: readonly Rect[], player = 0): b
   }
   const b = elementBounds(e, player);
   if (b) for (const r of area) if (b.x >= r.x - EPS && b.y >= r.y - EPS && b.x + b.width <= r.x + r.width + EPS && b.y + b.height <= r.y + r.height + EPS) return true;
-  if (isItem(e) || isFigure(e) || isMoving(e)) {
+  if (isItem(e) || isFigure(e) || isMoving(e) || isTrigger(e)) {
     const middles = hasPath(e) ? e.path : [elementCentre(e, player)!];
     return middles.every((c) => area.some((r) => c.x >= r.x - EPS && c.x <= r.x + r.width + EPS && c.y >= r.y - EPS && c.y <= r.y + r.height + EPS));
   }

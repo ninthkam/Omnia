@@ -1,3 +1,4 @@
+import { isWire, relinkWires } from './logic';
 import { copyElement } from './markup';
 import { roomBounds } from './rooms';
 import type { Level, ProjectSettings, Room, Vec } from './types';
@@ -46,7 +47,19 @@ export function translateLevel(level: Level, dx: number, dy: number): Level {
   return { ...level, x: level.x + dx, y: level.y + dy };
 }
 
-/** An independent copy of a level: everything in it gets a new id. */
-export function cloneLevel(level: Level | null): Level | null {
-  return level && { ...level, elements: level.elements.map(copyElement) };
+/**
+ * An independent copy of a level: everything in it gets a new id, which is
+ * noted in `ids` by the old one. Wires may lead to icons and doors, so they
+ * still name their old ends until `relinkLevel` is given all the new ids.
+ */
+export function cloneLevel(level: Level | null, ids: Map<string, string>): Level | null {
+  if (!level) return null;
+  const elements = level.elements.map(copyElement);
+  elements.forEach((e, i) => ids.set(level.elements[i]!.id, e.id));
+  return { ...level, elements };
+}
+
+/** The last step of copying a level: wires join the copies of what they joined. One whose ends were not both copied is left out. */
+export function relinkLevel(level: Level | null, ids: ReadonlyMap<string, string>): Level | null {
+  return level && level.elements.some(isWire) ? { ...level, elements: relinkWires(level.elements, ids) } : level;
 }

@@ -1,7 +1,8 @@
 import { addElements, moveElements, replaceElement } from '../../commands/levels';
 import { hitPoint, type PointHit } from '../../geometry/pointHandles';
 import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeRect, type HandleId } from '../../geometry/handles';
-import { arcText, copyElement, isCallout, isMarkup, markupStart } from '../../model/markup';
+import { copyElements, isTrigger, withTheirWires } from '../../model/logic';
+import { arcText, isCallout, isMarkup, markupStart } from '../../model/markup';
 import { bodyBox, isMoving } from '../../model/moving';
 import { canRound, handleBox, isLoose, isSound, pointOffset, pointsOf, resized, withMovedPoints, withNewPoint, withRounded, type PointedElement } from '../../model/points';
 import { elementBounds, isFigure, translateElement } from '../../model/terrain';
@@ -160,7 +161,12 @@ export class LevelSelectTool implements Tool {
       }
       return editor.elementSelection.size > 1 ? editor.setElementSelection([s.id]) : undefined;
     }
-    if (s.kind === 'blank' && !s.shift) editor.setElementSelection([]);
+    if (s.kind === 'blank' && !s.shift) {
+      // An area is picked by its edge, so what is in it can be; a click on nothing else in it takes it as well.
+      const f = host.levelFrame();
+      const area = f && editor.levelIndex.areaAt(toLocal(f, s.world));
+      editor.setElementSelection(area ? [area.id] : []);
+    }
     if ((s.kind === 'move' || s.kind === 'resize') && editor.hasPreview) {
       const done = editor.commitPreview();
       if (done && s.kind === 'move' && s.copies) editor.setElementSelection(s.copies.map((e) => e.id));
@@ -257,10 +263,10 @@ export class LevelSelectTool implements Tool {
       return { kind: 'marquee', from: s.world, base };
     }
     const ids = editor.elementSelection;
-    // A figure stands on its feet, in the middle of a tile.
+    // A figure stands on its feet, in the middle of a tile, and triggers on the bottom of their box.
     const grabbed = editor.levelIndex.element(s.id)!;
-    const b = isFigure(grabbed) ? { x: grabbed.x - f.tile / 2, y: grabbed.y } : grabbed.type === 'launchPad' ? { ...(grabbed as LevelElement & Vec) } : isMoving(grabbed) ? bodyBox(grabbed) : isMarkup(grabbed) ? markupStart(grabbed) : editor.levelIndex.boundsOf(s.id)!;
-    const copies = s.alt ? editor.levelContents.filter((e) => ids.has(e.id)).map(copyElement) : null;
+    const b = isFigure(grabbed) ? { x: grabbed.x - f.tile / 2, y: grabbed.y } : isTrigger(grabbed) ? { x: grabbed.x, y: grabbed.y + grabbed.height } : grabbed.type === 'launchPad' ? { ...(grabbed as LevelElement & Vec) } : isMoving(grabbed) ? bodyBox(grabbed) : isMarkup(grabbed) ? markupStart(grabbed) : editor.levelIndex.boundsOf(s.id)!;
+    const copies = s.alt ? copyElements(withTheirWires(editor.levelContents, ids)) : null;
     return { kind: 'move', from: s.world, anchor: { x: b.x, y: b.y }, ids, copies, loose: isLoose(grabbed) };
   }
 }
@@ -291,5 +297,11 @@ function pointAt(p: ToolPointer, f: LevelFrame, host: ToolHost) {
 }
 
 function elementUnder(p: ToolPointer, f: LevelFrame, host: ToolHost): LevelElement | null {
-  return host.editor.levelIndex.elementAt(toLocal(f, p.world), PLATFORM_REACH_PX * host.worldPerPixel());
+  const { editor } = host;
+  const at = toLocal(f, p.world);
+  const hit = editor.levelIndex.elementAt(at, PLATFORM_REACH_PX * host.worldPerPixel());
+  if (hit) return hit;
+  // An area that is already selected can be dragged by its inside.
+  const area = editor.levelIndex.areaAt(at);
+  return area && editor.elementSelection.has(area.id) ? area : null;
 }

@@ -2,15 +2,17 @@ import { setGrid } from '../commands/settings';
 import { outsideIds } from '../commands/levels';
 import type { Editor } from '../editor/editor';
 import { IS_MAC } from '../input/platform';
-import { blockAsShape, canFlip, deletePoints, deleteTerrain, editBlockPoints, flipSelected, placeTerrain, selectedTerrain, setRounded } from '../editor/levelActions';
+import { blockAsShape, canFlip, deletePoints, deleteTerrain, editBlockPoints, flipSelected, placeTerrain, selectedTerrain, selectedToCopy, setRounded } from '../editor/levelActions';
 import { playerHeight } from '../model/levels';
 import { allPoints, isBlock, isFigure, isItem, isPlatform, isShape, isSlope, removePoints } from '../model/terrain';
 import { isArc, isCallout, isRoute } from '../model/markup';
+import { isTrigger, isWire, triggerKind, TRIGGER_KINDS } from '../model/logic';
 import { isMoving, MOVING_KINDS, MOVING_LABELS } from '../model/moving';
 import type { LevelElement } from '../model/types';
 import { openingsOf } from '../geometry/openings';
 import { openingText } from '../render/level';
 import { Row, Section, Toggle } from './fields';
+import { LogicSection } from './LogicSection';
 import { MarkupSection } from './MarkupSection';
 import { MovingSection } from './MovingSection';
 import { DrawModeToggle, levelSizeText } from './LevelBar';
@@ -28,6 +30,8 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
   const openings = openingsOf(roomId, editor.index.doorsOfRoom(roomId));
   const selected = selectedTerrain(editor);
   const outside = outsideIds(room, editor.levelContents, playerHeight(editor.displayDoc.settings));
+  const wires = editor.levelIndex.allWires;
+  const loose = wires.filter((w) => editor.levelIndex.wirePath(w.id)?.loose);
   const shape = editor.selectedShape;
   const points = editor.pointSelection.size;
   const all = shape ? allPoints(shape) : [];
@@ -53,6 +57,17 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
         </Section>
       )}
 
+      {loose.length > 0 && (
+        <Section title="Loose wires">
+          <p class="hint warn" data-testid="level-loose">
+            {loose.length === 1 ? '1 wire leads' : `${loose.length} wires lead`} to something that is in another room now. Merging the rooms joins {loose.length === 1 ? 'it' : 'them'} up again.
+          </p>
+          <button type="button" class="btn" data-testid="level-loose-select" onClick={() => editor.setElementSelection(loose.map((w) => w.id))}>
+            Select {loose.length === 1 ? 'it' : 'them'}
+          </button>
+        </Section>
+      )}
+
       {selected.length > 0 && (
         <Section title="Selected">
           <p data-testid="terrain-selected">{terrainText(selected)}</p>
@@ -67,7 +82,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
                 Edit points
               </button>
             )}
-            <button type="button" class="btn" data-testid="terrain-duplicate" onClick={() => placeTerrain(editor, selected, 1, 'Duplicate')}>
+            <button type="button" class="btn" data-testid="terrain-duplicate" onClick={() => placeTerrain(editor, selectedToCopy(editor), 1, 'Duplicate')}>
               Duplicate
             </button>
             <button type="button" class="btn danger" data-testid="terrain-delete" onClick={() => deleteTerrain(editor)}>
@@ -85,6 +100,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
       <GroundSection editor={editor} roomId={roomId} selected={selected} />
       <ItemSection editor={editor} roomId={roomId} selected={selected} />
       <MovingSection editor={editor} roomId={roomId} selected={selected} />
+      <LogicSection editor={editor} roomId={roomId} selected={selected} />
       <MarkupSection editor={editor} roomId={roomId} selected={selected} />
 
       {shape && (
@@ -133,7 +149,10 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
             return (
               <li class="opening-row">
                 <span>{to}</span>
-                <span class={o.onWall ? 'muted' : 'warn'}>{how || 'Open'}</span>
+                <span class={o.onWall ? 'muted' : 'warn'}>
+                  {how || 'Open'}
+                  {wires.some((w) => w.to === o.door.id) && <span data-testid="opening-wired"> · wired</span>}
+                </span>
                 {req && <span class="swatch-sm" style={{ background: req.color }} />}
               </li>
             );
@@ -153,10 +172,14 @@ function nameOf(e: LevelElement): string | null {
   if (isItem(e)) return 'item';
   if (isFigure(e)) return 'player figure';
   if (isMoving(e)) return MOVING_LABELS[e.type].toLowerCase();
+  if (isTrigger(e)) return TRIGGER_NAMES[triggerKind(e)];
+  if (isWire(e)) return 'wire';
   return isArc(e) ? 'jump arc' : isRoute(e) ? 'route' : isCallout(e) ? 'callout' : null;
 }
 
-const NAMES = ['block', 'slope', 'shape', 'platform', 'item', 'player figure', ...MOVING_KINDS.map((k) => MOVING_LABELS[k].toLowerCase()), 'jump arc', 'route', 'callout'];
+const TRIGGER_NAMES = { lever: 'lever', plate: 'pressure plate', area: 'trigger area' };
+
+const NAMES = ['block', 'slope', 'shape', 'platform', 'item', 'player figure', ...MOVING_KINDS.map((k) => MOVING_LABELS[k].toLowerCase()), ...TRIGGER_KINDS.map((k) => TRIGGER_NAMES[k]), 'wire', 'jump arc', 'route', 'callout'];
 
 /** "2 blocks, 1 slope". */
 function terrainText(elements: readonly LevelElement[]): string {

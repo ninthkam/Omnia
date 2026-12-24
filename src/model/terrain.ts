@@ -2,6 +2,7 @@ import { edgeCurves, shapeRings } from '../geometry/curves';
 import { isProperArea, polygonCentre } from '../geometry/polygon';
 import { bodyBox, isMoving, movingBounds, translateMoving } from './moving';
 import { isMarkup, markupBounds, markupStart, translateMarkup } from './markup';
+import { isTrigger, isWire } from './logic';
 import type { BlockElement, FigureElement, ItemElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, TerrainElement, Vec } from './types';
 
 /**
@@ -48,7 +49,7 @@ export function isFigure(e: LevelElement): e is FigureElement {
 
 /** Whether this build can show and edit an element. */
 export function isKnown(e: LevelElement): boolean {
-  return isTerrain(e) || isItem(e) || isFigure(e) || isMoving(e) || isMarkup(e);
+  return isTerrain(e) || isItem(e) || isFigure(e) || isMoving(e) || isMarkup(e) || isTrigger(e) || isWire(e);
 }
 
 /** The player figure is this wide, as a share of its height. */
@@ -58,7 +59,8 @@ const FIGURE_WIDTH = 0.42;
  * Box round an element, or null if this build does not know it. A platform
  * has no height of its own, a moving thing's box takes in everywhere it goes,
  * and a figure is as tall as the world's player (`player`, in map units). The
- * size of a callout's text is a guess here; the level's index measures it.
+ * size of a callout's text is a guess here; the level's index measures it. A
+ * wire has no box of its own, since it goes from one thing to another.
  */
 export function elementBounds(e: LevelElement, player = 0): Rect | null {
   if (isBlock(e)) {
@@ -89,6 +91,7 @@ export function elementBounds(e: LevelElement, player = 0): Rect | null {
   if (isPlatform(e)) return { x: e.x, y: e.y, width: e.width, height: 0 };
   if (isMoving(e)) return movingBounds(e);
   if (isMarkup(e)) return markupBounds(e);
+  if (isTrigger(e)) return { x: e.x, y: e.y, width: e.width, height: e.height };
   if (isItem(e)) return { x: e.x - e.size / 2, y: e.y - e.size / 2, width: e.size, height: e.size };
   if (isFigure(e)) return { x: e.x - (player * FIGURE_WIDTH) / 2, y: e.y - player, width: player * FIGURE_WIDTH, height: player };
   return null;

@@ -362,6 +362,31 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | The hide switch is also on the toolbar and in Settings | Claude Code, v2 step 5 |
 | 2026-12-24 | Edits inside a level skip the checks that move doors with rooms, and what is outside a room is remembered as a list and not a map of pieces, which grew until Chrome paused to clean it up: needed to move 4,000 pieces at once smoothly | Claude Code, v2 step 5 |
 | 2026-12-24 | Where a beat sits on a point of its route, the beat is shown and picked first; slide it along to reach the point, so its number is never covered | Claude Code, v2 step 5 |
+| 2026-12-24 | Triggers are new pieces in a level (a lever, a pressure plate and an area to walk into), and a wire can also start from an item, such as a boss whose defeat opens a door | User (answered Claude Code question, v2 step 6) |
+| 2026-12-24 | There is no spawner piece: a wire that ends on an item, such as an enemy or a key, means the trigger makes it appear, and the item gets a small mark | User (answered Claude Code question, v2 step 6) |
+| 2026-12-24 | A camera zone is a box with a kind: Follow (the camera follows the player and never shows past the box) or Fixed (one still view). It can have a name, and nothing moves on screen | User (answered Claude Code question, v2 step 6) |
+| 2026-12-24 | Levels have their own camera size, 32 × 18 tiles by default, as one setting for the whole world. The map's 16 × 9 cell screen frame stays as it is, since it covers 64 × 36 tiles and most rooms are smaller than that | User (answered Claude Code question, v2 step 6) |
+| 2026-12-24 | Step 6 is built in two parts, 6a (triggers and wires) and 6b (camera zones), each with its own review, because they have little to do with each other | User (approved plan, v2 step 6) |
+| 2026-12-24 | Wires stay in one level: they reach the doors in its room's own walls, but nothing inside other rooms | User (approved plan, v2 step 6) |
+| 2026-12-24 | Ground cannot be wired; a trap door or a mover does that job | User (approved plan, v2 step 6) |
+| 2026-12-24 | H also hides wires, trigger areas and camera zones. Levers and pressure plates stay, since they are real pieces | User (approved plan, v2 step 6) |
+| 2026-12-24 | A wire to a door is only a note in the level and does not change the door on the map | User (approved plan, v2 step 6) |
+| 2026-12-24 | Keys inside a level: W for triggers and wires and Z for camera zones, with 1 to 3 and 1 to 2 for the kind while the tool is active | User (approved plan, v2 step 6) |
+| 2026-12-24 | There are two new level element types, `trigger` and `wire`, and the file format moves to schema 12. Older worlds open unchanged; a kind of trigger this build does not know is treated as an area | Claude Code, v2 step 6 |
+| 2026-12-24 | A wire stores only the ids of its two ends and its text. Where it runs is worked out when it is drawn, so it always follows both ends, doors on the map included | Claude Code, v2 step 6 |
+| 2026-12-24 | Deleting something deletes its wires in the same undo step, wherever it is deleted (level or map). A wire to something this build does not know is kept | Claude Code, v2 step 6 |
+| 2026-12-24 | With the Logic tool, pressing on a trigger or an item starts a wire, a click on one selects it, and anywhere else places a trigger. A lever or plate can still be placed inside an area, since an area can cover a whole room | Claude Code, v2 step 6 |
+| 2026-12-24 | A lever is 1 tile, and a pressure plate 2 tiles wide on the bottom of a tile. Freehand places them anywhere. Plates and areas can be resized, a lever cannot | Claude Code, v2 step 6 |
+| 2026-12-24 | An area is picked by its edge, or by a click on nothing else inside it, so what is in it stays easy to pick. Once selected, dragging its inside moves it | Claude Code, v2 step 6 |
+| 2026-12-24 | The same two things cannot be wired twice in the same direction; trying selects the wire that is there | Claude Code, v2 step 6 |
+| 2026-12-24 | Wires hang a little and have their own dash, a plug where they start and an arrow where they end, so they can be told from routes and jumps without the colour. A loose wire is in the warning colour and ends in a cross | Claude Code, v2 step 6 |
+| 2026-12-24 | What a wire says shows from 10 pixels a tile, or whenever the wire is selected, so a whole level stays readable from far out | Claude Code, v2 step 6 |
+| 2026-12-24 | The plus on items that appear stays when H hides wires, because it says something about the item | Claude Code, v2 step 6 |
+| 2026-12-24 | A trigger counts as outside the room by its middle, like items. Wires are never flagged as outside, only as loose | Claude Code, v2 step 6 |
+| 2026-12-24 | Keys 1 to 3 pick the kind of trigger while the tool is active, and otherwise change selected triggers in place, keeping their wires | Claude Code, v2 step 6 |
+| 2026-12-24 | Wires of an icon on a hidden layer are not drawn, but are kept and not called loose | Claude Code, v2 step 6 |
+| 2026-12-24 | Wires are looked up by their own boxes instead of the level's spatial index, and their curves are worked out only when drawn or picked. A long wire crosses hundreds of index squares, which dropped frames when 600 of them moved | Claude Code, v2 step 6 |
+| 2026-12-24 | A wire to something in an area starts from the area's top edge when the nearest edge is too close for the line to show, as for an enemy standing on its floor | Claude Code, v2 step 6 |
 
 ## Open questions
 

@@ -1,5 +1,5 @@
 import { newId } from '../model/ids';
-import { cloneLevel } from '../model/levels';
+import { cloneLevel, relinkLevel } from '../model/levels';
 import { createSheet } from '../model/project';
 import type { Project, Sheet } from '../model/types';
 import type { Command, Lens } from './command';
@@ -73,14 +73,14 @@ export function reIdSheet(sheet: Sheet): Sheet {
   sheet.regions.forEach((r) => fresh(r.id));
   const regions = sheet.regions.map((r) => ({ ...r, id: ids.get(r.id)!, parentId: ref(r.parentId) }));
   sheet.rooms.forEach((r) => fresh(r.id));
-  const rooms = sheet.rooms.map((r) => ({
+  const cloned = sheet.rooms.map((r) => ({
     ...r,
     id: ids.get(r.id)!,
     layerId: ref(r.layerId)!,
     regionId: ref(r.regionId),
     groupId: ref(r.groupId),
     parts: r.parts.map((p) => ({ ...p, id: fresh(p.id) })),
-    level: cloneLevel(r.level),
+    level: cloneLevel(r.level, ids),
   }));
   const doors = sheet.doors.map((d) => ({
     ...d,
@@ -91,6 +91,7 @@ export function reIdSheet(sheet: Sheet): Sheet {
     toRoomId: ref(d.toRoomId),
   }));
   const icons = sheet.icons.map((i) => ({ ...i, id: fresh(i.id), layerId: ref(i.layerId)!, roomId: ref(i.roomId) }));
+  const rooms = cloned.map((r) => ({ ...r, level: relinkLevel(r.level, ids) }));
   const notes = sheet.notes.map((n) => ({ ...n, id: fresh(n.id), layerId: ref(n.layerId)!, roomId: ref(n.roomId) }));
   return { ...sheet, id: newId(), layers, groups, regions, rooms, doors, icons, notes };
 }

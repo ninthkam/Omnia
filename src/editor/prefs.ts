@@ -15,7 +15,7 @@ export interface Prefs {
   showTethers: boolean;
   /** Show the level inside each room on the world map (Shift+L). */
   showLevels: boolean;
-  /** Show jumps, routes and callouts in levels (H). */
+  /** Show jumps, routes, callouts, wires and trigger areas in levels (H). */
   showMarkup: boolean;
   /** Whether the presets drawer above the sheet tabs is open. */
   presetsOpen: boolean;

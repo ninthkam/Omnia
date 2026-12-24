@@ -3,10 +3,11 @@ import { iconFromItem, isOnMap, levelContents, type MapItem } from '../model/lev
 import { levelOrigin, tileSize } from '../model/levels';
 import { flipMoving, isMoving } from '../model/moving';
 import { flipMarkup, isMarkup } from '../model/markup';
+import { isTrigger, isWire, withTriggerKind } from '../model/logic';
 import { layerFor } from '../model/project';
 import { withFlow, withSurface, type GroundKind } from '../model/surfaces';
 import { flipShape, isItem, isShape, translateElement } from '../model/terrain';
-import type { Icon, ItemElement, Level, LevelElement, MarkupElement, MovingElement, Project, Rect, Room, Sheet, Side } from '../model/types';
+import type { Icon, ItemElement, Level, LevelElement, MarkupElement, MovingElement, Project, Rect, Room, Sheet, Side, TriggerKind } from '../model/types';
 import { compound, type Command } from './command';
 import { createIcon } from './items';
 import { patchCommand } from './patch';
@@ -121,6 +122,17 @@ export function updateMoving(doc: Project, sheetId: string, roomId: string, ids:
 /** Changes the markup among `ids`. `fn` returns the same one to leave it as it is. */
 export function updateMarkup(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, fn: (e: MarkupElement) => MarkupElement, label: string): Command | null {
   return editSome(doc, sheetId, roomId, label, (e) => (ids.has(e.id) && isMarkup(e) ? fn(e) : e));
+}
+
+/** Makes triggers another kind. Their wires stay. */
+export function setTriggerKind(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, kind: TriggerKind): Command | null {
+  const tile = tileSize(doc.settings);
+  return editSome(doc, sheetId, roomId, 'Change trigger', (e) => (ids.has(e.id) && isTrigger(e) ? withTriggerKind(e, kind, tile) : e));
+}
+
+/** Says when, or how, a wire sets off what it leads to. */
+export function setWireText(doc: Project, sheetId: string, roomId: string, id: string, text: string): Command | null {
+  return editSome(doc, sheetId, roomId, 'Edit wire', (e) => (e.id === id && isWire(e) && e.text !== text ? { ...e, text } : e));
 }
 
 /** Makes ground (and platforms, where they can be it) another type. */

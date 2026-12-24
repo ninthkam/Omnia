@@ -768,6 +768,63 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-6a',
+    title: "What's new: triggers and wires",
+    slides: [
+      {
+        title: 'Show what sets off what',
+        body: [
+          'Levels now have triggers, and wires that lead from them to what they set off.',
+          '- A plus on an item means it only appears when something sets it off.',
+          '- A wire is a note for you. Nothing moves, and doors on the map stay as they are.',
+        ],
+        image: '/whats-new/v2-step-6a/level.png',
+        imageAlt: 'A level with a lever, a pressure plate and a trigger area, wired to a lift, a trap door, a key, an enemy and a door',
+      },
+      {
+        title: 'Place a trigger',
+        body: [
+          'Press {tool.logic}, then [1], [2] or [3] to pick a kind.',
+          '- Lever: click where it stands.',
+          '- Pressure plate: click the floor it sits on.',
+          '- Area: drag a box the player walks into.',
+        ],
+        image: '/whats-new/v2-step-6a/triggers.png',
+        imageAlt: 'The bar with the three kinds of trigger, over a lever, a pressure plate and an area',
+      },
+      {
+        title: 'Draw a wire',
+        body: [
+          'With the same tool, drag from a trigger to what it sets off. Everything it can lead to lights up.',
+          '- Movers and rolling objects start moving, trap doors and doors in the wall open, and launch pads switch on.',
+          '- An item can start a wire too, such as a boss whose defeat opens a door.',
+          '- Ground cannot be wired. Use a trap door or a mover there.',
+        ],
+        image: '/whats-new/v2-step-6a/wire.png',
+        imageAlt: 'A wire being dragged from a lever to a lift, with the lift, a trap door and two items lit up',
+      },
+      {
+        title: 'Say when, and see both ends',
+        body: [
+          'Select a trigger to list what it sets off, or a target to list what sets it off. Click a name to go to it.',
+          '- Each wire can have a short text, such as "after 3 seconds".',
+          '- Wires follow what they join. Deleting either end deletes its wires, and undo brings them back.',
+        ],
+        image: '/whats-new/v2-step-6a/inspector.png',
+        imageAlt: 'A selected pressure plate, with the trap door and the key it sets off listed in the inspector',
+      },
+      {
+        title: 'On the map, and out of the way',
+        body: [
+          'Levers and pressure plates show as small marks on the world map. Areas and wires stay in the level.',
+          '- {view.markup} now hides wires and areas along with the markup.',
+        ],
+        image: '/whats-new/v2-step-6a/map.png',
+        imageAlt: 'The same room on the map, with small blue marks for the lever and the pressure plate',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

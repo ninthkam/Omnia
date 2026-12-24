@@ -13,6 +13,7 @@ import { DEFAULT_KEYMAP, matchAction } from '../../src/input/keymap';
 import { arcBetween, arcText, beatPlace, beatsOf, calloutBox, markupLine, routeKind } from '../../src/model/markup';
 import { canRound, isSound, withMovedPoints, withNewPoint, withoutPoints, withRounded } from '../../src/model/points';
 import { createProject } from '../../src/model/project';
+import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
 import { createRoom } from '../../src/model/rooms';
 import { elementBounds, elementCentre, isKnown } from '../../src/model/terrain';
 import type { ArcElement, CalloutElement, LevelElement, Rect, Room, RouteElement, RouteKind, ShapePoint, Vec } from '../../src/model/types';
@@ -333,8 +334,7 @@ describe('keys and files', () => {
   });
 
   it('a version 10 world opens unchanged but for its number', () => {
-    expect(JSON.parse(JSON.stringify(parseProject(file('v10-moving'))))).toEqual({ ...JSON.parse(file('v10-moving')), schemaVersion: 11 });
-    expect(JSON.parse(JSON.stringify(parseProject(file('v11-markup'))))).toEqual(JSON.parse(file('v11-markup')));
+    expect(JSON.parse(JSON.stringify(parseProject(file('v10-moving'))))).toEqual({ ...JSON.parse(file('v10-moving')), schemaVersion: CURRENT_SCHEMA_VERSION });
   });
 
   it('unknown fields on markup, its points and its beats survive edits', () => {

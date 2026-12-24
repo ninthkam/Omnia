@@ -29,13 +29,16 @@ import { boxOf, drawsFree, snapCorner, tileAt, toWorldRect } from '../tools/leve
 import { EitherTool } from '../tools/level/eitherTool';
 import { ArcTool, CalloutTool, RouteTool } from '../tools/level/markupTools';
 import { MovingTool } from '../tools/level/movingTool';
+import { LogicTool } from '../tools/level/logicTool';
 import { FigureTool, ItemTool } from '../tools/level/placeTools';
 import { PencilTool } from '../tools/level/pencilTool';
 import { RoundEraserTool } from '../tools/level/roundEraserTool';
 import type { DoorGhost } from '../render/doors';
 import { SelectTool } from '../tools/selectTool';
 import type { HandleTarget, LevelFrame, LevelToolId, MapToolId, SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
-import { arcText, isMarkup, markupBounds } from '../model/markup';
+import { arcText, markupBounds } from '../model/markup';
+import { isOverlay, isTrigger, triggerKind } from '../model/logic';
+import type { TriggerGhost, WireDraft } from '../render/logic';
 import { isMoving } from '../model/moving';
 import { handleBox } from '../model/points';
 import { isPlatform } from '../model/terrain';
@@ -64,7 +67,8 @@ export interface ViewInfo {
 const SIDEWAYS: readonly HandleId[] = ['e', 'w'];
 const ALL_SIDES: readonly HandleId[] = ['n', 'e', 's', 'w'];
 const MIN_TALL_PX = 40;
-const MARKUP_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['arc', 'route', 'callout']);
+/** Tools for what H hides. */
+const MARKUP_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['arc', 'route', 'callout', 'logic']);
 
 /**
  * Connects the canvas element to the editor: owns the camera (view state),
@@ -92,6 +96,7 @@ export class CanvasView implements ToolHost {
     arc: new ArcTool(),
     route: new RouteTool(),
     callout: new CalloutTool(),
+    logic: new LogicTool(),
   };
   /** The tool to go back to on the map while a level is open. */
   private mapTool: MapToolId = 'select';
@@ -119,6 +124,8 @@ export class CanvasView implements ToolHost {
   private doorGhost: DoorGhost | null = null;
   private iconGhost: IconGhost | null = null;
   private figureGhost: Vec | null = null;
+  private triggerGhost: TriggerGhost | null = null;
+  private wireDraft: WireDraft | null = null;
   private measureFor: { font: string; fn: MeasureText } | null = null;
   private text: TextOverlay;
   private targetCache: { exclude: SnapExclude; camera: Camera; rects: Rect[] } | null = null;
@@ -226,7 +233,7 @@ export class CanvasView implements ToolHost {
       const b = e ? handleBox(e) : null;
       if (!e || !b) return null;
       const bounds = toWorldRect(frame, b);
-      if (isPlatform(e)) return { kind: 'element', id: e.id, bounds, only: SIDEWAYS };
+      if (isPlatform(e) || (isTrigger(e) && triggerKind(e) === 'plate')) return { kind: 'element', id: e.id, bounds, only: SIDEWAYS };
       // A mover's own point is in its middle, so its handles keep to the sides, and to the top and bottom once those are clear of it.
       const tall = e.type === 'mover' && b.height * this.camera.zoom >= MIN_TALL_PX;
       return { kind: 'element', id: e.id, bounds, ...(isMoving(e) && { only: tall ? ALL_SIDES : SIDEWAYS }) };
@@ -329,6 +336,18 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
+  setTriggerGhost(g: TriggerGhost | null): void {
+    if (g === null && this.triggerGhost === null) return;
+    this.triggerGhost = g;
+    this.requestRender();
+  }
+
+  setWireDraft(d: WireDraft | null): void {
+    if (d === null && this.wireDraft === null) return;
+    this.wireDraft = d;
+    this.requestRender();
+  }
+
   editText(note: Note, isNew: boolean): void {
     this.openText(noteJob(this.editor, note, isNew, () => this.measureText()), isNew);
   }
@@ -356,7 +375,7 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
-  /** H: show or hide jumps, routes and callouts in levels. What is hidden cannot be picked. */
+  /** H: show or hide markup, wires and trigger areas in levels. What is hidden cannot be picked. */
   toggleMarkup(): void {
     const on = !this.prefs.get().showMarkup;
     const { editor } = this;
@@ -366,13 +385,13 @@ export class CanvasView implements ToolHost {
       editor.setElementSelection([...editor.elementSelection].filter((id) => !this.isMarkupId(id)));
     }
     this.prefs.set({ showMarkup: on });
-    editor.say(on ? 'Showing jumps, routes and callouts (H)' : 'Jumps, routes and callouts hidden (H)');
+    editor.say(on ? 'Showing markup, wires and areas (H)' : 'Markup, wires and areas hidden (H)');
     editor.dispatch(null);
   }
 
   private isMarkupId(id: string): boolean {
     const e = this.editor.levelIndex.element(id);
-    return e !== undefined && isMarkup(e);
+    return e !== undefined && isOverlay(e);
   }
 
   /** Markup is never worked on while hidden: picking one of its tools, or selecting some (by pasting it, say), shows it. */
@@ -669,6 +688,8 @@ export class CanvasView implements ToolHost {
         player: playerHeight(doc.settings),
         itemGhost: this.tool.id === 'item' ? this.iconGhost : null,
         figureGhost: this.tool.id === 'figure' ? this.figureGhost : null,
+        triggerGhost: this.tool.id === 'logic' ? this.triggerGhost : null,
+        wireDraft: this.wireDraft,
       });
       this.text.layout();
       this.finishFrame(t0);

@@ -73,6 +73,9 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'tool.callout':
       view?.setTool('callout');
       return;
+    case 'tool.logic':
+      view?.setTool('logic');
+      return;
     case 'view.markup':
       view?.toggleMarkup();
       return;

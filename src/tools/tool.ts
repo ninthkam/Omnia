@@ -2,6 +2,7 @@ import type { Editor } from '../editor/editor';
 import type { Probes } from '../geometry/smartSnap';
 import type { DoorGhost } from '../render/doors';
 import type { IconGhost } from '../render/items';
+import type { TriggerGhost, WireDraft } from '../render/logic';
 import type { HandleId } from '../geometry/handles';
 import type { CalloutElement, Note, Rect, Room, Vec } from '../model/types';
 
@@ -13,7 +14,7 @@ export interface SnapExclude {
 
 /** Tools of the map, and tools of an open level. Select is in both. */
 export type MapToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
-export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure' | 'moving' | 'arc' | 'route' | 'callout';
+export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure' | 'moving' | 'arc' | 'route' | 'callout' | 'logic';
 export type ToolId = MapToolId | LevelToolId;
 
 /** The open level, as tools need it. */
@@ -81,6 +82,9 @@ export interface ToolHost {
   setIconGhost(g: IconGhost | null): void;
   /** Where the Player tool would place a figure: its feet, on the map. */
   setFigureGhost(at: Vec | null): void;
+  /** What the Logic tool would place, and the wire it is drawing. */
+  setTriggerGhost(g: TriggerGhost | null): void;
+  setWireDraft(d: WireDraft | null): void;
   /** Opens the in-place text box on a note. A new note is only added when its text is committed. */
   editText(note: Note, isNew: boolean): void;
   /** The same for a callout in the open level. */

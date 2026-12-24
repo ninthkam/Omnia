@@ -45,6 +45,10 @@ export interface SceneRoom {
     callouts?: [x: number, y: number, tx: number, ty: number, text: string, idea?: boolean][];
     /** Player figures by their feet. */
     figures?: [number, number][];
+    /** Triggers by the top-left corner of their box; a size is only needed for an area. */
+    triggers?: [kind: 'lever' | 'plate' | 'area', x: number, y: number, w?: number, h?: number][];
+    /** Wires between the nth of a type: 'trigger:0', 'mover:1', 'item:0', or 'door:0' and 'icon:0' of the scene. */
+    wires?: [from: string, to: string, text?: string][];
   };
   /** Layer name (default "Rooms"). */
   layer?: string;
@@ -161,6 +165,7 @@ export async function load(
         }),
         ...(r.terrain.routes ?? []).map((m) => ({ id: id(), type: 'route', kind: m.kind ?? 'intended', name: m.name ?? '', points: pointsOf(m.points), beats: (m.beats ?? []).map(([at, text = '']) => ({ id: id(), at, text })) })),
         ...(r.terrain.callouts ?? []).map(([x, y, tx, ty, text, idea]) => ({ id: id(), type: 'callout', x: x * t, y: y * t, to: { x: tx * t, y: ty * t }, text, size: 0.6 * t, ...(idea && { idea }) })),
+        ...(r.terrain.triggers ?? []).map(([kind, x, y, w, h]) => ({ id: id(), type: 'trigger', kind, x: x * t, y: y * t, width: (w ?? (kind === 'plate' ? 2 : 1)) * t, height: (h ?? (kind === 'plate' ? 0.25 : 1)) * t })),
         ...(r.terrain.figures ?? []).map(([x, y]) => ({ id: id(), type: 'figure', x: x * t, y: y * t })),
       ];
       return { x: Math.min(...r.parts.map((p) => p[0])) * cell, y: Math.min(...r.parts.map((p) => p[1])) * cell, elements };
@@ -251,6 +256,20 @@ export async function load(
       });
       o.editor.dispatch(addDoors(o.editor.doc, o.editor.activeSheetId, made));
       out.doors = made.map((d: { id: string }) => d.id);
+    }
+    // Wires go in last, once there are doors and icons for them.
+    for (const [i, r] of scene.rooms.entries()) {
+      if (!r.terrain?.wires?.length) continue;
+      const path = '/src/commands/levels.ts';
+      const { addElements } = await import(/* @vite-ignore */ path);
+      const end = (ref: string): string => {
+        const [type, n] = ref.split(':') as [string, string];
+        if (type === 'door') return out.doors[+n]!;
+        if (type === 'icon') return out.icons[+n]!;
+        return rooms[i]!.level!.elements.filter((e) => e.type === type)[+n]!.id;
+      };
+      const wires = r.terrain.wires.map(([from, to, text = '']) => ({ id: id(), type: 'wire', from: end(from), to: end(to), text }));
+      o.editor.dispatch(addElements(o.editor.doc, o.editor.activeSheetId, roomIds[r.name], wires, 'Add wires'));
     }
     return out;
   }, scene);

@@ -1,4 +1,4 @@
-import { addElements, flipShapes, moveElements, removeElements, replaceElement, setSurface, updateMarkup } from '../commands/levels';
+import { addElements, flipShapes, moveElements, removeElements, replaceElement, setSurface, setTriggerKind, updateMarkup } from '../commands/levels';
 import { blockPoints } from '../geometry/levelTerrain';
 import { EPS } from '../geometry/rectRegion';
 import type { ActionId } from '../input/keymap';
@@ -6,7 +6,8 @@ import { isOnMap, levelContents } from '../model/levelContents';
 import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
 import { isMoving, MOVING_KINDS } from '../model/moving';
-import { copyElement, isArc, isMarkup, isRoute, markupStart, ROUTE_KINDS } from '../model/markup';
+import { copyElements, isTrigger, TRIGGER_KINDS, withTheirWires } from '../model/logic';
+import { isArc, isMarkup, isRoute, markupStart, ROUTE_KINDS } from '../model/markup';
 import { canRound, isSound, withMovedPoints, withoutPoints, withRounded, type PointedElement } from '../model/points';
 import { GROUND_KINDS, GROUND_LABELS, kindsFor, PLATFORM_KINDS, type GroundKind } from '../model/surfaces';
 import { elementBounds, isBlock, isShape, translateElement } from '../model/terrain';
@@ -30,6 +31,8 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   const selected = editor.elementSelection;
   const sheetId = editor.activeSheetId;
   const busy = view?.tool.active ?? false;
+  // These tools take the keys 1 to 6 for what they draw, whatever is selected.
+  const drawsGround = view?.toolId === 'block' || view?.toolId === 'platform';
   switch (id) {
     case 'edit.delete':
       if (!busy && editor.selectedBeat) deleteBeat(editor);
@@ -40,7 +43,7 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
       if (!busy) editor.setElementSelection(editor.levelIndex.pickable);
       return true;
     case 'edit.duplicate':
-      if (!busy) placeTerrain(editor, selectedTerrain(editor), 1, 'Duplicate');
+      if (!busy) placeTerrain(editor, selectedToCopy(editor), 1, 'Duplicate');
       return true;
     case 'grid.toggleSnap':
       // Inside a level this key chooses how terrain is drawn; the map keeps its own snapping.
@@ -59,7 +62,11 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
         // 5 and 6 stand for nothing here.
         editor.movingKind = MOVING_KINDS[Number(id.slice(-1)) - 1] ?? editor.movingKind;
         view.refreshGesture();
-      } else if (view?.toolId === 'route' || (!busy && selectedTerrain(editor).some(isRoute) && !selectedTerrain(editor).some((e) => kindsFor(e).length > 0))) {
+      } else if (view?.toolId === 'logic' || (!busy && !drawsGround && view?.toolId !== 'route' && onlyTriggers(editor))) {
+        const kind = TRIGGER_KINDS[Number(id.slice(-1)) - 1];
+        if (kind && view?.toolId === 'logic') editor.triggerKind = kind;
+        else if (kind) editor.dispatch(setTriggerKind(editor.doc, sheetId, room.id, selected, kind));
+      } else if (view?.toolId === 'route' || (!busy && !drawsGround && selectedTerrain(editor).some(isRoute) && !selectedTerrain(editor).some((e) => kindsFor(e).length > 0))) {
         const kind = ROUTE_KINDS[Number(id.slice(-1)) - 1];
         if (kind && view?.toolId === 'route') editor.routeKind = kind;
         else if (kind) setRouteKind(editor, kind);
@@ -79,6 +86,12 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   }
   editor.dispatch(moveElements(editor.doc, sheetId, room.id, selected, ux * step, uy * step, 'Nudge'), { merge: repeat });
   return true;
+}
+
+/** Whether triggers are selected, with no ground or route that the keys 1 to 6 would change instead. */
+function onlyTriggers(editor: Editor): boolean {
+  const list = selectedTerrain(editor);
+  return list.some(isTrigger) && !list.some((e) => isRoute(e) || kindsFor(e).length > 0);
 }
 
 /** 1 to 6: what the Ground or Platform tool draws with; with another tool, the type of the selected ground. */
@@ -123,6 +136,11 @@ export function selectedTerrain(editor: Editor): LevelElement[] {
   const room = openRoom(editor);
   if (!room) return [];
   return levelContents(room, editor.activeSheet, tileSize(editor.doc.settings)).filter((e) => editor.elementSelection.has(e.id));
+}
+
+/** The same, with the wires that join them to each other, for copying. */
+export function selectedToCopy(editor: Editor): LevelElement[] {
+  return withTheirWires(editor.levelContents, editor.elementSelection);
 }
 
 export function deleteTerrain(editor: Editor, label = 'Delete'): void {
@@ -237,7 +255,7 @@ export function placeTerrain(editor: Editor, source: readonly LevelElement[], st
   const origin = levelOrigin(room);
   const dx = fitInside(bounds.x + step * tile, bounds.width, box.x - origin.x, box.width, tile) - bounds.x;
   const dy = fitInside(bounds.y + step * tile, bounds.height, box.y - origin.y, box.height, tile) - bounds.y;
-  const copies = source.map((e) => copyElement(translateElement(e, dx, dy)));
+  const copies = copyElements(source.map((e) => translateElement(e, dx, dy)));
   if (!editor.dispatch(addElements(editor.doc, editor.activeSheetId, room.id, copies, label))) return false;
   editor.setElementSelection(copies.map((e) => e.id));
   return true;

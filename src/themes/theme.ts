@@ -98,6 +98,8 @@ export interface Theme {
     /** Moving things and their paths, and how much of the colour is in the fill of the larger ones. */
     moving: string;
     movingMix: number;
+    /** Triggers and wires. */
+    logic: string;
     /** Markup: jumps, the three kinds of route, and callouts (`idea` is the line and tag of an alternative). */
     markup: { arc: string; routes: Record<RouteKind, string>; callout: { fill: string; line: string; text: string }; idea: string };
     /** Levels on the world map: ground is the room's colour moved toward another, and so are its edge and platforms. */

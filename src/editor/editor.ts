@@ -4,20 +4,22 @@ import { sheetLens } from '../commands/settings';
 import { syncAttachments } from '../geometry/attachments';
 import { syncDoors } from '../geometry/doors';
 import { onlyLevelsDiffer, syncLevels } from '../geometry/syncLevels';
+import { syncWires } from '../geometry/syncWires';
 import { History } from '../commands/history';
+import { deepEqual } from '../model/equal';
 import { deepFreeze } from '../model/freeze';
 import { findSheet } from '../model/project';
 import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
 import type { MeasureText } from '../model/items';
 import { isShape } from '../model/terrain';
 import { levelContents } from '../model/levelContents';
-import { playerHeight, tileSize } from '../model/levels';
+import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import type { MovingKind } from '../model/moving';
 import { isPointed, pointsOf, type PointedElement } from '../model/points';
 import type { GroundKind } from '../model/surfaces';
-import type { Beat, Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, RouteElement, RouteKind, ShapeElement, Sheet } from '../model/types';
+import type { Beat, Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, RouteElement, RouteKind, ShapeElement, Sheet, TriggerKind } from '../model/types';
 import { showsInLevel } from './levelChanges';
-import { LevelIndex } from './levelIndex';
+import { LevelIndex, NO_ENDS, type WireEnds } from './levelIndex';
 import { SheetIndex } from './sheetIndex';
 
 type Listener = () => void;
@@ -80,6 +82,8 @@ export class Editor {
   private _itemKind: IconKind = 'collectible';
   private _movingKind: MovingKind = 'mover';
   private _routeKind: RouteKind = 'intended';
+  private _triggerKind: TriggerKind = 'lever';
+  private outsideEnds: { rooms: unknown; doors: unknown; icons: unknown; layers: unknown; roomId: string; ends: WireEnds } | null = null;
   /** The selected beat of the one selected route. */
   private _beat: string | null = null;
   private _moverBody: 'platform' | 'block' = 'platform';
@@ -242,6 +246,17 @@ export class Editor {
     this.emit();
   }
 
+  /** The trigger the Logic tool places next (session state). */
+  get triggerKind(): TriggerKind {
+    return this._triggerKind;
+  }
+
+  set triggerKind(k: TriggerKind) {
+    if (k === this._triggerKind) return;
+    this._triggerKind = k;
+    this.emit();
+  }
+
   /** What the Moving things tool draws (session state). */
   get movingKind(): MovingKind {
     return this._movingKind;
@@ -311,7 +326,26 @@ export class Editor {
 
   /** Spatial index of what is drawn in the open level (empty on the map). */
   get levelIndex(): LevelIndex {
-    return this.levels.sync(this.levelContents, playerHeight(this.displayDoc.settings), this.measure ?? undefined);
+    return this.levels.sync(this.levelContents, playerHeight(this.displayDoc.settings), this.measure ?? undefined, this.wireEnds);
+  }
+
+  /** What wires in the open level can lead to besides what is in it: the room's doors, and its icons on hidden layers (whose wires are hidden too). The same object until one of them changes. */
+  private get wireEnds(): WireEnds {
+    const { rooms, doors, icons, layers } = this.activeSheet;
+    const roomId = this.levelRoomId;
+    const room = roomId === null ? undefined : this.index.room(roomId);
+    if (!room) return NO_ENDS;
+    const was = this.outsideEnds;
+    if (was && was.roomId === room.id && was.rooms === rooms && was.doors === doors && was.icons === icons && was.layers === layers) return was.ends;
+    const o = levelOrigin(room);
+    const shown = new Map(layers.map((l) => [l.id, l.visible]));
+    const ends: WireEnds = {
+      doors: this.index.doorsOfRoom(room.id).map(({ door, seg }) => ({ id: door.id, a: { x: seg.a.x - o.x, y: seg.a.y - o.y }, b: { x: seg.b.x - o.x, y: seg.b.y - o.y } })),
+      hidden: icons.filter((i) => i.roomId === room.id && shown.get(i.layerId) === false).map((i) => i.id),
+    };
+    const kept = was?.roomId === room.id && deepEqual(was.ends, ends) ? was.ends : ends;
+    this.outsideEnds = { rooms, doors, icons, layers, roomId: room.id, ends: kept };
+    return kept;
   }
 
   /** Everything in the open level, with the room's map icons (nothing on the map). */
@@ -385,7 +419,8 @@ export class Editor {
    * in step with the rooms: doors follow their part, are refitted on resize,
    * are deleted with their room, and have their connection worked out again;
    * icons and notes move with their room, are attached to the room they are
-   * dropped in, and are deleted with their room. Levels move with their room.
+   * dropped in, and are deleted with their room. Levels move with their room,
+   * and wires in them go when either of their ends does.
    */
   private withSync(command: Command): { command: Command; next: Project } {
     const base = this.committed;
@@ -396,7 +431,17 @@ export class Editor {
       if (before && before.rooms === original.rooms && before.doors === original.doors && before.icons === original.icons && before.notes === original.notes) continue;
       // Drawing in a level moves no room, so no door or level has to follow.
       const still = !!before && before.doors === original.doors && onlyLevelsDiffer(before.rooms, original.rooms);
-      if (still && before.icons === original.icons && before.notes === original.notes) continue;
+      const wires = () => {
+        const rooms = syncWires(before, findSheet(next, original.id));
+        const fix = rooms && patchCommand(command.label, sheetLens(original.id), next, { rooms });
+        if (!fix) return;
+        fixes.push(fix);
+        next = fix.apply(next);
+      };
+      if (still && before.icons === original.icons && before.notes === original.notes) {
+        wires();
+        continue;
+      }
       const rooms = before && !still && syncLevels(before, original);
       if (rooms) {
         const fix = patchCommand(command.label, sheetLens(original.id), next, { rooms });
@@ -431,6 +476,7 @@ export class Editor {
           next = fix.apply(next);
         }
       }
+      wires();
     }
     return fixes.length ? { command: compound(command.label, [command, ...fixes]), next } : { command, next };
   }

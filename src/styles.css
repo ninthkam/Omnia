@@ -2066,6 +2066,29 @@ body.dragging-preset * {
   border-color: var(--accent);
   color: var(--accent);
 }
+.wire-list {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.wire-list li {
+  padding: 3px 0 5px;
+}
+.wire-list .text-field {
+  width: 100%;
+  box-sizing: border-box;
+}
+.wire-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.wire-list .link.danger {
+  margin-left: auto;
+  padding: 0 4px;
+}
 .kind-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

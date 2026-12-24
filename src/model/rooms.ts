@@ -91,11 +91,11 @@ export function createRoom(rect: Rect, layerId: string, name: string): Room {
   };
 }
 
-/** Copies rooms, with their levels, giving everything fresh ids (pasting and duplicating never reuse ids). */
-export function cloneRooms(rooms: readonly Room[], dx: number, dy: number): Room[] {
+/** Copies rooms, with their levels, giving everything fresh ids (pasting and duplicating never reuse ids). `ids` notes what is in the levels, to relink their wires. */
+export function cloneRooms(rooms: readonly Room[], dx: number, dy: number, ids = new Map<string, string>()): Room[] {
   return rooms.map((r) => {
     const moved = translateRoom(r, dx, dy);
-    return { ...moved, id: newId(), parts: moved.parts.map((p) => ({ ...p, id: newId() })), level: cloneLevel(moved.level) };
+    return { ...moved, id: newId(), parts: moved.parts.map((p) => ({ ...p, id: newId() })), level: cloneLevel(moved.level, ids) };
   });
 }
 

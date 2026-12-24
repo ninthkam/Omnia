@@ -267,6 +267,32 @@ export interface CalloutElement extends LevelElement {
 
 export type MarkupElement = ArcElement | RouteElement | CalloutElement;
 
+/** Logic: what the player sets off, and what happens then. */
+
+export type TriggerKind = 'lever' | 'plate' | 'area';
+
+/** Something the player sets off: a lever to hit, a plate to stand on, or an area to walk into. A lever and a plate stand on the bottom of their box. */
+export interface TriggerElement extends LevelElement {
+  type: 'trigger';
+  kind: TriggerKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Joins a trigger (or an item, such as a boss) to what it sets off: something
+ * that moves, another item, or a door in the room's wall. It holds only the
+ * ids of its ends, so it follows them anywhere. `text` says when, or how.
+ */
+export interface WireElement extends LevelElement {
+  type: 'wire';
+  from: Id;
+  to: Id;
+  text: string;
+}
+
 /**
  * The side-view level inside a room. The room's outline is its boundary and
  * the room's doors are its openings, so neither is stored here.
