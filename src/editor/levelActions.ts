@@ -1,4 +1,4 @@
-import { addElements, flipShapes, moveElements, removeElements, replaceElement, setSurface, setTriggerKind, updateMarkup } from '../commands/levels';
+import { addElements, flipShapes, moveElements, removeElements, replaceElement, setSurface, setTriggerKind, updateMarkup, updateZones } from '../commands/levels';
 import { blockPoints } from '../geometry/levelTerrain';
 import { EPS } from '../geometry/rectRegion';
 import type { ActionId } from '../input/keymap';
@@ -7,10 +7,11 @@ import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
 import { isMoving, MOVING_KINDS } from '../model/moving';
 import { copyElements, isTrigger, TRIGGER_KINDS, withTheirWires } from '../model/logic';
+import { isZone, ZONE_KINDS } from '../model/zones';
 import { isArc, isMarkup, isRoute, markupStart, ROUTE_KINDS } from '../model/markup';
 import { canRound, isSound, withMovedPoints, withoutPoints, withRounded, type PointedElement } from '../model/points';
 import { GROUND_KINDS, GROUND_LABELS, kindsFor, PLATFORM_KINDS, type GroundKind } from '../model/surfaces';
-import { elementBounds, isBlock, isShape, translateElement } from '../model/terrain';
+import { elementBounds, elementCentre, isBlock, isShape, translateElement } from '../model/terrain';
 import type { LevelElement, Rect, Room, RouteKind, ShapeElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
 import type { Editor } from './editor';
@@ -66,6 +67,10 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
         const kind = TRIGGER_KINDS[Number(id.slice(-1)) - 1];
         if (kind && view?.toolId === 'logic') editor.triggerKind = kind;
         else if (kind) editor.dispatch(setTriggerKind(editor.doc, sheetId, room.id, selected, kind));
+      } else if (view?.toolId === 'camera' || (!busy && !drawsGround && view?.toolId !== 'route' && onlyZones(editor))) {
+        const kind = ZONE_KINDS[Number(id.slice(-1)) - 1];
+        if (kind && view?.toolId === 'camera') editor.zoneKind = kind;
+        else if (kind) editor.dispatch(updateZones(editor.doc, sheetId, room.id, selected, { kind }, 'Change camera zone'));
       } else if (view?.toolId === 'route' || (!busy && !drawsGround && selectedTerrain(editor).some(isRoute) && !selectedTerrain(editor).some((e) => kindsFor(e).length > 0))) {
         const kind = ROUTE_KINDS[Number(id.slice(-1)) - 1];
         if (kind && view?.toolId === 'route') editor.routeKind = kind;
@@ -86,6 +91,12 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   }
   editor.dispatch(moveElements(editor.doc, sheetId, room.id, selected, ux * step, uy * step, 'Nudge'), { merge: repeat });
   return true;
+}
+
+/** Whether nothing but camera zones is selected. */
+function onlyZones(editor: Editor): boolean {
+  const list = selectedTerrain(editor);
+  return list.length > 0 && list.every(isZone);
 }
 
 /** Whether triggers are selected, with no ground or route that the keys 1 to 6 would change instead. */
@@ -247,8 +258,8 @@ export function flipSelected(editor: Editor): void {
  */
 export function placeTerrain(editor: Editor, source: readonly LevelElement[], step: number, label: string): boolean {
   const room = openRoom(editor);
-  // Routes and jumps may run out of the room, so only where they start is kept inside.
-  const bounds = unionRects(source.map((e) => (isMarkup(e) ? { ...markupStart(e), width: 0, height: 0 } : elementBounds(e, playerHeight(editor.doc.settings)))).filter((b): b is Rect => b !== null));
+  // Routes and jumps may run out of the room, so only where they start is kept inside, and camera zones may be larger than it.
+  const bounds = unionRects(source.map((e) => (isMarkup(e) ? { ...markupStart(e), width: 0, height: 0 } : isZone(e) ? { ...elementCentre(e)!, width: 0, height: 0 } : elementBounds(e, playerHeight(editor.doc.settings)))).filter((b): b is Rect => b !== null));
   const box = room && roomBounds(room);
   if (!room || !bounds || !box) return false;
   const tile = tileSize(editor.doc.settings);

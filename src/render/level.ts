@@ -14,6 +14,8 @@ import { newPath } from './paths';
 import { drawGrid, drawMarquee, drawSnapMarker, intersect, type RenderResult } from './renderer';
 import { addOutline, drawMeasure, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
 import { isOverlay } from '../model/logic';
+import { isZone, type ScreenSize } from '../model/zones';
+import { drawZoneGhost, drawZones, drawZoneTags, drawZoneView } from './zones';
 import { drawAppearing, drawAreas, drawTriggerGhost, drawTriggers, drawWireDraft, drawWires, type TriggerGhost, type WireDraft } from './logic';
 import { drawBeats, drawCallouts, drawMarkupLines } from './markup';
 import { drawMoving } from './moving';
@@ -61,6 +63,9 @@ export interface LevelScene {
   /** What the Logic tool would place, and the wire it is drawing. */
   triggerGhost: TriggerGhost | null;
   wireDraft: WireDraft | null;
+  /** The zone the Camera tool would place, and the size of one camera view. */
+  zoneGhost: Rect | null;
+  screen: ScreenSize;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -142,6 +147,7 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const outside = new Set(outsideElements(room, s.contents, s.player));
   drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
   drawAreas(ctx, s, visible, outside);
+  drawZones(ctx, s, visible, outside);
   drawMoving(ctx, s, visible, outside);
   drawTriggers(ctx, s, visible, outside);
   drawMarkupLines(ctx, s, visible, outside);
@@ -157,9 +163,14 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   for (const o of shown) drawOpeningLabel(ctx, s, o);
   drawWires(ctx, s, visible);
   drawBeats(ctx, s, visible, outside);
+  drawZoneTags(ctx, s, visible, outside);
   drawCallouts(ctx, s, visible, outside);
   drawTerrainSelection(ctx, s, visible);
   drawGhosts(ctx, s, s.itemGhost, s.figureGhost);
+  // Looked up by id: the view of a small zone can be in sight when the zone is not.
+  const chosen = s.elementSelection.size === 1 && s.terrain.markup ? s.terrain.element([...s.elementSelection][0]!) : undefined;
+  if (chosen && isZone(chosen)) drawZoneView(ctx, s, chosen);
+  if (s.zoneGhost) drawZoneGhost(ctx, s, s.zoneGhost);
   if (s.triggerGhost) drawTriggerGhost(ctx, s, s.triggerGhost);
   if (s.wireDraft) drawWireDraft(ctx, s, s.wireDraft, visible);
   if (s.hoverTile) drawHoverTile(ctx, s, s.hoverTile);

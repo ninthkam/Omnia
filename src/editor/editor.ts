@@ -17,7 +17,7 @@ import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import type { MovingKind } from '../model/moving';
 import { isPointed, pointsOf, type PointedElement } from '../model/points';
 import type { GroundKind } from '../model/surfaces';
-import type { Beat, Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, RouteElement, RouteKind, ShapeElement, Sheet, TriggerKind } from '../model/types';
+import type { Beat, Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, RouteElement, RouteKind, ShapeElement, Sheet, TriggerKind, ZoneKind } from '../model/types';
 import { showsInLevel } from './levelChanges';
 import { LevelIndex, NO_ENDS, type WireEnds } from './levelIndex';
 import { SheetIndex } from './sheetIndex';
@@ -83,6 +83,7 @@ export class Editor {
   private _movingKind: MovingKind = 'mover';
   private _routeKind: RouteKind = 'intended';
   private _triggerKind: TriggerKind = 'lever';
+  private _zoneKind: ZoneKind = 'follow';
   private outsideEnds: { rooms: unknown; doors: unknown; icons: unknown; layers: unknown; roomId: string; ends: WireEnds } | null = null;
   /** The selected beat of the one selected route. */
   private _beat: string | null = null;
@@ -254,6 +255,17 @@ export class Editor {
   set triggerKind(k: TriggerKind) {
     if (k === this._triggerKind) return;
     this._triggerKind = k;
+    this.emit();
+  }
+
+  /** What the Camera tool makes. */
+  get zoneKind(): ZoneKind {
+    return this._zoneKind;
+  }
+
+  set zoneKind(k: ZoneKind) {
+    if (k === this._zoneKind) return;
+    this._zoneKind = k;
     this.emit();
   }
 

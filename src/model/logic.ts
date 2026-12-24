@@ -1,5 +1,6 @@
 import { alongEdge } from '../geometry/curves';
 import { isMarkup, copyElement } from './markup';
+import { isZone } from './zones';
 import type { LevelElement, Rect, TriggerElement, TriggerKind, Vec, WireElement } from './types';
 
 /**
@@ -36,7 +37,7 @@ export function isArea(e: LevelElement): e is TriggerElement {
 
 /** What H hides: everything that explains a level instead of being in it. Levers and plates are real pieces, so they stay. */
 export function isOverlay(e: LevelElement): boolean {
-  return isMarkup(e) || isWire(e) || isArea(e);
+  return isMarkup(e) || isWire(e) || isArea(e) || isZone(e);
 }
 
 /** Size of a new trigger, in tiles. */

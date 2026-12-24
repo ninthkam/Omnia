@@ -825,6 +825,53 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-6b',
+    title: "What's new: camera zones",
+    slides: [
+      {
+        title: 'Show what the camera does',
+        body: [
+          'Levels now have camera zones: boxes that say how the camera behaves while the player is inside.',
+          '- Follow has a single line. The camera follows the player and never shows past the box.',
+          '- Fixed has a double line. The camera holds one still view.',
+          '- A zone is a note for you. Nothing moves on screen.',
+        ],
+        image: '/whats-new/v2-step-6b/level.png',
+        imageAlt: 'A level with a follow zone over its hall and a fixed zone round the boss room',
+      },
+      {
+        title: 'Draw a zone',
+        body: [
+          'Press {tool.camera}, then [1] for Follow or [2] for Fixed.',
+          '- Drag a box for a zone of any size.',
+          '- Click for a zone of exactly one screen. A dashed box shows where it will go.',
+        ],
+        image: '/whats-new/v2-step-6b/draw.png',
+        imageAlt: 'The bar with the two kinds of camera zone, and a dashed box of one screen round the boss room',
+      },
+      {
+        title: 'See one screen',
+        body: [
+          'Click the edge of a zone, or the tag in its corner, to select it. A dashed box shows how much the player sees at once.',
+          '- Drag the handles to resize the zone, and name it in the inspector.',
+          '- Clicking inside a zone picks what is in it, never the zone.',
+        ],
+        image: '/whats-new/v2-step-6b/view.png',
+        imageAlt: 'A selected follow zone with a dashed box of one screen in the middle, and its kind and name in the inspector',
+      },
+      {
+        title: 'Set the camera size',
+        body: [
+          'One screen is 32 × 18 tiles to begin with. Change it under Camera view in the inspector, for every level at once.',
+          '- A Follow zone smaller than one screen gets a warning, as the camera would show past it.',
+          '- {view.markup} hides zones along with markup, wires and areas. They never show on the world map.',
+        ],
+        image: '/whats-new/v2-step-6b/size.png',
+        imageAlt: 'A follow zone smaller than one screen, with a red dashed box round it and a warning in the inspector',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

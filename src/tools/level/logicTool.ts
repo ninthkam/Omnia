@@ -3,7 +3,7 @@ import { newId } from '../../model/ids';
 import { isArea, triggerSize } from '../../model/logic';
 import type { LevelElement, Rect, TriggerElement, Vec, WireElement } from '../../model/types';
 import type { LevelFrame, Tool, ToolHost, ToolPointer } from '../tool';
-import { boxBetween, boxOf, drawsFree, localBounds, placePoint, tileAt, toLocal, toWorldRect } from './tiles';
+import { areaFrom, drawsFree, localBounds, placePoint, tileAt, toLocal, toWorldRect } from './tiles';
 
 /** Travel (screen px) before a press becomes a drag. */
 const DRAG_THRESHOLD = 4;
@@ -130,11 +130,6 @@ function place(p: ToolPointer, f: LevelFrame, host: ToolHost): void {
   const made: TriggerElement = { id: newId(), type: 'trigger', kind: editor.triggerKind, ...boxAt(p, f, host) };
   const label = made.kind === 'lever' ? 'Add lever' : 'Add pressure plate';
   if (editor.dispatch(addElements(editor.doc, editor.activeSheetId, f.room.id, [made], label))) editor.setElementSelection([made.id]);
-}
-
-/** The box dragged out for an area: whole tiles, or from point to point with Freehand on. */
-function areaFrom(f: LevelFrame, from: Vec, to: Vec, free: boolean): Rect {
-  return free ? boxBetween(placePoint(f, from, true), placePoint(f, to, true)) : boxOf(f, tileAt(f, from), tileAt(f, to));
 }
 
 /** Adds a wire to whatever is at the point it was let go, or says why not. */

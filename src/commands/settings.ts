@@ -1,4 +1,4 @@
-import { clampPlayerHeight, clampTilesPerCell } from '../model/levels';
+import { clampCamera, clampPlayerHeight, clampTilesPerCell } from '../model/levels';
 import { findSheet } from '../model/project';
 import type { GridSettings, Project, ProjectSettings, ScaleSettings, ScreenFrame, Sheet } from '../model/types';
 import type { Command, Lens } from './command';
@@ -92,6 +92,12 @@ export function setTilesPerCell(doc: Project, tiles: number): Command | null {
 /** How tall the player figure is, in tiles, in every level. */
 export function setPlayerHeight(doc: Project, tiles: number): Command | null {
   return patchCommand('Change player height', scaleLens, doc, { playerHeight: clampPlayerHeight(tiles) });
+}
+
+/** How much of a level one camera view shows, in tiles, in every level. */
+export function setCameraSize(doc: Project, size: Partial<Pick<ScaleSettings, 'cameraWidth' | 'cameraHeight'>>): Command | null {
+  const { cameraWidth, cameraHeight } = { ...doc.settings.scale, ...size };
+  return patchCommand('Change camera size', scaleLens, doc, { cameraWidth: clampCamera(cameraWidth, 32), cameraHeight: clampCamera(cameraHeight, 18) });
 }
 
 export function setSheetProps(

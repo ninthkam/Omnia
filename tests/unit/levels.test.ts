@@ -54,7 +54,7 @@ describe('schema 6', () => {
 
   it('a v5 file opens with no levels and 4 tiles per cell, and saves and reopens unchanged', () => {
     const doc = parseProject(fixture('v5-presets.omnia.json'));
-    expect(doc.settings.scale).toEqual({ gamePixelsPerCell: 16, tilesPerCell: 4, playerHeight: 2 });
+    expect(doc.settings.scale).toEqual({ gamePixelsPerCell: 16, tilesPerCell: 4, playerHeight: 2, cameraWidth: 32, cameraHeight: 18 });
     expect(doc.sheets[0]!.rooms.every((r) => r.level === null)).toBe(true);
     expect(parseProject(serializeProject(doc))).toEqual(doc);
   });

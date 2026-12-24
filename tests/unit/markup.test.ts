@@ -13,11 +13,11 @@ import { DEFAULT_KEYMAP, matchAction } from '../../src/input/keymap';
 import { arcBetween, arcText, beatPlace, beatsOf, calloutBox, markupLine, routeKind } from '../../src/model/markup';
 import { canRound, isSound, withMovedPoints, withNewPoint, withoutPoints, withRounded } from '../../src/model/points';
 import { createProject } from '../../src/model/project';
-import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
 import { createRoom } from '../../src/model/rooms';
 import { elementBounds, elementCentre, isKnown } from '../../src/model/terrain';
 import type { ArcElement, CalloutElement, LevelElement, Rect, Room, RouteElement, RouteKind, ShapePoint, Vec } from '../../src/model/types';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
+import { upgraded } from './upgraded';
 
 const C = 32;
 const T = 8;
@@ -333,8 +333,8 @@ describe('keys and files', () => {
     expect(both('h')[0]).toBe('view.markup');
   });
 
-  it('a version 10 world opens unchanged but for its number', () => {
-    expect(JSON.parse(JSON.stringify(parseProject(file('v10-moving'))))).toEqual({ ...JSON.parse(file('v10-moving')), schemaVersion: CURRENT_SCHEMA_VERSION });
+  it('a version 10 world opens unchanged but for its number and a camera size', () => {
+    expect(JSON.parse(JSON.stringify(parseProject(file('v10-moving'))))).toEqual(upgraded(file('v10-moving')));
   });
 
   it('unknown fields on markup, its points and its beats survive edits', () => {

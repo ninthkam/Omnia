@@ -27,6 +27,20 @@ export function playerHeight(settings: Pick<ProjectSettings, 'grid' | 'scale'>):
   return tileSize(settings) * clampPlayerHeight(settings.scale.playerHeight);
 }
 
+export const MIN_CAMERA = 4;
+export const MAX_CAMERA = 256;
+
+/** A side of the camera view in whole tiles, within the allowed range. */
+export function clampCamera(n: number, otherwise: number): number {
+  return Number.isFinite(n) ? Math.max(MIN_CAMERA, Math.min(MAX_CAMERA, Math.round(n))) : otherwise;
+}
+
+/** How much of a level one camera view shows, in map units. */
+export function cameraSize(settings: Pick<ProjectSettings, 'grid' | 'scale'>): { width: number; height: number } {
+  const tile = tileSize(settings);
+  return { width: tile * clampCamera(settings.scale.cameraWidth, 32), height: tile * clampCamera(settings.scale.cameraHeight, 18) };
+}
+
 /** Size of one level tile, in map units. */
 export function tileSize(settings: Pick<ProjectSettings, 'grid' | 'scale'>): number {
   return settings.grid.cellSize / clampTilesPerCell(settings.scale.tilesPerCell);

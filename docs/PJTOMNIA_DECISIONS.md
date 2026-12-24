@@ -387,6 +387,16 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | Wires of an icon on a hidden layer are not drawn, but are kept and not called loose | Claude Code, v2 step 6 |
 | 2026-12-24 | Wires are looked up by their own boxes instead of the level's spatial index, and their curves are worked out only when drawn or picked. A long wire crosses hundreds of index squares, which dropped frames when 600 of them moved | Claude Code, v2 step 6 |
 | 2026-12-24 | A wire to something in an area starts from the area's top edge when the nearest edge is too close for the line to show, as for an enemy standing on its floor | Claude Code, v2 step 6 |
+| 2026-12-24 | Camera zones are one new element type, `zone`, with a kind, a name and a box. The camera size is two numbers in the scale settings, 32 × 18 tiles to begin with and 4 to 256 allowed. The file format moves to schema 13, and older worlds gain only the camera size | Claude Code, v2 step 6 |
+| 2026-12-24 | A zone is picked by its edge or by the tag in its corner, never by its inside, because a zone often covers the whole room and would get in the way of everything in it | Claude Code, v2 step 6 |
+| 2026-12-24 | The tag shows the kind and name, keeps its size on screen, cuts long names short, and is left out when the zone is too small on screen | Claude Code, v2 step 6 |
+| 2026-12-24 | Follow zones have a single line and Fixed zones a double one, so they can be told apart without reading or relying on colour. Zones have no fill, for the same reason they are not picked by their inside | Claude Code, v2 step 6 |
+| 2026-12-24 | A click with the Camera tool places one screen round the pointer, kept inside the room where it fits and round the middle of the room where it does not. A dashed box shows it first. Clicking the edge or tag of a zone selects it instead | Claude Code, v2 step 6 |
+| 2026-12-24 | The dashed one-screen box shows only while exactly one zone is selected, to keep the level calm. It turns to the warning colour when a Follow zone is smaller than one screen | Claude Code, v2 step 6 |
+| 2026-12-24 | Only Follow zones are warned about as too small. A Fixed zone may be any size: its view is one screen on its middle, and the box is where the view applies | Claude Code, v2 step 6 |
+| 2026-12-24 | Keys 1 and 2 also change selected zones, like the kinds of triggers. A kind of zone from a later version is treated as Fixed and kept as it is | Claude Code, v2 step 6 |
+| 2026-12-24 | Detaching a room keeps each zone whole, in the room its middle is in, and pasting keeps only the middle inside the room, since zones may be larger than their room | Claude Code, v2 step 6 |
+| 2026-12-24 | Wires cannot lead to camera zones, as the plan names only doors, moving things and items | Claude Code, v2 step 6 |
 
 ## Open questions
 

@@ -53,3 +53,6 @@ old build before changing the layout, and a migration in
   pressure plate, an area and a kind of trigger from a later version, wires to a
   mover, an item and a door (one from a map icon), and a wired plate in the preset,
   with unknown fields on a trigger and on a wire.
+- `v13-zones.omnia.json`: schema version 13 (v2 step 6b): the v12 logic sample plus a camera size,
+  a follow zone, a named fixed zone with an unknown field, a kind of zone from a
+  later version, and a zone in the preset.

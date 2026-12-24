@@ -14,7 +14,7 @@ export interface SnapExclude {
 
 /** Tools of the map, and tools of an open level. Select is in both. */
 export type MapToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
-export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure' | 'moving' | 'arc' | 'route' | 'callout' | 'logic';
+export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser' | 'item' | 'figure' | 'moving' | 'arc' | 'route' | 'callout' | 'logic' | 'camera';
 export type ToolId = MapToolId | LevelToolId;
 
 /** The open level, as tools need it. */
@@ -85,6 +85,8 @@ export interface ToolHost {
   /** What the Logic tool would place, and the wire it is drawing. */
   setTriggerGhost(g: TriggerGhost | null): void;
   setWireDraft(d: WireDraft | null): void;
+  /** The zone a click with the Camera tool would place, measured from the level's origin. */
+  setZoneGhost(box: Rect | null): void;
   /** Opens the in-place text box on a note. A new note is only added when its text is committed. */
   editText(note: Note, isNew: boolean): void;
   /** The same for a callout in the open level. */

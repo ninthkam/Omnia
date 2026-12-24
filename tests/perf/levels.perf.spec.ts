@@ -493,3 +493,66 @@ test('a level with 4,000 pieces and 600 wires: pan, draw a wire and move everyth
   expect(await depth()).toBe(was + 1);
   results.forEach(check);
 });
+
+/** The full level with 300 named camera zones over it, from small ones to ones that cover most of it. */
+test('a level with 4,000 pieces and 300 camera zones: pan, draw a zone and move everything smoothly', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const zones = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const rooms = sheet.rooms.map((r: any) => {
+      if (r.id !== id) return r;
+      const elements = r.level.elements.map((e: any, i: number) => {
+        if (i % 12 || i >= 3600) return e;
+        const { x, y } = e.rects?.[0] ?? e.points?.[0] ?? e;
+        const n = i / 12;
+        const large = n % 10 === 0 ? 6 : 1;
+        return { id: e.id, type: 'zone', kind: n % 2 ? 'follow' : 'fixed', name: n % 3 ? `Zone ${n}` : '', x, y, width: 256 * large, height: 144 * large };
+      });
+      return { ...r, level: { ...r.level, elements } };
+    });
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.setTool('select');
+    return editor.levelContents.filter((e: any) => e.type === 'zone').length;
+  });
+  expect(zones).toBe(300);
+  await settle(page);
+  const run = async (name: string, go: () => Promise<unknown>) => {
+    await startFrames(page);
+    await go();
+    const r = await stopFrames(page);
+    report(name, r);
+    return r;
+  };
+  const depth = () => page.evaluate(() => (window as any).__omnia.editor.undoDepth as number);
+  const results = [await run('300 zones, whole level, pan', () => wheelFrames(page, 'pan'))];
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).parts[0];
+    view.setCamera({ x: x + 200, y: y + 200, zoom: 1.6 });
+  });
+  results.push(await run('300 zones, pan close up', () => wheelFrames(page, 'pan')));
+  /** Puts the tag of a zone, or for drawing a place just off its edge, under the start of the stroke. */
+  const aim = (all: boolean) =>
+    page.evaluate((all) => {
+      const { editor, view } = (window as any).__omnia;
+      const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).level;
+      const e = editor.levelContents.findLast((e: any) => e.type === 'zone' && e.x > 900 && e.y > 500);
+      const r = view.canvas.getBoundingClientRect();
+      view.setCamera({ x: x + e.x + 6 - (r.width * 0.85) / 1.6, y: y + e.y + 5 - (r.height * 0.5) / 1.6, zoom: 1.6 });
+      editor.setElementSelection(all ? editor.levelIndex.pickable : []);
+      view.setTool(all ? 'select' : 'camera');
+    }, all);
+  await aim(false);
+  let was = await depth();
+  results.push(await run('300 zones, draw a zone', () => strokeFrames(page, false, 90)));
+  expect(await depth()).toBe(was + 1);
+  await aim(true);
+  was = await depth();
+  results.push(await run('300 zones, move everything', () => strokeFrames(page, false, 90)));
+  expect(await depth()).toBe(was + 1);
+  results.forEach(check);
+});

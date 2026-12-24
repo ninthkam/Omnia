@@ -14,6 +14,7 @@ import { RequirementsSection } from './RequirementsSection';
 import { LevelInspector } from './LevelInspector';
 import { RoomInspector } from './RoomInspector';
 import { PlayerHeightField, TilesPerCellField } from './TilesPerCellField';
+import { CameraSizeField } from './ZoneSection';
 import { ThemePicker } from './ThemePicker';
 import { useSubscribe } from './useSubscribe';
 
@@ -234,6 +235,7 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
         </Row>
         <TilesPerCellField editor={editor} testId="scale-tiles" />
         <PlayerHeightField editor={editor} testId="scale-player" />
+        <CameraSizeField editor={editor} testId="scale-camera" />
       </Section>
 
       <Section title="Screen frame">

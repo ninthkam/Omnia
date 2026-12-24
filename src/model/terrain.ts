@@ -3,6 +3,7 @@ import { isProperArea, polygonCentre } from '../geometry/polygon';
 import { bodyBox, isMoving, movingBounds, translateMoving } from './moving';
 import { isMarkup, markupBounds, markupStart, translateMarkup } from './markup';
 import { isTrigger, isWire } from './logic';
+import { isZone } from './zones';
 import type { BlockElement, FigureElement, ItemElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, TerrainElement, Vec } from './types';
 
 /**
@@ -49,7 +50,7 @@ export function isFigure(e: LevelElement): e is FigureElement {
 
 /** Whether this build can show and edit an element. */
 export function isKnown(e: LevelElement): boolean {
-  return isTerrain(e) || isItem(e) || isFigure(e) || isMoving(e) || isMarkup(e) || isTrigger(e) || isWire(e);
+  return isTerrain(e) || isItem(e) || isFigure(e) || isMoving(e) || isMarkup(e) || isTrigger(e) || isWire(e) || isZone(e);
 }
 
 /** The player figure is this wide, as a share of its height. */
@@ -91,7 +92,7 @@ export function elementBounds(e: LevelElement, player = 0): Rect | null {
   if (isPlatform(e)) return { x: e.x, y: e.y, width: e.width, height: 0 };
   if (isMoving(e)) return movingBounds(e);
   if (isMarkup(e)) return markupBounds(e);
-  if (isTrigger(e)) return { x: e.x, y: e.y, width: e.width, height: e.height };
+  if (isTrigger(e) || isZone(e)) return { x: e.x, y: e.y, width: e.width, height: e.height };
   if (isItem(e)) return { x: e.x - e.size / 2, y: e.y - e.size / 2, width: e.size, height: e.size };
   if (isFigure(e)) return { x: e.x - (player * FIGURE_WIDTH) / 2, y: e.y - player, width: player * FIGURE_WIDTH, height: player };
   return null;

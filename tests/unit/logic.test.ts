@@ -15,11 +15,11 @@ import { placePreset } from '../../src/editor/presets';
 import { DEFAULT_KEYMAP, LEVEL_ONLY_ACTIONS, matchAction } from '../../src/input/keymap';
 import { isWire, triggerKind, wireBounds, wireLine } from '../../src/model/logic';
 import { createProject } from '../../src/model/project';
-import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
 import { createRoom } from '../../src/model/rooms';
 import { isKnown } from '../../src/model/terrain';
 import type { Door, LevelElement, Rect, Room, TriggerKind, WireElement } from '../../src/model/types';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
+import { upgraded } from './upgraded';
 
 const C = 32;
 const T = 8;
@@ -297,9 +297,9 @@ describe('keys and files', () => {
     expect(LEVEL_ONLY_ACTIONS.has('tool.logic')).toBe(true);
   });
 
-  it('a version 11 world opens unchanged but for its number, and a version 12 one as it is', () => {
-    expect(JSON.parse(JSON.stringify(parseProject(file('v11-markup'))))).toEqual({ ...JSON.parse(file('v11-markup')), schemaVersion: CURRENT_SCHEMA_VERSION });
-    expect(JSON.parse(JSON.stringify(parseProject(file('v12-logic'))))).toEqual(JSON.parse(file('v12-logic')));
+  it('version 11 and 12 worlds open unchanged but for their number and a camera size', () => {
+    expect(JSON.parse(JSON.stringify(parseProject(file('v11-markup'))))).toEqual(upgraded(file('v11-markup')));
+    expect(JSON.parse(JSON.stringify(parseProject(file('v12-logic'))))).toEqual(upgraded(file('v12-logic')));
   });
 
   it('unknown fields survive edits, and a later kind of trigger is treated as an area', () => {

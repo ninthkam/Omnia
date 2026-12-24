@@ -1,5 +1,6 @@
 import { aimPoint, bodyBox, hasPath, isLaunchPad, isMover, isMoving, isTrapDoor, resizeMoving } from './moving';
 import { isTrigger, triggerKind } from './logic';
+import { isZone } from './zones';
 import { insertRoutePoint, isMarkup, moveArcEnd, removeRoutePoints } from './markup';
 import { allPoints, elementBounds, insertPoint, isProperShape, isResizable, isShape, movePoints, removePoints, resizeElement, roundPoints } from './terrain';
 import type { ArcElement, CalloutElement, LaunchPadElement, LevelElement, MoverElement, Rect, RollerElement, RouteElement, ShapeElement, ShapePoint, Vec } from './types';
@@ -104,11 +105,12 @@ export function pointOffset(e: PointedElement): Vec {
 
 /** The box the resize handles go round, or null for something changed only by its points or fields. */
 export function handleBox(e: LevelElement): Rect | null {
-  if (isResizable(e) || (isTrigger(e) && triggerKind(e) !== 'lever')) return elementBounds(e);
+  if (isResizable(e) || isZone(e) || (isTrigger(e) && triggerKind(e) !== 'lever')) return elementBounds(e);
   return isMover(e) || isTrapDoor(e) || isLaunchPad(e) ? bodyBox(e) : null;
 }
 
 export function resized(e: LevelElement, r: Rect): LevelElement {
+  if (isZone(e)) return { ...e, ...r } as LevelElement;
   if (isTrigger(e)) return { ...e, ...(triggerKind(e) === 'plate' ? { x: r.x, width: r.width } : r) } as LevelElement;
   return isResizable(e) ? resizeElement(e, r) : isMoving(e) ? resizeMoving(e, r) : e;
 }

@@ -4,10 +4,11 @@ import { levelOrigin, tileSize } from '../model/levels';
 import { flipMoving, isMoving } from '../model/moving';
 import { flipMarkup, isMarkup } from '../model/markup';
 import { isTrigger, isWire, withTriggerKind } from '../model/logic';
+import { isZone } from '../model/zones';
 import { layerFor } from '../model/project';
 import { withFlow, withSurface, type GroundKind } from '../model/surfaces';
 import { flipShape, isItem, isShape, translateElement } from '../model/terrain';
-import type { Icon, ItemElement, Level, LevelElement, MarkupElement, MovingElement, Project, Rect, Room, Sheet, Side, TriggerKind } from '../model/types';
+import type { Icon, ItemElement, Level, LevelElement, MarkupElement, MovingElement, Project, Rect, Room, Sheet, Side, TriggerKind, ZoneElement } from '../model/types';
 import { compound, type Command } from './command';
 import { createIcon } from './items';
 import { patchCommand } from './patch';
@@ -128,6 +129,12 @@ export function updateMarkup(doc: Project, sheetId: string, roomId: string, ids:
 export function setTriggerKind(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, kind: TriggerKind): Command | null {
   const tile = tileSize(doc.settings);
   return editSome(doc, sheetId, roomId, 'Change trigger', (e) => (ids.has(e.id) && isTrigger(e) ? withTriggerKind(e, kind, tile) : e));
+}
+
+/** Changes the camera zones among `ids`. */
+export function updateZones(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, patch: Partial<Pick<ZoneElement, 'kind' | 'name'>>, label: string): Command | null {
+  const same = (e: ZoneElement) => (patch.kind ?? e.kind) === e.kind && (patch.name ?? e.name) === e.name;
+  return editSome(doc, sheetId, roomId, label, (e) => (ids.has(e.id) && isZone(e) && !same(e) ? { ...e, ...patch } : e));
 }
 
 /** Says when, or how, a wire sets off what it leads to. */

@@ -95,6 +95,16 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
   10: (data) => data,
   // 12 adds triggers and wires in the same way.
   11: (data) => data,
+  /** 12 -> 13 (v2 step 6b): the scale settings gain the camera size. Levels may hold camera zones. */
+  12: (data) => ({
+    ...data,
+    ...(isRaw(data.settings) && {
+      settings: {
+        ...data.settings,
+        scale: { cameraWidth: DEFAULT_SCALE.cameraWidth, cameraHeight: DEFAULT_SCALE.cameraHeight, ...(isRaw(data.settings.scale) ? data.settings.scale : {}) },
+      },
+    }),
+  }),
 };
 
 /**

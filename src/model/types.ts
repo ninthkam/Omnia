@@ -54,6 +54,9 @@ export interface ScaleSettings {
   tilesPerCell: number;
   /** How tall the player figure is in levels, in tiles. */
   playerHeight: number;
+  /** How much of a level one camera view shows, in tiles. The map's screen frame has a size of its own. */
+  cameraWidth: number;
+  cameraHeight: number;
 }
 
 export type OverlapPolicy = 'flag' | 'block';
@@ -291,6 +294,23 @@ export interface WireElement extends LevelElement {
   from: Id;
   to: Id;
   text: string;
+}
+
+export type ZoneKind = 'follow' | 'fixed';
+
+/**
+ * How the camera behaves while the player is in a box. Follow: it follows the
+ * player, and never shows past the box. Fixed: it holds one still view, on
+ * the middle of the box. A view is as large as the world's camera size.
+ */
+export interface ZoneElement extends LevelElement {
+  type: 'zone';
+  kind: ZoneKind;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /**

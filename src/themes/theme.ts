@@ -100,6 +100,8 @@ export interface Theme {
     movingMix: number;
     /** Triggers and wires. */
     logic: string;
+    /** Camera zones. */
+    camera: string;
     /** Markup: jumps, the three kinds of route, and callouts (`idea` is the line and tag of an alternative). */
     markup: { arc: string; routes: Record<RouteKind, string>; callout: { fill: string; line: string; text: string }; idea: string };
     /** Levels on the world map: ground is the room's colour moved toward another, and so are its edge and platforms. */

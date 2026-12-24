@@ -275,10 +275,10 @@ describe('keys', () => {
 
 describe('schema 9', () => {
   const file = (name: string) => readFileSync(new URL(`../fixtures/${name}.omnia.json`, import.meta.url), 'utf8');
-  it('a v8 file gains a player height and nothing else', () => {
+  it('a v8 file gains a player height, a camera size and nothing else', () => {
     const raw = JSON.parse(file('v8-freehand'));
     const doc = parseProject(file('v8-freehand'));
-    expect(doc.settings.scale).toEqual({ ...raw.settings.scale, playerHeight: 2 });
+    expect(doc.settings.scale).toEqual({ ...raw.settings.scale, playerHeight: 2, cameraWidth: 32, cameraHeight: 18 });
     expect(doc.sheets).toEqual(raw.sheets);
   });
   it('the v9 fixture reads back exactly, unknown fields and types too', () => {

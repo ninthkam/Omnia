@@ -32,6 +32,7 @@ const LEVEL_TOOLS = [
   { id: 'route', label: 'Route', glyph: 'M5 21a2 2 0 100-4 2 2 0 000 4zM7 19h8a4 4 0 000-8H9a4 4 0 010-8h9M15 0.5L18.5 3 15 6', action: 'tool.route' },
   { id: 'callout', label: 'Callout', glyph: 'M9 3h12v9H9zM9 12l-6 9M12 6.5h6M12 9h4', action: 'tool.callout' },
   { id: 'logic', label: 'Triggers and wires', glyph: 'M3 20h9M7.5 20L11 9M11.5 8.5a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM14 7c6 0 6 4 5.5 9M16.5 13.5l3 3 2.5-3.2', action: 'tool.logic' },
+  { id: 'camera', label: 'Camera zones', glyph: 'M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 9.5h6v5H7zM13 11.5l4-2v5l-4-2', action: 'tool.camera' },
 ] as const;
 
 function Glyph(props: { d: string }) {
@@ -82,7 +83,7 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
           class={`tool ${markup ? 'on' : ''}`}
           data-testid="markup-toggle"
           aria-pressed={markup}
-          title={`${markup ? 'Hide' : 'Show'} markup, wires and areas (${key('view.markup')})`}
+          title={`${markup ? 'Hide' : 'Show'} markup, wires and zones (${key('view.markup')})`}
           onClick={() => view?.toggleMarkup()}
           aria-label="Show markup"
         >

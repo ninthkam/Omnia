@@ -3,7 +3,7 @@ import type { PrefsStore } from '../editor/prefs';
 import { inflateRect, rectContains } from '../geometry/rect';
 import { isSnapActive, snapPoint, snapStep, snapValue } from '../geometry/snap';
 import { alignmentGuides, nearestGaps, smartSnap, type Gap, type Guide, type Probes } from '../geometry/smartSnap';
-import { clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model/levels';
+import { cameraSize, clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { isSingleRect, partBounds, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
@@ -29,6 +29,7 @@ import { boxOf, drawsFree, snapCorner, tileAt, toWorldRect } from '../tools/leve
 import { EitherTool } from '../tools/level/eitherTool';
 import { ArcTool, CalloutTool, RouteTool } from '../tools/level/markupTools';
 import { MovingTool } from '../tools/level/movingTool';
+import { CameraTool } from '../tools/level/cameraTool';
 import { LogicTool } from '../tools/level/logicTool';
 import { FigureTool, ItemTool } from '../tools/level/placeTools';
 import { PencilTool } from '../tools/level/pencilTool';
@@ -68,7 +69,7 @@ const SIDEWAYS: readonly HandleId[] = ['e', 'w'];
 const ALL_SIDES: readonly HandleId[] = ['n', 'e', 's', 'w'];
 const MIN_TALL_PX = 40;
 /** Tools for what H hides. */
-const MARKUP_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['arc', 'route', 'callout', 'logic']);
+const MARKUP_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['arc', 'route', 'callout', 'logic', 'camera']);
 
 /**
  * Connects the canvas element to the editor: owns the camera (view state),
@@ -97,6 +98,7 @@ export class CanvasView implements ToolHost {
     route: new RouteTool(),
     callout: new CalloutTool(),
     logic: new LogicTool(),
+    camera: new CameraTool(),
   };
   /** The tool to go back to on the map while a level is open. */
   private mapTool: MapToolId = 'select';
@@ -126,6 +128,7 @@ export class CanvasView implements ToolHost {
   private figureGhost: Vec | null = null;
   private triggerGhost: TriggerGhost | null = null;
   private wireDraft: WireDraft | null = null;
+  private zoneGhost: Rect | null = null;
   private measureFor: { font: string; fn: MeasureText } | null = null;
   private text: TextOverlay;
   private targetCache: { exclude: SnapExclude; camera: Camera; rects: Rect[] } | null = null;
@@ -342,6 +345,12 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
+  setZoneGhost(box: Rect | null): void {
+    if (box === null && this.zoneGhost === null) return;
+    this.zoneGhost = box;
+    this.requestRender();
+  }
+
   setWireDraft(d: WireDraft | null): void {
     if (d === null && this.wireDraft === null) return;
     this.wireDraft = d;
@@ -375,7 +384,7 @@ export class CanvasView implements ToolHost {
     this.requestRender();
   }
 
-  /** H: show or hide markup, wires and trigger areas in levels. What is hidden cannot be picked. */
+  /** H: show or hide markup, wires, trigger areas and camera zones in levels. What is hidden cannot be picked. */
   toggleMarkup(): void {
     const on = !this.prefs.get().showMarkup;
     const { editor } = this;
@@ -385,7 +394,7 @@ export class CanvasView implements ToolHost {
       editor.setElementSelection([...editor.elementSelection].filter((id) => !this.isMarkupId(id)));
     }
     this.prefs.set({ showMarkup: on });
-    editor.say(on ? 'Showing markup, wires and areas (H)' : 'Markup, wires and areas hidden (H)');
+    editor.say(on ? 'Showing markup, wires and zones (H)' : 'Markup, wires and zones hidden (H)');
     editor.dispatch(null);
   }
 
@@ -690,6 +699,8 @@ export class CanvasView implements ToolHost {
         figureGhost: this.tool.id === 'figure' ? this.figureGhost : null,
         triggerGhost: this.tool.id === 'logic' ? this.triggerGhost : null,
         wireDraft: this.wireDraft,
+        zoneGhost: this.tool.id === 'camera' ? this.zoneGhost : null,
+        screen: cameraSize(doc.settings),
       });
       this.text.layout();
       this.finishFrame(t0);

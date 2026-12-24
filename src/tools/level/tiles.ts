@@ -141,3 +141,8 @@ export class TileStroke {
     set.add(t.col);
   }
 }
+
+/** The box dragged out for a trigger area or a camera zone: whole tiles, or from point to point with Freehand on. */
+export function areaFrom(f: LevelFrame, from: Vec, to: Vec, free: boolean): Rect {
+  return free ? boxBetween(placePoint(f, from, true), placePoint(f, to, true)) : boxOf(f, tileAt(f, from), tileAt(f, to));
+}

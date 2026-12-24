@@ -299,7 +299,7 @@ function pointAt(p: ToolPointer, f: LevelFrame, host: ToolHost) {
 function elementUnder(p: ToolPointer, f: LevelFrame, host: ToolHost): LevelElement | null {
   const { editor } = host;
   const at = toLocal(f, p.world);
-  const hit = editor.levelIndex.elementAt(at, PLATFORM_REACH_PX * host.worldPerPixel());
+  const hit = editor.levelIndex.elementAt(at, PLATFORM_REACH_PX * host.worldPerPixel(), host.worldPerPixel());
   if (hit) return hit;
   // An area that is already selected can be dragged by its inside.
   const area = editor.levelIndex.areaAt(at);

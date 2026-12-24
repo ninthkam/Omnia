@@ -35,7 +35,7 @@ export const NEON_DRAFT: Theme = {
   partEdit: { color: '#ffffff', dimOthers: 0.35 },
   guides: { color: '#ff5ad1', text: '#ffffff' },
   door: { color: '#ffffff', thickness: 5, glyph: 8, secretOpacity: 0.6 },
-  level: { wallWidth: 5, fillOpacity: 0.07, outsideFade: 0.68, doorThickness: 6, doorGlyph: 14, labelSize: 11, solidMix: 0.42, solidEdge: 1.5, platformThickness: 0.3, platformTint: '#ffffff', mapGround: { toward: '#0b0d12', amount: 0.5 }, mapEdge: { toward: '#0b0d12', amount: 0.2 }, mapEdgeWidth: 1, mapSurface: 0.3, figure: '#ffffff', moving: '#ffe14d', movingMix: 0.35, logic: '#38dcff',
+  level: { wallWidth: 5, fillOpacity: 0.07, outsideFade: 0.68, doorThickness: 6, doorGlyph: 14, labelSize: 11, solidMix: 0.42, solidEdge: 1.5, platformThickness: 0.3, platformTint: '#ffffff', mapGround: { toward: '#0b0d12', amount: 0.5 }, mapEdge: { toward: '#0b0d12', amount: 0.2 }, mapEdgeWidth: 1, mapSurface: 0.3, figure: '#ffffff', moving: '#ffe14d', movingMix: 0.35, logic: '#38dcff', camera: '#98a6ff',
     markup: { arc: '#ffffff', routes: { intended: '#5df29a', secret: '#c79bff', return: '#ff9d57' }, callout: { fill: 'rgba(22, 27, 39, 0.94)', line: '#aebbd6', text: '#eef2fb' }, idea: '#5fe3d3' },
     surfaces: {
       kill: { color: '#ff4d5e', mix: 0.5, opacity: 1 },

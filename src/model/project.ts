@@ -17,6 +17,8 @@ export const DEFAULT_SCALE: ScaleSettings = {
   gamePixelsPerCell: null,
   tilesPerCell: 4,
   playerHeight: 2,
+  cameraWidth: 32,
+  cameraHeight: 18,
 };
 
 export const DEFAULT_SETTINGS: ProjectSettings = {

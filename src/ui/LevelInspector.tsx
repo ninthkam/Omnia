@@ -7,12 +7,14 @@ import { playerHeight } from '../model/levels';
 import { allPoints, isBlock, isFigure, isItem, isPlatform, isShape, isSlope, removePoints } from '../model/terrain';
 import { isArc, isCallout, isRoute } from '../model/markup';
 import { isTrigger, isWire, triggerKind, TRIGGER_KINDS } from '../model/logic';
+import { isZone } from '../model/zones';
 import { isMoving, MOVING_KINDS, MOVING_LABELS } from '../model/moving';
 import type { LevelElement } from '../model/types';
 import { openingsOf } from '../geometry/openings';
 import { openingText } from '../render/level';
 import { Row, Section, Toggle } from './fields';
 import { LogicSection } from './LogicSection';
+import { CameraSizeField, ZoneSection } from './ZoneSection';
 import { MarkupSection } from './MarkupSection';
 import { MovingSection } from './MovingSection';
 import { DrawModeToggle, levelSizeText } from './LevelBar';
@@ -101,6 +103,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
       <ItemSection editor={editor} roomId={roomId} selected={selected} />
       <MovingSection editor={editor} roomId={roomId} selected={selected} />
       <LogicSection editor={editor} roomId={roomId} selected={selected} />
+      <ZoneSection editor={editor} roomId={roomId} selected={selected} />
       <MarkupSection editor={editor} roomId={roomId} selected={selected} />
 
       {shape && (
@@ -127,7 +130,8 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
       <Section title="Tiles">
         <TilesPerCellField editor={editor} testId="level-tiles" />
         <PlayerHeightField editor={editor} testId="level-player" />
-        <p class="hint">Both are for every level in this world. Changing the tiles redraws the grid; nothing you have drawn moves.</p>
+        <CameraSizeField editor={editor} testId="level-camera" />
+        <p class="hint">These are for every level in this world. Changing the tiles redraws the grid; nothing you have drawn moves.</p>
       </Section>
 
       <Section title="Grid">
@@ -174,12 +178,13 @@ function nameOf(e: LevelElement): string | null {
   if (isMoving(e)) return MOVING_LABELS[e.type].toLowerCase();
   if (isTrigger(e)) return TRIGGER_NAMES[triggerKind(e)];
   if (isWire(e)) return 'wire';
+  if (isZone(e)) return 'camera zone';
   return isArc(e) ? 'jump arc' : isRoute(e) ? 'route' : isCallout(e) ? 'callout' : null;
 }
 
 const TRIGGER_NAMES = { lever: 'lever', plate: 'pressure plate', area: 'trigger area' };
 
-const NAMES = ['block', 'slope', 'shape', 'platform', 'item', 'player figure', ...MOVING_KINDS.map((k) => MOVING_LABELS[k].toLowerCase()), ...TRIGGER_KINDS.map((k) => TRIGGER_NAMES[k]), 'wire', 'jump arc', 'route', 'callout'];
+const NAMES = ['block', 'slope', 'shape', 'platform', 'item', 'player figure', ...MOVING_KINDS.map((k) => MOVING_LABELS[k].toLowerCase()), ...TRIGGER_KINDS.map((k) => TRIGGER_NAMES[k]), 'wire', 'camera zone', 'jump arc', 'route', 'callout'];
 
 /** "2 blocks, 1 slope". */
 function terrainText(elements: readonly LevelElement[]): string {

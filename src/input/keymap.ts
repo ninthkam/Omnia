@@ -46,6 +46,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.route',
   'tool.callout',
   'tool.logic',
+  'tool.camera',
   'view.markup',
   'ground.type1',
   'ground.type2',
@@ -81,6 +82,7 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.route',
   'tool.callout',
   'tool.logic',
+  'tool.camera',
   'view.markup',
   'ground.type1',
   'ground.type2',
@@ -108,6 +110,7 @@ export type ActionId =
   | 'tool.route'
   | 'tool.callout'
   | 'tool.logic'
+  | 'tool.camera'
   | 'view.markup'
   | 'ground.type1'
   | 'ground.type2'
@@ -185,6 +188,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'view.markup', keys: ['H'] },
   // Triggers and wires (v2 step 6a). 1 to 3 pick the trigger while the tool is active.
   { action: 'tool.logic', keys: ['W'] },
+  // Camera zones (v2 step 6b). 1 and 2 pick the kind while the tool is active.
+  { action: 'tool.camera', keys: ['Z'] },
   // Types of ground in a level, in the order solid, kill, water, breakable, crumbling, bumper (door types on the map).
   // In the Ground and Platform tools they pick what is drawn next; otherwise they change the selected pieces.
   { action: 'ground.type1', keys: ['1'] },
