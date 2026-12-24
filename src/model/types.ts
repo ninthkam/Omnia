@@ -98,13 +98,42 @@ export type Part = RectPart;
 /**
  * Something drawn in a level. Tagged by `type`, like parts, so new kinds can
  * be added without migrating files; positions are in map units from the
- * level's `x`, `y`. Terrain, the first kind, arrives in v2 step 2. Until
- * then (and for any type a build does not know) elements are kept as they are.
+ * level's `x`, `y`. Elements of a type a build does not know are kept as they
+ * are.
  */
 export interface LevelElement {
   id: Id;
   type: string;
 }
+
+/** Solid ground: rectangles that never overlap each other. One stroke is one block, whatever its shape. */
+export interface BlockElement extends LevelElement {
+  type: 'block';
+  rects: Rect[];
+}
+
+/** The corner of a slope's box that is solid ground: sw and se are floors, nw and ne are ceilings. */
+export type SlopeCorner = 'sw' | 'se' | 'nw' | 'ne';
+
+/** A solid right-angled triangle: half of its box, with the square corner at `solid`. */
+export interface SlopeElement extends LevelElement {
+  type: 'slope';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  solid: SlopeCorner;
+}
+
+/** A thin platform to jump up through. `y` is the surface you stand on. */
+export interface PlatformElement extends LevelElement {
+  type: 'platform';
+  x: number;
+  y: number;
+  width: number;
+}
+
+export type TerrainElement = BlockElement | SlopeElement | PlatformElement;
 
 /**
  * The side-view level inside a room. The room's outline is its boundary and

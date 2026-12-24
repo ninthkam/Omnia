@@ -11,6 +11,7 @@ import { roomContainsPoint, roomOverlapAreas } from '../model/rooms';
 import type { MeasureText } from '../model/items';
 import type { Door, DoorType, IconKind, NoteKind, Project, Rect, Room, Sheet } from '../model/types';
 import { showsInLevel } from './levelChanges';
+import { LevelIndex } from './levelIndex';
 import { SheetIndex } from './sheetIndex';
 
 type Listener = () => void;
@@ -58,6 +59,9 @@ export class Editor {
   private listeners = new Set<Listener>();
   private _selection: ReadonlySet<string> = new Set();
   private _partSelection: ReadonlySet<string> = new Set();
+  private _elementSelection: ReadonlySet<string> = new Set();
+  private _slopeCeiling = false;
+  private levels = new LevelIndex();
   private _context: EditContext = { kind: 'map' };
   private indexes = new Map<string, SheetIndex>();
   private measure: MeasureText | null = null;
@@ -149,6 +153,17 @@ export class Editor {
     this.emit();
   }
 
+  /** Whether the Slope tool draws sloped ceilings rather than floors (session state). */
+  get slopeCeiling(): boolean {
+    return this._slopeCeiling;
+  }
+
+  set slopeCeiling(v: boolean) {
+    if (v === this._slopeCeiling) return;
+    this._slopeCeiling = v;
+    this.emit();
+  }
+
   /** The type the Door tool places (session state). */
   get doorType(): DoorType {
     return this._doorType;
@@ -192,6 +207,12 @@ export class Editor {
   /** Spatial index and overlaps for the displayed sheet. */
   get index(): SheetIndex {
     return this.indexFor(this._activeSheetId).sync(this.activeSheet);
+  }
+
+  /** Spatial index of what is drawn in the open level (empty on the map). */
+  get levelIndex(): LevelIndex {
+    const id = this.levelRoomId;
+    return this.levels.sync(id === null ? null : (this.index.room(id)?.level ?? null));
   }
 
   get hasPreview(): boolean {
@@ -422,6 +443,7 @@ export class Editor {
     this._region = null;
     this._selection = new Set();
     this._partSelection = new Set();
+    this._elementSelection = new Set();
     this._context = { kind: 'map' };
     this.emit();
   }
@@ -452,6 +474,18 @@ export class Editor {
     this.emit();
   }
 
+  /** Selected pieces of terrain in the open level. */
+  get elementSelection(): ReadonlySet<string> {
+    return this._elementSelection;
+  }
+
+  setElementSelection(ids: Iterable<string>): void {
+    const next = new Set(ids);
+    if (sameSet(next, this._elementSelection)) return;
+    this._elementSelection = next;
+    this.emit();
+  }
+
   /** The room whose level is open, or null on the map. */
   get levelRoomId(): string | null {
     return this._context.kind === 'level' ? this._context.roomId : null;
@@ -475,6 +509,7 @@ export class Editor {
     this._context = c.from;
     this._selection = new Set([c.roomId]);
     this._partSelection = new Set();
+    this._elementSelection = new Set();
   }
 
   /** Steps out one step: level -> where it was opened; parts -> group (if the room is in one) -> map. Returns false at the top. */
@@ -587,6 +622,11 @@ export class Editor {
     const index = this.index;
     // A level closes when its room is gone.
     if (this._context.kind === 'level' && !index.room(this._context.roomId)) this._context = this._context.from;
+    if (this._elementSelection.size > 0) {
+      const level = this.levelIndex;
+      const kept = [...this._elementSelection].filter((id) => level.element(id));
+      if (kept.length !== this._elementSelection.size) this._elementSelection = new Set(kept);
+    }
     const c = this._context;
     if (this._region !== null && !index.region(this._region)) this._region = null;
     if (c.kind === 'parts') {

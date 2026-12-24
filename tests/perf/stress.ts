@@ -37,19 +37,22 @@ export async function startFrames(page: Page) {
 }
 
 export async function stopFrames(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const w = window as any;
     w.__recording = false;
     const f: number[] = w.__frames;
     const d = f.slice(1).map((t, i) => t - f[i]!).sort((a, b) => a - b);
     const at = (q: number) => d[Math.min(d.length - 1, Math.floor(q * d.length))]!;
-    return {
+    const result = {
       interval: { p50: at(0.5), p95: at(0.95), dropped: d.filter((x) => x > 25).length, count: d.length },
       render: w.__omnia.view.renderStats() as Stats,
       input: w.__omnia.view.inputStats() as Stats,
       drawn: w.__omnia.view.lastRender.roomsDrawn as number,
       items: w.__omnia.view.lastRender as { iconsDrawn: number; notesDrawn: number; tethersDrawn: number },
     };
+    // Let the counter's last frame pass, or a second run would count every frame twice.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return result;
   });
 }
 

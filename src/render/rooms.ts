@@ -451,7 +451,7 @@ export function drawRoomNames(ctx: CanvasRenderingContext2D, L: RoomLayer, visib
 }
 
 /** Size label shown while drawing or resizing, e.g. "6 × 4 cells". */
-export function drawMeasure(ctx: CanvasRenderingContext2D, rect: Rect, text: string, L: RoomLayer): void {
+export function drawMeasure(ctx: CanvasRenderingContext2D, rect: Rect, text: string, L: Pick<RoomLayer, 'camera' | 'dpr' | 'theme'>): void {
   const s = toScreen(L.camera, rect, L.dpr);
   ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
   const w = ctx.measureText(text).width + 12;

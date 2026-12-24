@@ -272,7 +272,7 @@ describe('opening and leaving a level', () => {
     editor.openLevel(hall.id);
     const doc = editor.doc;
     const blocked = DEFAULT_KEYMAP.map((b) => b.action).filter((a: ActionId) => !LEVEL_ACTIONS.has(a));
-    expect(blocked).toEqual(expect.arrayContaining(['edit.delete', 'edit.duplicate', 'nudge.left', 'tool.room', 'file.export', 'preset.save']));
+    expect(blocked).toEqual(expect.arrayContaining(['edit.merge', 'edit.group', 'door.type1', 'tool.room', 'file.export', 'preset.save']));
     for (const a of blocked) runAction(a, editor, null);
     expect(editor.doc).toBe(doc);
     expect(editor.levelRoomId).toBe(hall.id);

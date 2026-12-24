@@ -1,5 +1,8 @@
 import { setGrid } from '../commands/settings';
+import { outsideIds } from '../commands/levels';
 import type { Editor } from '../editor/editor';
+import { deleteTerrain, flipSelected, placeTerrain, selectedTerrain } from '../editor/levelActions';
+import { isBlock, isPlatform, isSlope } from '../model/terrain';
 import { openingsOf } from '../geometry/openings';
 import { openingText } from '../render/level';
 import { Row, Section, Segmented, Toggle } from './fields';
@@ -13,6 +16,8 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
   if (!room) return null;
   const { grid } = editor.displayDoc.settings;
   const openings = openingsOf(roomId, editor.index.doorsOfRoom(roomId));
+  const selected = selectedTerrain(editor);
+  const outside = outsideIds(room);
   const reqs = new Map(editor.displayDoc.requirements.map((r) => [r.id, r]));
   return (
     <>
@@ -20,6 +25,36 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
         <h2>Level</h2>
         <span class="muted">{levelSizeText(editor, roomId)}</span>
       </header>
+
+      {outside.length > 0 && (
+        <Section title="Outside the room">
+          <p class="hint warn" data-testid="level-outside">
+            {outside.length === 1 ? '1 piece is' : `${outside.length} pieces are`} partly or wholly outside the room. Nothing is lost: move or erase what you don’t need, or make the room bigger on the map.
+          </p>
+          <button type="button" class="btn" data-testid="level-outside-select" onClick={() => editor.setElementSelection(outside)}>
+            Select {outside.length === 1 ? 'it' : 'them'}
+          </button>
+        </Section>
+      )}
+
+      {selected.length > 0 && (
+        <Section title="Terrain">
+          <p data-testid="terrain-selected">{terrainText(selected)}</p>
+          <div class="button-row">
+            {selected.some(isSlope) && (
+              <button type="button" class="btn" data-testid="terrain-flip" title="Floor or ceiling (F)" onClick={() => flipSelected(editor)}>
+                Flip
+              </button>
+            )}
+            <button type="button" class="btn" data-testid="terrain-duplicate" onClick={() => placeTerrain(editor, selected, 1, 'Duplicate')}>
+              Duplicate
+            </button>
+            <button type="button" class="btn danger" data-testid="terrain-delete" onClick={() => deleteTerrain(editor)}>
+              Delete
+            </button>
+          </div>
+        </Section>
+      )}
 
       <Section title="Tiles">
         <TilesPerCellField editor={editor} testId="level-tiles" />
@@ -41,6 +76,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
             onChange={(v) => editor.dispatch(setGrid(editor.doc, { mode: v }))}
           />
         </Row>
+        <p class="hint">Blocks, slopes and platforms always fit the tiles, in either mode.</p>
       </Section>
 
       <Section title={`Openings (${openings.length})`}>
@@ -62,4 +98,10 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
       </Section>
     </>
   );
+}
+
+/** "2 blocks, 1 slope". */
+function terrainText(elements: ReturnType<typeof selectedTerrain>): string {
+  const n = (k: number, one: string) => (k ? `${k} ${one}${k === 1 ? '' : 's'}` : '');
+  return [n(elements.filter(isBlock).length, 'block'), n(elements.filter(isSlope).length, 'slope'), n(elements.filter(isPlatform).length, 'platform')].filter(Boolean).join(', ');
 }

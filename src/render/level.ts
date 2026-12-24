@@ -9,8 +9,9 @@ import { visibleWorldRect, worldToScreen, type Camera } from '../view/camera';
 import { doorColor, drawDoors, drawDoorShape } from './doors';
 import { drawGlyph, drawIconLabel, fontAt, iconColor } from './items';
 import { newPath } from './paths';
-import { drawGrid, drawSnapMarker, intersect, type RenderResult } from './renderer';
-import { addOutline, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
+import { drawGrid, drawMarquee, drawSnapMarker, intersect, type RenderResult } from './renderer';
+import { addOutline, drawMeasure, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
+import { drawHoverTile, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
 
 /**
  * Draws one open level: the room's outline as its walls, with real gaps at
@@ -34,6 +35,10 @@ export interface LevelScene {
   requirements: ReadonlyMap<string, Requirement>;
   showRoomNames: boolean;
   snapMarker: Vec | null;
+  /** The tile a tile tool would act on. */
+  hoverTile: Rect | null;
+  marquee: Rect | null;
+  measure: { rect: Rect; text: string } | null;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -41,7 +46,7 @@ const OUT: Record<Side, Vec> = { n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, e: { x: 
 /** Openings shorter than this on screen have no label. */
 const LABEL_MIN_PX = 14;
 
-export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene): RenderResult {
+export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & TerrainScene): RenderResult {
   const { theme, camera, dpr, room, index } = s;
   const look = theme.level;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -108,6 +113,7 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene): Rende
     ctx.restore();
   }
 
+  const terrainDrawn = drawTerrain(ctx, s, view, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
   const iconsDrawn = drawMarkers(ctx, s, view);
 
   // Walls, with a gap at every opening.
@@ -117,6 +123,10 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene): Rende
   const shown = openings.filter((o) => onScreen(o, view));
   for (const o of shown) if (drawOpening(ctx, s, o)) doorsDrawn++;
   for (const o of shown) drawOpeningLabel(ctx, s, o);
+  drawTerrainSelection(ctx, s);
+  if (s.hoverTile) drawHoverTile(ctx, s, s.hoverTile);
+  if (s.marquee) drawMarquee(ctx, s, s.marquee);
+  if (s.measure) drawMeasure(ctx, s.measure.rect, s.measure.text, s);
   if (s.snapMarker) drawSnapMarker(ctx, s, s.snapMarker);
   ctx.globalAlpha = 1;
 
@@ -130,6 +140,7 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene): Rende
     notesDrawn: 0,
     tethersDrawn: 0,
     wallsDrawn: walls.length,
+    terrainDrawn,
   };
 }
 

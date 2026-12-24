@@ -88,6 +88,12 @@ export interface Theme {
     doorThickness: number;
     doorGlyph: number;
     labelSize: number;
+    /** Solid ground: how much of the room's colour is in it, and the width of its edge. */
+    solidMix: number;
+    solidEdge: number;
+    /** Thin platforms: thickness as a share of a tile, and the colour theirs leans toward. */
+    platformThickness: number;
+    platformTint: string;
   };
   /** The selection box (marquee). */
   marquee: { stroke: string; fill: string };

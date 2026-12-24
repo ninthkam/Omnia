@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Editor } from '../editor/editor';
 import type { PrefsStore } from '../editor/prefs';
 import type { ProjectSession } from '../editor/projectSession';
-import { LATEST_WHATS_NEW } from '../tutorial/whatsNew';
+import { LATEST_WHATS_NEW, unseenWhatsNew } from '../tutorial/whatsNew';
 import { CanvasView } from '../view/canvasView';
 import { Inspector } from './Inspector';
 import { LevelBar } from './LevelBar';
+import { SlopeToolBar } from './SlopeToolBar';
 import { LayersPanel } from './LayersPanel';
 import { Outliner } from './Outliner';
 import { StatusBar } from './StatusBar';
@@ -41,17 +42,24 @@ export function App(props: {
   const [view, setView] = useState<CanvasView | null>(null);
   // Each time Omnia opens, the start screen (splash, then menu) comes first
   // (tests turn it off). The tour opens by itself the first time the map is
-  // shown in a browser, and later from the ? menu.
+  // shown in a browser, and What's new the first time after each new build
+  // step; both are also in the ? menu.
   const [popup, setPopup] = useState<HelpChoice | null>(null);
   const firstRun = () => {
-    if (!props.prefs.get().tourSeen) setPopup('tour');
+    const { tourSeen, whatsNewSeen } = props.prefs.get();
+    if (!tourSeen) setPopup('tour');
+    else if (unseenWhatsNew(whatsNewSeen).length > 0) setPopup('whatsNew');
   };
   useEffect(() => {
     if ((window as unknown as { __omniaNoSplash?: boolean }).__omniaNoSplash) firstRun();
     else startScreen.start(props.prefs.get().splash);
   }, []);
   const closePopup = () => {
-    if (popup === 'tour' || popup === 'shortcuts') props.prefs.set({ tourSeen: true });
+    if (popup === 'tour' || popup === 'shortcuts') {
+      // Someone new to Omnia has nothing to catch up on.
+      const { tourSeen } = props.prefs.get();
+      props.prefs.set(tourSeen ? { tourSeen } : { tourSeen: true, whatsNewSeen: LATEST_WHATS_NEW.id });
+    }
     if (popup === 'whatsNew') props.prefs.set({ whatsNewSeen: LATEST_WHATS_NEW.id });
     setPopup(null);
     if (startScreen.open) document.querySelector<HTMLButtonElement>('[data-testid=start-menu] button')?.focus();
@@ -87,7 +95,10 @@ export function App(props: {
             <MinimapPanel view={view} prefs={props.prefs} />
           </>
         ) : (
-          <LevelBar editor={props.editor} view={view} roomId={levelRoom} />
+          <>
+            <LevelBar editor={props.editor} view={view} roomId={levelRoom} />
+            <SlopeToolBar editor={props.editor} view={view} />
+          </>
         )}
         {props.presence && <OtherTabWarning presence={props.presence} />}
         {levelRoom === null && (
@@ -129,7 +140,7 @@ export function App(props: {
           firstRun();
         }}
       />
-      {popup === 'whatsNew' && <WhatsNew entry={LATEST_WHATS_NEW} onClose={closePopup} />}
+      {popup === 'whatsNew' && <WhatsNew seen={props.prefs.get().whatsNewSeen} onClose={closePopup} />}
       {(popup === 'tour' || popup === 'shortcuts') && <Tour start={popup === 'shortcuts' ? 'shortcuts' : undefined} onClose={closePopup} />}
     </div>
   );

@@ -2,7 +2,8 @@ import type { Editor } from '../editor/editor';
 import type { Probes } from '../geometry/smartSnap';
 import type { DoorGhost } from '../render/doors';
 import type { IconGhost } from '../render/items';
-import type { Note, Rect, Vec } from '../model/types';
+import type { HandleId } from '../geometry/handles';
+import type { Note, Rect, Room, Vec } from '../model/types';
 
 /** What a gesture must not snap to: the rooms or parts being moved. */
 export interface SnapExclude {
@@ -10,15 +11,29 @@ export interface SnapExclude {
   parts?: ReadonlySet<string>;
 }
 
-export type ToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
+/** Tools of the map, and tools of an open level. Select is in both. */
+export type MapToolId = 'select' | 'room' | 'door' | 'icon' | 'text';
+export type LevelToolId = 'select' | 'block' | 'slope' | 'platform' | 'eraser';
+export type ToolId = MapToolId | LevelToolId;
+
+/** The open level, as tools need it. */
+export interface LevelFrame {
+  room: Room;
+  /** The map point the level is measured from; the tile grid starts here. */
+  origin: Vec;
+  /** Size of a tile, in map units. */
+  tile: number;
+}
 
 /**
  * What shows resize handles: one single-part room (or one part while editing
- * parts), or one icon or sticky note. Icons stay square.
+ * parts), one icon or sticky note, or one piece of terrain in a level. Icons
+ * stay square; `only` names the handles of a shape that has fewer.
  */
 export type HandleTarget =
   | { kind: 'room'; roomId: string; partId: string; bounds: Rect }
-  | { kind: 'item'; id: string; bounds: Rect; square: boolean };
+  | { kind: 'item'; id: string; bounds: Rect; square: boolean }
+  | { kind: 'element'; id: string; bounds: Rect; only?: readonly HandleId[] };
 
 export interface ToolPointer {
   screen: Vec;
@@ -33,6 +48,8 @@ export interface ToolPointer {
 export interface ToolHost {
   editor: Editor;
   snap(world: Vec, mod: boolean): Vec;
+  /** The open level, or null on the map. */
+  levelFrame(): LevelFrame | null;
   /** Current snap step in map units (also the smallest room size). */
   snapStep(): number;
   /** Which part of the screen frame is under a screen point. */

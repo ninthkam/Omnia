@@ -18,9 +18,16 @@ import { TextTool } from '../tools/textTool';
 import { createTextMeasure, type IconGhost } from '../render/items';
 import { TextOverlay } from './textOverlay';
 import { RoomTool } from '../tools/roomTool';
+import { BlockTool } from '../tools/level/blockTool';
+import { EraserTool } from '../tools/level/eraserTool';
+import { LevelSelectTool } from '../tools/level/levelSelectTool';
+import { PlatformTool } from '../tools/level/platformTool';
+import { SlopeTool } from '../tools/level/slopeTool';
+import { boxOf, snapCorner, tileAt, toWorldRect } from '../tools/level/tiles';
 import type { DoorGhost } from '../render/doors';
 import { SelectTool } from '../tools/selectTool';
-import type { HandleTarget, SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
+import type { HandleTarget, LevelFrame, LevelToolId, MapToolId, SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
+import { elementBounds, isPlatform, isResizable } from '../model/terrain';
 import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
 
 const FRAME_GRAB_PX = 6;
@@ -48,14 +55,25 @@ export interface ViewInfo {
  */
 export class CanvasView implements ToolHost {
   camera: Camera = { x: 0, y: 0, zoom: 1 };
-  private tools: Record<ToolId, Tool> = {
+  private mapTools: Record<MapToolId, Tool> = {
     select: new SelectTool(),
     room: new RoomTool(),
     door: new DoorTool(),
     icon: new IconTool(),
     text: new TextTool(),
   };
-  tool: Tool = this.tools.select;
+  private levelTools: Record<LevelToolId, Tool> = {
+    select: new LevelSelectTool(),
+    block: new BlockTool(),
+    slope: new SlopeTool(),
+    platform: new PlatformTool(),
+    eraser: new EraserTool(),
+  };
+  /** The tool to go back to on the map while a level is open. */
+  private mapTool: MapToolId = 'select';
+  /** The last pointer position handed to the tool, to redraw a gesture when a key changes it. */
+  private lastPointer: ToolPointer | null = null;
+  tool: Tool = this.mapTools.select;
   lastRender: RenderResult = { roomsDrawn: 0, overlapAreasDrawn: 0, regionLabelsDrawn: 0, roomNamesDrawn: 0, doorsDrawn: 0, iconsDrawn: 0, notesDrawn: 0, tethersDrawn: 0, wallsDrawn: 0 };
 
   private ctx: CanvasRenderingContext2D;
@@ -143,6 +161,11 @@ export class CanvasView implements ToolHost {
     return id === null ? null : (this.editor.index.room(id) ?? null);
   }
 
+  levelFrame(): LevelFrame | null {
+    const room = this.levelRoom();
+    return room && { room, origin: levelOrigin(room), tile: tileSize(this.editor.displayDoc.settings) };
+  }
+
   private snapToTiles(room: Room, p: Vec, mod: boolean): Vec {
     const { settings } = this.editor.displayDoc;
     if (!isSnapActive(settings.grid, mod)) return p;
@@ -171,6 +194,14 @@ export class CanvasView implements ToolHost {
   handleTarget(): HandleTarget | null {
     const { editor } = this;
     const ctx = editor.context;
+    const frame = this.levelFrame();
+    if (frame) {
+      const [id, ...more] = editor.elementSelection;
+      const e = id !== undefined && more.length === 0 ? editor.levelIndex.element(id) : undefined;
+      const b = e && isResizable(e) ? elementBounds(e) : null;
+      if (!e || !b) return null;
+      return { kind: 'element', id: e.id, bounds: toWorldRect(frame, b), ...(isPlatform(e) && { only: ['e', 'w'] as const }) };
+    }
     if (ctx.kind === 'parts') {
       if (editor.partSelection.size !== 1) return null;
       const room = editor.index.room(ctx.roomId);
@@ -206,6 +237,8 @@ export class CanvasView implements ToolHost {
   sizeLabel(r: Rect): string {
     const { grid, scale } = this.editor.displayDoc.settings;
     const fmt = (v: number) => String(Math.round(v * 100) / 100);
+    const level = this.levelFrame();
+    if (level) return r.height === 0 ? `${fmt(r.width / level.tile)} tiles` : `${fmt(r.width / level.tile)} × ${fmt(r.height / level.tile)} tiles`;
     const w = r.width / grid.cellSize;
     const h = r.height / grid.cellSize;
     let text = `${fmt(w)} × ${fmt(h)} cells`;
@@ -329,9 +362,31 @@ export class CanvasView implements ToolHost {
   /** Switches tool, abandoning any gesture in progress. */
   setTool(id: ToolId): void {
     if (this.tool.id === id) return;
+    const tools: Partial<Record<ToolId, Tool>> = this.levelRoom() ? this.levelTools : this.mapTools;
+    const next = tools[id];
+    if (next) this.useTool(next);
+  }
+
+  /** The map and a level each have their own tools: a level starts with Select, and leaving it brings the map's tool back. */
+  private switchTools(inLevel: boolean, wasInLevel: boolean): void {
+    if (inLevel === wasInLevel) return;
+    if (inLevel) this.mapTool = this.tool.id as MapToolId;
+    this.useTool(inLevel ? this.levelTools.select : this.mapTools[this.mapTool]);
+  }
+
+  /** Redraws the gesture in progress after a key changed what it makes. */
+  refreshGesture(): void {
+    if (this.tool.active && this.lastPointer) this.tool.move(this.lastPointer, this);
+  }
+
+  private isLevelTool(): boolean {
+    return (Object.values(this.levelTools) as Tool[]).includes(this.tool);
+  }
+
+  private useTool(tool: Tool): void {
     this.cancelGesture();
     this.tool.leave?.(this);
-    this.tool = this.tools[id];
+    this.tool = tool;
     this.updateCursor();
     this.requestRender();
   }
@@ -370,7 +425,10 @@ export class CanvasView implements ToolHost {
     const { editor } = this;
     const ctx = editor.context;
     let boxes: (Rect | null)[] = [];
-    if (ctx.kind === 'parts') {
+    const frame = this.levelFrame();
+    if (frame) {
+      boxes = [...editor.elementSelection].map((id) => editor.levelIndex.boundsOf(id) ?? null).map((b) => b && toWorldRect(frame, b));
+    } else if (ctx.kind === 'parts') {
       const room = editor.index.room(ctx.roomId);
       const parts = room?.parts.filter((p) => editor.partSelection.has(p.id)) ?? [];
       boxes = (parts.length ? parts : (room?.parts ?? [])).map(partBounds);
@@ -480,6 +538,7 @@ export class CanvasView implements ToolHost {
     const snapMarker = showMarker ? this.snap(screenToWorld(this.camera, this.pointerScreen!), this.modHeld) : null;
     const level = this.levelRoom();
     if (level) {
+      const handles = this.tool.id === 'select' && !this.tool.active ? this.handleTarget() : null;
       this.lastRender = renderLevel(this.ctx, {
         room: level,
         index: this.editor.index,
@@ -494,7 +553,13 @@ export class CanvasView implements ToolHost {
         dpr: this.dpr,
         requirements: new Map(doc.requirements.map((r) => [r.id, r])),
         showRoomNames: doc.settings.showRoomNames,
-        snapMarker,
+        snapMarker: this.levelMarker(snapMarker),
+        hoverTile: this.hoverTile(),
+        marquee: this.marquee,
+        measure: this.measure,
+        terrain: this.editor.levelIndex,
+        elementSelection: this.editor.elementSelection,
+        elementHandles: handles?.kind === 'element' ? handles : null,
       });
       this.finishFrame(t0);
       return;
@@ -536,6 +601,24 @@ export class CanvasView implements ToolHost {
     this.finishFrame(t0);
   }
 
+  /** The tile under the pointer, for the tools that work on tiles. */
+  private hoverTile(): Rect | null {
+    const f = this.levelFrame();
+    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || (this.tool.id !== 'block' && this.tool.id !== 'eraser')) return null;
+    const t = tileAt(f, screenToWorld(this.camera, this.pointerScreen));
+    return toWorldRect(f, boxOf(f, t, t));
+  }
+
+  /** Slopes and platforms start at a crossing of tile lines, whatever the grid mode; Select shows the marker as on the map. */
+  private levelMarker(marker: Vec | null): Vec | null {
+    const { id } = this.tool;
+    if (id === 'select') return marker;
+    const f = this.levelFrame();
+    if (!f || !this.pointerScreen || this.pan || this.spaceHeld || (id !== 'slope' && id !== 'platform')) return null;
+    const p = snapCorner(f, screenToWorld(this.camera, this.pointerScreen));
+    return { x: p.x + f.origin.x, y: p.y + f.origin.y };
+  }
+
   private finishFrame(t0: number): void {
     this.renderTimes[this.renderCount % STATS_SIZE] = performance.now() - t0;
     this.renderCount++;
@@ -555,6 +638,7 @@ export class CanvasView implements ToolHost {
       this.cameras.clear();
       this.shown = { sheetId: editor.activeSheetId, levelRoomId: editor.levelRoomId };
       this.cancelGesture();
+      this.switchTools(editor.levelRoomId !== null, this.isLevelTool());
       this.text.destroy();
       if (this.width > 0) this.startCamera();
       return;
@@ -565,6 +649,7 @@ export class CanvasView implements ToolHost {
     this.shown = { sheetId: editor.activeSheetId, levelRoomId: editor.levelRoomId };
     this.cancelGesture();
     this.tool.leave?.(this);
+    this.switchTools(editor.levelRoomId !== null, was.levelRoomId !== null);
     queueMicrotask(() => this.text.commit());
     this.levelFit = null;
     if (editor.levelRoomId !== null) {
@@ -683,8 +768,9 @@ export class CanvasView implements ToolHost {
       this.updateCursor();
       return;
     }
-    if (e.button !== 0 || this.editor.levelRoomId !== null) return; // map tools do not work inside a level
-    if (this.tool.down(this.toolPointer(e), this)) {
+    if (e.button !== 0) return;
+    this.lastPointer = this.toolPointer(e);
+    if (this.tool.down(this.lastPointer, this)) {
       this.toolPointerId = e.pointerId;
       this.canvas.setPointerCapture(e.pointerId);
     }
@@ -710,7 +796,8 @@ export class CanvasView implements ToolHost {
       this.camera = panBy(this.camera, screen.x - this.pan.last.x, screen.y - this.pan.last.y);
       this.pan.last = screen;
     } else if (this.toolPointerId === e.pointerId) {
-      this.tool.move(this.toolPointer(e), this);
+      this.lastPointer = this.toolPointer(e);
+      this.tool.move(this.lastPointer, this);
     } else {
       this.updateCursor();
     }
@@ -785,8 +872,8 @@ export class CanvasView implements ToolHost {
     let cursor = 'default';
     if (this.pan) cursor = 'grabbing';
     else if (this.spaceHeld) cursor = 'grab';
-    else if (this.tool.active) cursor = 'move';
-    else if (this.pointerScreen && this.editor.levelRoomId === null) {
+    else if (this.tool.active) cursor = this.isLevelTool() && this.tool.id !== 'select' ? 'crosshair' : 'move';
+    else if (this.pointerScreen) {
       const screen = this.pointerScreen;
       cursor = this.tool.hoverCursor(
         { screen, world: screenToWorld(this.camera, screen), mod: this.modHeld, shift: false, alt: false },

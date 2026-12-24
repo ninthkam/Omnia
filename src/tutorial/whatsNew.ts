@@ -1,7 +1,7 @@
 /**
  * "What's new" slides: a short guide to the features of each build step.
- * Content is data. The popup opens once for each new entry and can be
- * reopened from the toolbar.
+ * Content is data. The popup opens by itself once for each new entry (after
+ * the start menu) and can be reopened from the ? menu.
  *
  * Text markup:
  *   {edit.merge}  the current shortcut for a keymap action, shown as a key
@@ -405,7 +405,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         title: 'Every room has an inside',
         body: [
           'Open a room to see it from the side, as a level. Its outline becomes the walls, and the rooms around it show faintly, so passages line up.',
-          '- This first step is the space itself. Tools for drawing ground and slopes come next.',
+          '- The next chapter shows how to draw the ground inside it.',
         ],
         image: '/whats-new/v2-step-1/level.png',
         imageAlt: 'The Great Hall open as a level: walls with gaps at its doors, a grid of tiles inside, and the neighbouring rooms faint around it',
@@ -440,9 +440,71 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-2',
+    title: "What's new: drawing ground",
+    slides: [
+      {
+        title: 'Draw the ground',
+        body: [
+          'Open a room and the toolbar now has tools for its level: blocks, slopes, thin platforms and an eraser.',
+          '- Pieces that touch look like one solid mass, but each stroke stays a piece you can pick up and change.',
+        ],
+        image: '/whats-new/v2-step-2/terrain.png',
+        imageAlt: 'A hall with ground, two slopes, a sloped ceiling and three thin platforms',
+      },
+      {
+        title: 'Blocks and the eraser',
+        body: [
+          'Press {tool.block} and drag to fill a box of tiles, or click for one tile. Hold [Shift] and drag to paint tile by tile.',
+          '- {tool.eraser} is the eraser: drag to cut tiles away, or hold [Shift] to cut a box.',
+          '- The eraser takes a slope away whole.',
+        ],
+        image: '/whats-new/v2-step-2/blocks.png',
+        imageAlt: 'A block being drawn as a box, with its size in tiles beside it',
+      },
+      {
+        title: 'Slopes and platforms',
+        body: [
+          'Press {tool.slope} and drag from the bottom of a slope to its top, at any length and steepness. It is solid underneath; {terrain.flip} makes it a sloped ceiling.',
+          '- Press {tool.platform} and drag sideways for a thin platform you can jump up through.',
+        ],
+        image: '/whats-new/v2-step-2/slopes.png',
+        imageAlt: 'A slope being drawn up from the floor, with its size in tiles beside it',
+      },
+      {
+        title: 'Change what you drew',
+        body: [
+          'Press {tool.select}, then click a piece to move or resize it. Drag on empty space to select several, and hold [Alt] while dragging to make a copy.',
+          '- Copy and paste work between levels, too.',
+          '- {cancel} puts the tool down, then clears the selection, then goes back to the map.',
+        ],
+        image: '/whats-new/v2-step-2/select.png',
+        imageAlt: 'A selected slope with resize handles, and its buttons in the inspector',
+      },
+      {
+        title: 'If the room changes shape',
+        body: [
+          'Ground stays where you drew it. If the room shrinks on the map, whatever is left outside is kept and hatched in red, and the inspector counts it.',
+          '- Merging rooms joins their levels. Detaching a part takes its ground along.',
+        ],
+        image: '/whats-new/v2-step-2/outside.png',
+        imageAlt: 'Ground hatched in red beyond the wall of a room that was made smaller',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;
+
+/** The steps the popup shows: level design (v2). The tour covers everything before it. */
+export const V2_WHATS_NEW: readonly WhatsNewEntry[] = WHATS_NEW.filter((e) => e.id.startsWith('v2-'));
+
+/** Entries added since the last one seen in this browser. */
+export function unseenWhatsNew(seen: string | null): readonly WhatsNewEntry[] {
+  const at = WHATS_NEW.findIndex((e) => e.id === seen);
+  return V2_WHATS_NEW.filter((e) => WHATS_NEW.indexOf(e) > at);
+}
 
 export type Token = { kind: 'text'; text: string } | { kind: 'action'; action: string } | { kind: 'key'; text: string };
 

@@ -1,6 +1,7 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
 import { doorDefaults, iconDefaults, noteDefaults, roomDefaults } from '../storage/migrate';
-import type { Door, Group, Icon, Note, Room } from '../model/types';
+import { isTerrain } from '../model/terrain';
+import type { Door, Group, Icon, LevelElement, Note, Room } from '../model/types';
 
 /**
  * What Omnia puts on the system clipboard: plain JSON text with its own
@@ -20,6 +21,8 @@ export interface ClipPayload {
   /** Icons and notes in the copied rooms, and any copied on their own. */
   icons: Icon[];
   notes: Note[];
+  /** Terrain copied inside a level (then there is nothing else). */
+  terrain?: LevelElement[];
 }
 
 export interface Clip {
@@ -48,8 +51,21 @@ export function serializeClip(
   return JSON.stringify(payload);
 }
 
-/** Returns what is on the clipboard (rooms with whole groups and their doors, icons and notes), or null if it holds something else. */
-export function parseClip(text: string): Clip | null {
+/** Terrain copied from inside a level, placed as in that level. */
+export function serializeTerrain(terrain: readonly LevelElement[]): string {
+  const payload: ClipPayload = { ...(JSON.parse(serializeClip([])) as ClipPayload), terrain: [...terrain] };
+  return JSON.stringify(payload);
+}
+
+/** The terrain on the clipboard, or null if it holds something else. */
+export function parseTerrain(text: string): LevelElement[] | null {
+  const terrain = readPayload(text)?.terrain;
+  if (!Array.isArray(terrain)) return null;
+  const known = terrain.filter((e): e is LevelElement => !!e && typeof e === 'object' && typeof e.id === 'string' && isTerrain(e));
+  return known.length ? known : null;
+}
+
+function readPayload(text: string): Partial<ClipPayload> | null {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -59,7 +75,13 @@ export function parseClip(text: string): Clip | null {
   if (!data || typeof data !== 'object') return null;
   const d = data as Partial<ClipPayload>;
   if (d.format !== CLIP_FORMAT || typeof d.schemaVersion !== 'number') return null;
-  if (d.schemaVersion > CURRENT_SCHEMA_VERSION) return null;
+  return d.schemaVersion > CURRENT_SCHEMA_VERSION ? null : d;
+}
+
+/** Returns what is on the clipboard (rooms with whole groups and their doors, icons and notes), or null if it holds something else. */
+export function parseClip(text: string): Clip | null {
+  const d = readPayload(text);
+  if (!d) return null;
   const rooms = (Array.isArray(d.rooms) ? d.rooms : [])
     .filter((r): r is Room => !!r && typeof r === 'object' && typeof r.id === 'string' && Array.isArray(r.parts))
     // Clipboard text from an older build may lack fields added since.

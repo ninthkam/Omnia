@@ -253,6 +253,24 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | While a level is open the layers, outliner, presets, sheet tabs, minimap and map tools are hidden, and map shortcuts, copy, cut, paste and image export are off, because they act on a map that is out of sight. Enter on a focused button still presses that button | Claude Code, v2 step 1 |
 | 2026-12-24 | Openings show even if the Doors layer is hidden, because they are part of the walls. A door on a neighbour's wall opens this room's wall too, and an incoming one-way door reads "from" its room | Claude Code, v2 step 1 |
 | 2026-12-24 | Until merging and detaching are settled (open question, step 2), a merged room keeps the first level found among its rooms, and a detached part starts with no level | Claude Code, v2 step 1 |
+| 2026-12-24 | When rooms merge or split, level contents follow the same rule as icons: everything stays where it is on the map and belongs to the room now holding that spot. Merging combines the levels; detaching a part takes the terrain inside it along. Replaces the step 1 stopgap | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | In a level, dragging the Block tool fills a box, as the Room tool does on the map; holding Shift paints tile by tile, and a click places one tile | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | Level terrain is made of pieces that fuse: touching pieces look like one solid mass, but each stroke stays a piece to click, move, resize, copy or delete, as room parts do. An eraser cuts through tile by tile | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | Slopes are drawn by dragging from bottom to top, snapped to tiles, at any length and steepness; they are solid underneath, and a key flips one into a sloped ceiling | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | Thin platforms (jump up through) arrive in v2 step 2 with blocks and slopes: the design lists them under Terrain and the build order does not say when | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | Terrain is three new tagged element types, `block` (a list of boxes), `slope` (a box and its solid corner) and `platform` (a top edge), measured from the level's origin; the file stays at schema 6, which was made to hold them | Claude Code, v2 step 2 |
+| 2026-12-24 | Touching blocks and slopes are drawn as one mass with one edge round it, in the room's colour, while staying separate pieces in the file; joining is only in the drawing, so nothing has to be split again to edit it | Claude Code, v2 step 2 |
+| 2026-12-24 | Terrain tools always fit the tiles, even in Guide only mode, so ground lines up with doors and with other pieces; Guide only still applies on the map | Claude Code, v2 step 2 |
+| 2026-12-24 | Blocks are trimmed to the room as they are drawn. Terrain that ends up outside later (room shrunk, piece moved) is kept, hatched in the overlap warning colour, counted in the inspector and selectable there | Claude Code, v2 step 2 |
+| 2026-12-24 | The eraser cuts blocks (one cut right through becomes separate pieces), shortens or splits platforms, and takes a slope whole, because part of a slope is no longer a simple slope | Claude Code, v2 step 2 |
+| 2026-12-24 | Boxes, slopes and platforms can be resized; painted or cut blocks of several boxes can be moved and erased but not resized, because stretching them has no clear meaning | Claude Code, v2 step 2 |
+| 2026-12-24 | Detaching a part cuts blocks at the join so a floor through both rooms stays in both; slopes and platforms go whole to the room holding their middle. This goes a little further than the icon rule; approved with the step 2 plan | Claude Code, v2 step 2 |
+| 2026-12-24 | Level keys: B block, S slope, P platform, E eraser, F flips a slope between floor and ceiling. They do nothing on the map | Claude Code, v2 step 2 |
+| 2026-12-24 | The map and levels each have their own tools: a level opens with Select, and leaving it brings back the tool last used on the map | Claude Code, v2 step 2 |
+| 2026-12-24 | Esc in a level steps back one thing at a time: cancel the stroke, put the tool down, clear the selection, return to the map; so it never leaves a level by surprise | Claude Code, v2 step 2 |
+| 2026-12-24 | Copied terrain pastes at the same place in another level, moved inside if the room is smaller. Terrain pastes only in levels and rooms only on the map, with a notice otherwise | Claude Code, v2 step 2 |
+| 2026-12-24 | A level whose last piece is removed becomes empty again, as if never drawn in, so opening and undoing leave no trace in the file | Claude Code, v2 step 2 |
+| 2026-12-24 | What's New opens by itself again, once per new build step, after the start menu and never over the tour (asked for by the user; replaces the v1 step 8 decision that it only opens from the ? menu). It lists every v2 step as a chapter and starts at the first one not seen; someone new gets only the tour | Claude Code, v2 step 2 |
 
 ## Open questions
 
@@ -260,5 +278,4 @@ Anything Claude Code needs the project owner to answer.
 
 | Date | Question | Step |
 | --- | --- | --- |
-| 2026-12-24 | Merging two rooms that both have levels, and detaching a part of a room that has one. One level per room means the contents must be combined or divided. Suggested: the same rule as icons, so everything stays where it is on the map and belongs to the room now holding that spot | v2 step 2 |
 | 2026-12-24 | "icons in the room appear in its level as starting markers". Is it one icon seen in both places (moving it in the level moves it on the map), or does the level get its own position for it? | v2 step 4 |

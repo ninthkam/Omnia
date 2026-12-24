@@ -33,7 +33,29 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'file.saveAs',
   'file.open',
   'cancel',
+  // Acting on the terrain in the level.
+  'tool.select',
+  'tool.block',
+  'tool.slope',
+  'tool.platform',
+  'tool.eraser',
+  'terrain.flip',
+  'edit.delete',
+  'edit.selectAll',
+  'edit.duplicate',
+  'nudge.left',
+  'nudge.right',
+  'nudge.up',
+  'nudge.down',
+  'nudgeCell.left',
+  'nudgeCell.right',
+  'nudgeCell.up',
+  'nudgeCell.down',
+  'view.fitSelection',
 ]);
+
+/** Actions that only mean something inside a level; on the map they do nothing. */
+export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['tool.block', 'tool.slope', 'tool.platform', 'tool.eraser', 'terrain.flip']);
 
 export type ActionId =
   | 'tool.select'
@@ -41,6 +63,11 @@ export type ActionId =
   | 'tool.door'
   | 'tool.icon'
   | 'tool.text'
+  | 'tool.block'
+  | 'tool.slope'
+  | 'tool.platform'
+  | 'tool.eraser'
+  | 'terrain.flip'
   | 'view.tethers'
   | 'preset.save'
   | 'file.save'
@@ -91,6 +118,12 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.door', keys: ['D'] },
   { action: 'tool.icon', keys: ['I'] },
   { action: 'tool.text', keys: ['T'] },
+  // Level tools (v2 step 2), and F to turn a sloped floor into a sloped ceiling.
+  { action: 'tool.block', keys: ['B'] },
+  { action: 'tool.slope', keys: ['S'] },
+  { action: 'tool.platform', keys: ['P'] },
+  { action: 'tool.eraser', keys: ['E'] },
+  { action: 'terrain.flip', keys: ['F'] },
   // Show every requirement tether, or only those of the selected doors and icons.
   { action: 'view.tethers', keys: ['L'] },
   // Show or hide the minimap (an addition to the design's list).

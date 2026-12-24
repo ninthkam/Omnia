@@ -416,6 +416,14 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
     ],
   },
   {
+    title: 'In a level',
+    rows: [
+      { label: 'Block, Slope, Platform, Eraser', actions: ['tool.block', 'tool.slope', 'tool.platform', 'tool.eraser'] },
+      { label: 'Paint blocks, or erase a box', keys: 'Shift+drag' },
+      { label: 'Flip a slope: floor or ceiling', actions: ['terrain.flip'] },
+    ],
+  },
+  {
     title: 'View',
     rows: [
       { label: 'Pan', keys: 'Space+drag' },

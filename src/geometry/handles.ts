@@ -19,8 +19,8 @@ export const HANDLE_CURSORS: Record<HandleId, string> = {
   w: 'ew-resize',
 };
 
-/** Handle centres for a rectangle in screen space (`corners`: the four corners only). */
-export function handlePoints(r: Rect, corners = false): { id: HandleId; x: number; y: number }[] {
+/** Handle centres for a rectangle in screen space (`corners`: the four corners only; `only`: just these, at any size). */
+export function handlePoints(r: Rect, corners = false, only?: readonly HandleId[]): { id: HandleId; x: number; y: number }[] {
   const x0 = r.x;
   const x1 = r.x + r.width;
   const xm = r.x + r.width / 2;
@@ -33,15 +33,19 @@ export function handlePoints(r: Rect, corners = false): { id: HandleId; x: numbe
     { id: 'se', x: x1, y: y1 },
     { id: 'sw', x: x0, y: y1 },
   ];
+  if (only) {
+    out.push({ id: 'n', x: xm, y: y0 }, { id: 's', x: xm, y: y1 }, { id: 'e', x: x1, y: ym }, { id: 'w', x: x0, y: ym });
+    return out.filter((h) => only.includes(h.id));
+  }
   if (corners) return out;
   if (r.width >= MIN_SIDE_FOR_EDGE_HANDLE) out.push({ id: 'n', x: xm, y: y0 }, { id: 's', x: xm, y: y1 });
   if (r.height >= MIN_SIDE_FOR_EDGE_HANDLE) out.push({ id: 'e', x: x1, y: ym }, { id: 'w', x: x0, y: ym });
   return out;
 }
 
-export function hitHandle(r: Rect, p: Vec, corners = false): HandleId | null {
+export function hitHandle(r: Rect, p: Vec, corners = false, only?: readonly HandleId[]): HandleId | null {
   const reach = HANDLE_SIZE / 2 + HIT_TOLERANCE / 2;
-  for (const h of handlePoints(r, corners)) {
+  for (const h of handlePoints(r, corners, only)) {
     if (Math.abs(p.x - h.x) <= reach && Math.abs(p.y - h.y) <= reach) return h.id;
   }
   return null;

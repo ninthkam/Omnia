@@ -6,10 +6,11 @@ import { moveItems, removeItems } from '../commands/items';
 import { compound, type Command } from '../commands/command';
 import { setGrid } from '../commands/settings';
 import { snapStep } from '../geometry/snap';
-import { LEVEL_ACTIONS, type ActionId } from '../input/keymap';
+import { LEVEL_ACTIONS, LEVEL_ONLY_ACTIONS, type ActionId } from '../input/keymap';
 import type { CanvasView } from '../view/canvasView';
 import { doorsOfRooms, itemsToCopy, wholeGroups } from './copies';
 import type { Editor } from './editor';
+import { runLevelAction } from './levelActions';
 import { placeCopies } from './paste';
 import { presetNaming, savePresetFromSelection } from './presets';
 
@@ -25,7 +26,8 @@ const NUDGE: Record<string, [number, number]> = {
  * `repeat` is true when the key is being held down.
  */
 export function runAction(id: ActionId, editor: Editor, view: CanvasView | null, repeat = false): void {
-  if (editor.levelRoomId !== null && !LEVEL_ACTIONS.has(id)) return;
+  if (editor.levelRoomId !== null ? !LEVEL_ACTIONS.has(id) : LEVEL_ONLY_ACTIONS.has(id)) return;
+  if (runLevelAction(id, editor, view, repeat)) return;
   const grid = editor.doc.settings.grid;
   const sheetId = editor.activeSheetId;
   const selected = [...editor.selection];
@@ -46,6 +48,18 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       return;
     case 'tool.text':
       view?.setTool('text');
+      return;
+    case 'tool.block':
+      view?.setTool('block');
+      return;
+    case 'tool.slope':
+      view?.setTool('slope');
+      return;
+    case 'tool.platform':
+      view?.setTool('platform');
+      return;
+    case 'tool.eraser':
+      view?.setTool('eraser');
       return;
     case 'view.tethers':
       view?.toggleTethers();
@@ -139,6 +153,10 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       if (busy || editor.hasPreview) {
         view?.cancelGesture();
         editor.cancelPreview();
+      } else if (editor.levelRoomId !== null && view && view.toolId !== 'select') {
+        view.setTool('select'); // in a level: put the tool down, then the selection, then go back to the map
+      } else if (editor.elementSelection.size > 0) {
+        editor.setElementSelection([]);
       } else if (editor.exitContext()) {
         // stepped out of a level, part editing or a group
       } else if (view && view.toolId !== 'select') {

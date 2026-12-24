@@ -119,17 +119,13 @@ test('doors are gaps in the wall, and the inspector lists where they lead', asyn
   await expect(rows).toHaveText(['to CaveOpen', 'to LoftLocked · Red Key', 'ExitOpen']);
 });
 
-test('map shortcuts, clipboard and drawing do nothing inside a level', async ({ page }) => {
+test('map shortcuts do nothing inside a level, and editing keys do nothing when nothing is drawn', async ({ page }) => {
   const { errors } = await openHall(page);
   await page.keyboard.press('Enter');
   await frames(page);
   const doc = await docText(page);
   const cam = await camera(page);
   for (const k of ['Delete', 'ArrowLeft', 'Shift+ArrowDown', 'ControlOrMeta+d', 'ControlOrMeta+x', 'ControlOrMeta+c', 'ControlOrMeta+v', 'ControlOrMeta+a', 'ControlOrMeta+g', 'ControlOrMeta+Shift+p', 'ControlOrMeta+Shift+e', 'r', 'd', 'm']) await page.keyboard.press(k);
-  await page.mouse.move(400, 300);
-  await page.mouse.down();
-  await page.mouse.move(520, 380, { steps: 4 });
-  await page.mouse.up();
   expect(await docText(page)).toBe(doc);
   expect(await camera(page)).toEqual(cam);
   expect(await levelRoom(page)).not.toBeNull();

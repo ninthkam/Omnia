@@ -35,7 +35,7 @@ export const NEON_DRAFT: Theme = {
   partEdit: { color: '#ffffff', dimOthers: 0.35 },
   guides: { color: '#ff5ad1', text: '#ffffff' },
   door: { color: '#ffffff', thickness: 5, glyph: 8, secretOpacity: 0.6 },
-  level: { wallWidth: 5, fillOpacity: 0.07, outsideFade: 0.68, markerOpacity: 0.45, markerMaxPx: 40, doorThickness: 6, doorGlyph: 14, labelSize: 11 },
+  level: { wallWidth: 5, fillOpacity: 0.07, outsideFade: 0.68, markerOpacity: 0.45, markerMaxPx: 40, doorThickness: 6, doorGlyph: 14, labelSize: 11, solidMix: 0.42, solidEdge: 1.5, platformThickness: 0.3, platformTint: '#ffffff' },
   marquee: { stroke: '#5ad1ff', fill: 'rgba(90, 209, 255, 0.08)' },
   icon: {
     color: '#ffffff',

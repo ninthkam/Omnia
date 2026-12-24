@@ -88,6 +88,8 @@ export interface RenderResult {
   notesDrawn: number;
   tethersDrawn: number;
   wallsDrawn: number;
+  /** Pieces of terrain drawn (in a level). */
+  terrainDrawn?: number;
 }
 
 export function renderScene(ctx: CanvasRenderingContext2D, s: Scene): RenderResult {
@@ -391,7 +393,7 @@ function drawGuides(ctx: CanvasRenderingContext2D, s: Scene, lines: Guide[], gap
   }
 }
 
-function drawMarquee(ctx: CanvasRenderingContext2D, s: Scene, r: Rect): void {
+export function drawMarquee(ctx: CanvasRenderingContext2D, s: Pick<Scene, 'theme' | 'camera' | 'dpr'>, r: Rect): void {
   const p = worldToScreen(s.camera, r);
   const w = r.width * s.camera.zoom;
   const h = r.height * s.camera.zoom;

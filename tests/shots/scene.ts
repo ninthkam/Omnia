@@ -14,6 +14,13 @@ export interface SceneRoom {
   color?: string;
   tags?: string[];
   notes?: string;
+  /** Its level, in tiles (4 to a cell) from the room's top-left corner. */
+  terrain?: {
+    /** Each block is a list of boxes. */
+    blocks?: [number, number, number, number][][];
+    slopes?: [number, number, number, number, 'sw' | 'se' | 'nw' | 'ne'][];
+    platforms?: [number, number, number][];
+  };
   /** Layer name (default "Rooms"). */
   layer?: string;
 }
@@ -88,6 +95,16 @@ export async function load(
     const groupIds: Record<string, string> = {};
     for (const g of scene.groups ?? []) groupIds[g] = id();
     const roomIds: Record<string, string> = {};
+    const t = cell / 4;
+    const levelOf = (r: (typeof scene.rooms)[number]) => {
+      if (!r.terrain) return null;
+      const elements = [
+        ...(r.terrain.blocks ?? []).map((b) => ({ id: id(), type: 'block', rects: b.map(([x, y, w, h]) => ({ x: x * t, y: y * t, width: w * t, height: h * t })) })),
+        ...(r.terrain.slopes ?? []).map(([x, y, w, h, solid]) => ({ id: id(), type: 'slope', x: x * t, y: y * t, width: w * t, height: h * t, solid })),
+        ...(r.terrain.platforms ?? []).map(([x, y, w]) => ({ id: id(), type: 'platform', x: x * t, y: y * t, width: w * t })),
+      ];
+      return { x: Math.min(...r.parts.map((p) => p[0])) * cell, y: Math.min(...r.parts.map((p) => p[1])) * cell, elements };
+    };
     const rooms = scene.rooms.map((r) => {
       roomIds[r.name] = id();
       return {
@@ -99,7 +116,7 @@ export async function load(
         color: r.color ?? null,
         tags: r.tags ?? [],
         notes: r.notes ?? '',
-        level: null,
+        level: levelOf(r),
         parts: r.parts.map(([x, y, w, h]) => ({ id: id(), type: 'rect', x: x * cell, y: y * cell, width: w * cell, height: h * cell })),
       };
     });

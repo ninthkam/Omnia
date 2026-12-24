@@ -2,7 +2,8 @@ import { render } from 'preact';
 import { copySource, deleteSelection, runAction } from './editor/actions';
 import { Editor } from './editor/editor';
 import { PrefsStore } from './editor/prefs';
-import { parseClip, serializeClip } from './editor/clipboard';
+import { parseClip, parseTerrain, serializeClip, serializeTerrain } from './editor/clipboard';
+import { deleteTerrain, placeTerrain, selectedTerrain } from './editor/levelActions';
 import { placeCopies } from './editor/paste';
 import { DEFAULT_KEYMAP, LEVEL_ACTIONS, matchAction, REPEATING_ACTIONS } from './input/keymap';
 import { IS_MAC, isTypingTarget, isPressable } from './input/platform';
@@ -76,11 +77,12 @@ window.addEventListener('keydown', (e) => {
 let pasteStep = 1;
 const popupOpen = () => document.querySelector('dialog[open]') !== null;
 const copySelection = () => {
+  if (editor.levelRoomId !== null) return serializeTerrain(selectedTerrain(editor));
   const c = copySource(editor);
   return serializeClip(c.rooms, c.groups, c.doors, c);
 };
-// Nothing on the map is copied, cut or pasted while a level is open.
-const hasCopyable = () => editor.levelRoomId === null && [...editor.selection].some((id) => editor.index.room(id) || editor.index.isItem(id));
+// While a level is open, copy, cut and paste act on its terrain, never on the map.
+const hasCopyable = () => editor.levelRoomId !== null ? editor.elementSelection.size > 0 : [...editor.selection].some((id) => editor.index.room(id) || editor.index.isItem(id));
 document.addEventListener('copy', (e) => {
   if (isTypingTarget(e.target) || !hasCopyable() || !e.clipboardData) return;
   e.clipboardData.setData('text/plain', copySelection());
@@ -91,15 +93,31 @@ document.addEventListener('cut', (e) => {
   if (isTypingTarget(e.target) || popupOpen() || !hasCopyable() || !e.clipboardData || view?.tool.active) return;
   e.clipboardData.setData('text/plain', copySelection());
   e.preventDefault();
-  editor.resetContext();
-  editor.dispatch(deleteSelection(editor, 'Cut'));
+  if (editor.levelRoomId !== null) deleteTerrain(editor, 'Cut');
+  else {
+    editor.resetContext();
+    editor.dispatch(deleteSelection(editor, 'Cut'));
+  }
   pasteStep = 0; // the first paste after a cut goes back in place
 });
 document.addEventListener('paste', (e) => {
-  if (isTypingTarget(e.target) || popupOpen() || !e.clipboardData || view?.tool.active || editor.levelRoomId !== null) return;
-  const clip = parseClip(e.clipboardData.getData('text/plain'));
-  if (!clip) return;
+  if (isTypingTarget(e.target) || popupOpen() || !e.clipboardData || view?.tool.active) return;
+  const text = e.clipboardData.getData('text/plain');
+  const terrain = parseTerrain(text);
+  const clip = terrain ? null : parseClip(text);
+  if (!terrain && !clip) return;
   e.preventDefault();
+  const inLevel = editor.levelRoomId !== null;
+  if (inLevel !== (terrain !== null)) {
+    editor.say(terrain ? 'Terrain pastes inside a level: open one first' : 'Rooms paste on the map: go back to it first');
+    editor.dispatch(null);
+    return;
+  }
+  if (terrain) {
+    if (placeTerrain(editor, terrain, pasteStep, 'Paste')) pasteStep++;
+    return;
+  }
+  if (!clip) return;
   if (placeCopies(editor, clip, pasteStep, view?.visibleRect() ?? null, 'Paste')) pasteStep++;
 });
 

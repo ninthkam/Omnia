@@ -52,6 +52,9 @@ export function StatusBar(props: { editor: Editor; view: CanvasView | null }) {
         {flipped ? ` (${mod} held)` : ''}
       </span>
       {!level && selected > 0 && <span data-testid="selected">{selectionText(editor)}</span>}
+      {level && editor.elementSelection.size > 0 && (
+        <span data-testid="selected">{editor.elementSelection.size === 1 ? '1 piece selected' : `${editor.elementSelection.size} pieces selected`}</span>
+      )}
       {!level && overlaps > 0 && (
         <span class="warn" data-testid="overlaps">
           ⚠ {overlaps === 1 ? '1 overlap' : `${overlaps} overlaps`}

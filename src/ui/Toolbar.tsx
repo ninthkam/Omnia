@@ -19,6 +19,14 @@ const TOOLS = [
   { id: 'text', label: 'Text', glyph: 'M5 5h14M12 5v14', action: 'tool.text' },
 ] as const;
 
+const LEVEL_TOOLS = [
+  { id: 'select', label: 'Select', glyph: TOOLS[0].glyph, action: 'tool.select' },
+  { id: 'block', label: 'Block', glyph: 'M4 10h16v10H4zM12 10v10M4 15h16', action: 'tool.block' },
+  { id: 'slope', label: 'Slope', glyph: 'M4 19h16V6z', action: 'tool.slope' },
+  { id: 'platform', label: 'Platform', glyph: 'M3 10h18M6 14v1M12 14v1M18 14v1', action: 'tool.platform' },
+  { id: 'eraser', label: 'Eraser', glyph: 'M9 19l-5-5 9-9 7 7-7 7zM8.5 9.5l7 7M9 19h11', action: 'tool.eraser' },
+] as const;
+
 function Glyph(props: { d: string }) {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -45,7 +53,7 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
     <nav class="toolbar" aria-label="Tools">
       <FileMenu editor={editor} session={props.session} />
       <div class="toolbar-sep" />
-      {onMap && TOOLS.map((t) => (
+      {(onMap ? TOOLS : LEVEL_TOOLS).map((t) => (
         <button
           type="button"
           class={`tool ${t.id === current ? 'on' : ''}`}

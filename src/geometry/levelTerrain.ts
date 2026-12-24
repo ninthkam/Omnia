@@ -1,0 +1,184 @@
+import { newId } from '../model/ids';
+import { levelOrigin } from '../model/levels';
+import { partBounds } from '../model/rooms';
+import { elementBounds, elementCentre, isBlock, isPlatform, isSlope, slopePoints } from '../model/terrain';
+import type { Level, LevelElement, Part, PlatformElement, Rect, Room, Vec } from '../model/types';
+import { areaOf, combineRects, connectedRects, EPS, shareArea } from './rectRegion';
+
+/** How terrain meets the room it is in, the eraser, and rooms being split. */
+
+/** The boxes a room is made of, measured from a level's origin. */
+export function roomRects(parts: readonly Part[], origin: Vec): Rect[] {
+  const out: Rect[] = [];
+  for (const p of parts) {
+    const b = partBounds(p);
+    if (b) out.push({ ...b, x: b.x - origin.x, y: b.y - origin.y });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ outside --
+
+const outsideCache = new WeakMap<Room, LevelElement[]>();
+/** Whether each element is outside, for one shape of room (the parts list is replaced when the shape changes). */
+const byParts = new WeakMap<readonly Part[], WeakMap<LevelElement, boolean>>();
+
+/** Terrain that is partly or wholly outside the room: kept, and flagged. */
+export function outsideElements(room: Room): readonly LevelElement[] {
+  if (!room.level) return [];
+  let out = outsideCache.get(room);
+  if (out) return out;
+  let known = byParts.get(room.parts);
+  if (!known) byParts.set(room.parts, (known = new WeakMap()));
+  let inside: Rect[] | null = null;
+  out = [];
+  for (const e of room.level.elements) {
+    let is = known.get(e);
+    if (is === undefined) {
+      inside ??= combineRects(roomRects(room.parts, levelOrigin(room)));
+      known.set(e, (is = !coveredBy(e, inside)));
+    }
+    if (is) out.push(e);
+  }
+  outsideCache.set(room, out);
+  return out;
+}
+
+/** Whether an element lies wholly in an area (given as boxes that do not overlap). */
+function coveredBy(e: LevelElement, area: readonly Rect[]): boolean {
+  const slack = (b: Rect) => EPS * (b.width + b.height + 1);
+  const b = elementBounds(e);
+  if (!b) return true;
+  if (area.some((r) => b.x >= r.x - EPS && b.y >= r.y - EPS && b.x + b.width <= r.x + r.width + EPS && b.y + b.height <= r.y + r.height + EPS)) return true;
+  if (isBlock(e)) return areaOf(combineRects(e.rects, { within: area })) >= areaOf(e.rects) - slack(b);
+  if (isSlope(e)) return area.reduce((sum, r) => sum + sharedArea(slopePoints(e), r), 0) >= (e.width * e.height) / 2 - slack(b);
+  // A platform is a line: it may run along the edge of the area.
+  const spans = area.filter((r) => b.y >= r.y - EPS && b.y <= r.y + r.height + EPS).map((r) => [r.x, r.x + r.width] as const);
+  return cutSpan(b.x, b.x + b.width, spans).length === 0;
+}
+
+/** Area shared by a convex shape and a box. */
+export function sharedArea(points: readonly Vec[], r: Rect): number {
+  let poly = [...points];
+  const sides: ((p: Vec) => number)[] = [(p) => p.x - r.x, (p) => r.x + r.width - p.x, (p) => p.y - r.y, (p) => r.y + r.height - p.y];
+  for (const depth of sides) {
+    const next: Vec[] = [];
+    poly.forEach((a, i) => {
+      const b = poly[(i + 1) % poly.length]!;
+      const da = depth(a);
+      const db = depth(b);
+      if (da >= 0) next.push(a);
+      if (da >= 0 !== db >= 0) next.push({ x: a.x + ((b.x - a.x) * da) / (da - db), y: a.y + ((b.y - a.y) * da) / (da - db) });
+    });
+    poly = next;
+  }
+  let twice = 0;
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length]!;
+    twice += a.x * b.y - b.x * a.y;
+  });
+  return Math.abs(twice) / 2;
+}
+
+/** What is left of a span after cutting others out of it. */
+function cutSpan(from: number, to: number, cuts: readonly (readonly [number, number])[]): [number, number][] {
+  let left: [number, number][] = [[from, to]];
+  for (const [a, b] of cuts) {
+    left = left.flatMap(([x0, x1]): [number, number][] => (b <= x0 + EPS || a >= x1 - EPS ? [[x0, x1]] : [[x0, a], [b, x1]]));
+    left = left.filter(([x0, x1]) => x1 - x0 > EPS);
+  }
+  return left;
+}
+
+// ------------------------------------------------------------- eraser --
+
+/**
+ * Cuts boxes out of terrain. Blocks lose the tiles under them (and fall into
+ * separate pieces when cut through), platforms are shortened or split, and a
+ * slope that is touched goes whole. Returns the same list if nothing changed.
+ */
+export function eraseElements(elements: readonly LevelElement[], cuts: readonly Rect[]): readonly LevelElement[] {
+  let changed = false;
+  // Sorted from top to bottom, so each element only meets the cuts beside it.
+  const sorted = [...cuts].sort((a, b) => a.y - b.y);
+  const tallest = Math.max(0, ...cuts.map((c) => c.height));
+  const out = elements.flatMap((e): LevelElement[] => {
+    const b = elementBounds(e);
+    const near = b ? cutsNear(sorted, tallest, b) : [];
+    const next = near.length ? eraseOne(e, near) : null;
+    if (next === null) return [e];
+    changed = true;
+    return next;
+  });
+  return changed ? out : elements;
+}
+
+/** The cuts whose box meets an element's box. */
+function cutsNear(sorted: readonly Rect[], tallest: number, b: Rect): Rect[] {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid]!.y < b.y - tallest) lo = mid + 1;
+    else hi = mid;
+  }
+  const out: Rect[] = [];
+  for (let i = lo; i < sorted.length && sorted[i]!.y <= b.y + b.height; i++) {
+    const c = sorted[i]!;
+    if (c.y + c.height >= b.y && c.x <= b.x + b.width && c.x + c.width >= b.x) out.push(c);
+  }
+  return out;
+}
+
+/** What is left of one element, or null if it is not touched. */
+function eraseOne(e: LevelElement, cuts: readonly Rect[]): LevelElement[] | null {
+  if (isBlock(e)) {
+    const hits = cuts.filter((c) => e.rects.some((r) => shareArea(r, c)));
+    if (hits.length === 0) return null;
+    return pieces(e, connectedRects(combineRects(e.rects, { cut: hits })).map((rects) => ({ rects })));
+  }
+  if (isSlope(e)) return cuts.some((c) => sharedArea(slopePoints(e), c) > EPS) ? [] : null;
+  if (isPlatform(e)) {
+    const spans = cuts.filter((c) => e.y >= c.y - EPS && e.y < c.y + c.height - EPS).map((c) => [c.x, c.x + c.width] as const);
+    const left = cutSpan(e.x, e.x + e.width, spans);
+    if (left.length === 1 && left[0]![0] === e.x && left[0]![1] === e.x + e.width) return null;
+    return pieces(e, left.map(([a, b]): Partial<PlatformElement> => ({ x: a, width: b - a })));
+  }
+  return null;
+}
+
+/** Copies of an element with different shapes. The first keeps its id. */
+function pieces<T extends LevelElement>(e: T, shapes: Partial<T>[]): T[] {
+  return shapes.map((s, i) => ({ ...e, ...s, id: i === 0 ? e.id : newId() }));
+}
+
+// -------------------------------------------------------- split rooms --
+
+/**
+ * Divides a level when some of its room's parts become a room of their own.
+ * Everything stays where it is and goes to the room now holding that spot:
+ * blocks are cut at the join, other elements go whole by their middle. What
+ * is outside both stays with the original room.
+ */
+export function splitLevel(level: Level, moving: readonly Part[]): { stays: LevelElement[]; moves: LevelElement[] } {
+  const area = roomRects(moving, level);
+  const stays: LevelElement[] = [];
+  const moves: LevelElement[] = [];
+  for (const e of level.elements) {
+    if (isBlock(e)) {
+      const there = combineRects(e.rects, { within: area });
+      const here = there.length ? combineRects(e.rects, { cut: area }) : e.rects;
+      if (there.length === 0) stays.push(e);
+      else if (here.length === 0) moves.push(e);
+      else {
+        stays.push({ ...e, rects: here } as LevelElement);
+        moves.push({ ...e, id: newId(), rects: there } as LevelElement);
+      }
+      continue;
+    }
+    const c = elementCentre(e);
+    const goes = c !== null && area.some((r) => c.x >= r.x && c.x <= r.x + r.width && c.y >= r.y && c.y <= r.y + r.height);
+    (goes ? moves : stays).push(e);
+  }
+  return { stays, moves };
+}

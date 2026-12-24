@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TOUR } from '../../src/tutorial/tour';
-import { LATEST_WHATS_NEW, WHATS_NEW } from '../../src/tutorial/whatsNew';
+import { LATEST_WHATS_NEW, V2_WHATS_NEW, WHATS_NEW } from '../../src/tutorial/whatsNew';
 import { hook, openApp } from '../support/app';
 
 /** Whether a picture loads and shows something: a blank capture is one flat colour. */
@@ -67,6 +67,36 @@ test('the tour opens once by itself, steps through chapters, and reopens from th
   await page.getByTestId('whats-new-close').click();
   await expect(page.getByTestId('whats-new')).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test('What\'s new opens by itself once after an update, at the first step not seen, and lists every step', async ({ page }) => {
+  const errors = await openApp(page, { prefs: { whatsNewSeen: 'v2-step-1' } });
+  const next = WHATS_NEW[WHATS_NEW.findIndex((e) => e.id === 'v2-step-1') + 1]!;
+  await expect(page.getByTestId('whats-new')).toBeVisible();
+  await expect(page.getByTestId('whats-new-slide-title')).toHaveText(next.slides[0]!.title);
+  await expect(page.getByTestId('whats-new-chapter')).toHaveCount(V2_WHATS_NEW.length);
+  await page.getByTestId('whats-new-chapter').first().click();
+  await expect(page.getByTestId('whats-new-slide-title')).toHaveText(V2_WHATS_NEW[0]!.slides[0]!.title);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('whats-new')).toBeHidden();
+  expect(await hook(page, (o) => (o.prefs.get() as any).whatsNewSeen)).toBe(LATEST_WHATS_NEW.id);
+  expect(errors).toEqual([]);
+});
+
+test('What\'s new waits for the start menu, and someone new gets only the tour', async ({ page }) => {
+  await openApp(page, { splash: true, prefs: { whatsNewSeen: null } });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('start-menu').locator('button').first()).toBeFocused();
+  await expect(page.getByTestId('whats-new')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('whats-new')).toBeVisible();
+
+  await openApp(page, { tour: true, prefs: { whatsNewSeen: null } });
+  await expect(page.getByTestId('tour')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('tour')).toBeHidden();
+  await expect(page.getByTestId('whats-new')).toHaveCount(0);
+  expect(await hook(page, (o) => (o.prefs.get() as any).whatsNewSeen)).toBe(LATEST_WHATS_NEW.id);
 });
 
 test('once seen, the tour and What\'s new stay closed', async ({ page }) => {

@@ -1,7 +1,10 @@
 import { newId } from '../model/ids';
 import { nextRoomName, translatePart } from '../model/rooms';
-import type { Part, Project, Rect, Room } from '../model/types';
+import { splitLevel } from '../geometry/levelTerrain';
+import { translateElement } from '../model/terrain';
+import type { Level, Part, Project, Rect, Room } from '../model/types';
 import { compound, type Command } from './command';
+import { withElements } from './levels';
 import { addRooms, removeRooms, replaceRooms } from './rooms';
 import { sheetLens } from './settings';
 
@@ -50,23 +53,33 @@ export function removeParts(doc: Project, sheetId: string, roomId: string, partI
 /**
  * Merges rooms into one. The room drawn first (lowest in drawing order) keeps
  * its id, name, colour, region, group, tags and notes; the other rooms' parts
- * join it in drawing order and those rooms are removed.
+ * join it in drawing order and those rooms are removed. Their levels are
+ * combined, with everything staying where it is on the map.
  */
 export function mergeRooms(doc: Project, sheetId: string, ids: Iterable<string>): { command: Command; survivorId: string } | null {
   const idSet = new Set(ids);
   const rooms = sheetLens(sheetId).get(doc).rooms.filter((r) => idSet.has(r.id));
   if (rooms.length < 2) return null;
   const [survivor, ...others] = rooms as [Room, ...Room[]];
-  const merged: Room = { ...survivor, parts: rooms.flatMap((r) => r.parts), level: rooms.find((r) => r.level)?.level ?? null };
+  const merged: Room = { ...survivor, parts: rooms.flatMap((r) => r.parts), level: mergeLevels(rooms) };
   const replace = replaceRooms(doc, sheetId, [merged], 'Merge rooms')!;
   const remove = removeRooms(doc, sheetId, others.map((r) => r.id), 'Merge rooms')!;
   return { command: compound('Merge rooms', [replace, remove]), survivorId: survivor.id };
 }
 
+/** One level holding everything in the rooms' levels, measured from the first one's origin. */
+function mergeLevels(rooms: readonly Room[]): Level | null {
+  const levels = rooms.map((r) => r.level).filter((l): l is Level => l !== null);
+  const [first] = levels;
+  if (!first || levels.length === 1) return first ?? null;
+  return { ...first, elements: levels.flatMap((l) => l.elements.map((e) => translateElement(e, l.x - first.x, l.y - first.y))) };
+}
+
 /**
  * Pulls parts out of a room into a new room (drawn on top) with the same
- * layer, region, group and colour. Parts keep their ids. Detaching every part
- * does nothing: they already form a room.
+ * layer, region, group and colour. Parts keep their ids, and what is drawn in
+ * them in the level goes along. Detaching every part does nothing: they
+ * already form a room.
  */
 export function detachParts(
   doc: Project,
@@ -80,6 +93,7 @@ export function detachParts(
   const moving = room.parts.filter((p) => ids.has(p.id));
   const staying = room.parts.filter((p) => !ids.has(p.id));
   if (moving.length === 0 || staying.length === 0) return null;
+  const split = room.level && splitLevel(room.level, moving);
   const newRoom: Room = {
     ...room,
     id: newId(),
@@ -87,8 +101,8 @@ export function detachParts(
     tags: [],
     notes: '',
     parts: moving,
-    level: null, // the level stays with the room it was drawn in
+    level: split && split.moves.length > 0 ? { x: room.level!.x, y: room.level!.y, elements: split.moves } : null,
   };
-  const replace = replaceRooms(doc, sheetId, [{ ...room, parts: staying }], 'Detach part')!;
+  const replace = replaceRooms(doc, sheetId, [{ ...room, parts: staying, level: split && split.moves.length > 0 ? withElements(room.level!, split.stays) : room.level }], 'Detach part')!;
   return { command: compound('Detach part', [replace, addRooms(sheetId, [newRoom], 'Detach part')!]), newRoomId: newRoom.id };
 }
