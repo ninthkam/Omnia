@@ -23,7 +23,7 @@ When two ideas conflict, these decide, in this order.
 
 ## Scope
 
-v1 delivers a complete world-map sketching tool built on rectangle-based rooms, for visual ideation only. Ideas for later versions are in the parking lot.
+v1 delivers a complete world-map sketching tool built on rectangle-based rooms, for visual ideation only. v2 adds level design inside world rooms. Ideas for later are in the parking lot.
 
 ### In scope for v1
 
@@ -268,19 +268,21 @@ The split keeps the three hard requirements cheap to meet: undo and redo (every 
 
 ## Roadmap & iteration log
 
-v1 is the only committed version; everything else sits in the parking lot until it is scheduled.
+v1 (world maps) and v2 (level design) are committed; everything else sits in the parking lot until it is scheduled.
 
 **Diagram (roadmap, text version):**
 
 ```
-v1 Foundation  --[gate: core tools solid; big map stays smooth]-->  Parking lot (not scheduled)
+v1 Foundation  --[gate: core tools solid; big map stays smooth]-->  v2 Level design   |   Parking lot (not scheduled)
 
 v1 Foundation: rooms, grid, doors, icons, layers, undo, presets, saving, PNG and SVG export
 
-Parking lot: diagonal/curved/jagged edges; corridor, split and notch tools;
+v2 Level design: levels inside rooms, tiles and freehand, jump arcs, routes, logic wires, tracing
+
+Parking lot: shaped edges on the world map; corridor, split and notch tools;
 custom door types and icons; dashed long-distance links; global presets, legend;
-reference image, callouts; variants and version history; PDF export;
-reachability check, random maps; other map types, engine export
+world map reference image; variants and version history; PDF and engine export;
+reachability check, random maps; jump checks, play mode
 ```
 
 The gate is a proposal and nothing is dated. The dashed box holds the parking-lot ideas, including those once planned as v1.1, v1.2 and v2.
@@ -300,15 +302,72 @@ The gate is a proposal and nothing is dated. The dashed box holds the parking-lo
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | Added the Level design (v2) section; moved level layouts out of the parking lot; parked jump checks and play mode |
 | 2026-11-30 | Added the build decisions from steps 1 to 8 to the decision log; the shortcut for Merge is now Mod+E; added Open, Save As, Export, search, minimap, tether and door-type shortcuts, the Classic Draft theme, and requirement tethers |
 | 2026-11-29 | Added room labels with an overlay option to the parking lot |
 | 2026-11-28 | Added randomly generated maps to the parking lot |
 | 2026-11-28 | Moved every feature marked later to the parking lot; the roadmap now commits to v1 only |
 | 2026-11-28 | First draft from the kickoff brief, the three reference maps and the answers to the first six questions |
 
+## Level design (v2)
+
+Level design is a second workspace in Omnia for sketching the inside of a world-map room as a side-view platformer level. Items marked *proposed* are Claude's suggestions.
+
+### How it connects to the world map
+
+- A level is the inside of one world room, saved in the same project file.
+- *Proposed:* select a room and choose **Open level** in the inspector (double-click stays part editing). A Back button returns to the map.
+- The room's outline is the level boundary. Its doors appear as openings in the walls, with their type and requirement.
+- Keys, abilities and icons are shared. Icons in the room appear in its level as starting markers.
+- Neighbouring rooms show faintly so passages line up, and a neighbour view shows connected rooms and their levels together.
+- Changes flow both ways. Level content moves with its room. If a room shrinks, anything left outside is kept and flagged, never deleted.
+- *Proposed:* copying a room copies its level, and deleting a room deletes it (undo brings it back).
+
+### Scale and screen
+
+- A project setting fixes how many level tiles make one world-map square. *Proposed* default: 1, so the 16 × 9 screen frame is 16 × 9 tiles.
+- Changing the setting re-grids levels without moving anything drawn.
+
+### Drawing terrain
+
+A toggle switches between two ways of drawing. It changes how you draw, not what is already there, so one level can use both.
+
+- **Tiles:** paint or drag solid blocks snapped to the grid, with slope pieces.
+- **Freehand:** draw any shape, such as ramps and rounded ledges, ignoring the grid.
+
+### Elements and tools
+
+| Group | What it includes |
+| --- | --- |
+| Terrain | Solid ground, slopes, thin platforms, walls |
+| Special surfaces | Kill floors, water and currents, breakable or crumbling blocks, bumpers |
+| Moving things | Movers and their paths, rolling objects, trap doors, barrels |
+| Items and doors | Pickups, save points, locks, exits |
+| Player | Stick figure for scale, jump arcs drawn by hand |
+| Logic wires | Triggers linked to the doors, movers or spawners they set off |
+| Routes | Intended, secret and return paths with numbered beats |
+| Camera | Screen frames and camera zones |
+| Notes | Callouts with leader lines, alternative ideas |
+| Trace layer | A photo of a paper sketch to draw over |
+| Level presets | A jump puzzle or trap saved for reuse |
+
+### Build rules
+
+v2 follows the v1 rules: every edit is an undoable command, older project files are migrated on open, themes apply to levels, and only the open level is drawn (plus its neighbours in the neighbour view).
+
+### Proposed v2 build order
+
+1. Open a level from a room and return; level grid, scale setting, boundary and door openings.
+2. Tile terrain and slopes.
+3. Freehand drawing and the toggle.
+4. Special surfaces, moving things, items and the player figure.
+5. Jump arcs, routes, numbered beats and callouts.
+6. Logic wires and camera zones.
+7. Trace layer, level presets, neighbour view, level export and a performance test.
+
 ## Decision log, open questions & parking lot
 
-Eleven decisions are yours and two are Claude's proposals in the first table, which covers the design phase. All open questions are answered. The build decisions made by Claude Code during v1 follow in the second set of tables.
+Sixteen decisions are yours and two are Claude's proposals in the first table, which covers the design phase. All open questions are answered. The build decisions made by Claude Code during v1 follow in the second set of tables.
 
 ### Decision log
 
@@ -327,6 +386,11 @@ Eleven decisions are yours and two are Claude's proposals in the first table, wh
 | 2026-11-28 | v1 is mouse and keyboard only; tablet and pen support goes in the parking lot | User |
 | 2026-11-28 | Omnia stays as the name for now and may become final; the .omnia.json file extension stands | User (file naming left to Claude) |
 | 2026-11-28 | Everything marked later moves to the parking lot; only v1 is committed, with the proposed items in v1 kept | User |
+| 2026-12-24 | Add level design as v2: a second workspace where a world room is opened and its inside designed | User |
+| 2026-12-24 | Levels are side view only | User |
+| 2026-12-24 | Terrain can be drawn as snapped tiles or freehand, with a toggle between them | User |
+| 2026-12-24 | Jump arcs are drawn by hand at first; jump checks come later | User |
+| 2026-12-24 | One level per room, with a view of neighbouring rooms together | User (accepted Claude's recommendation) |
 
 ### Build decisions (Claude Code)
 
@@ -599,19 +663,20 @@ Ideas that are not scheduled yet.
 
 - Reachability checker: which rooms can be reached with a given set of abilities.
 - Player-path overlay and progression order (show the intended route through the world).
-- Room interior and level-layout map types.
 - Engine data export for Godot and Unity; Tiled interop.
 - Animated "map reveal" export for presentations.
 - Auto-generated legend from icons and requirements.
 - Sharing and multi-user editing.
 - Tablet and pen support (touch gestures, on-screen tool access).
-- Diagonal, curved and jagged room edges, per edge, on any part (the data model is built to allow this).
+- Diagonal, curved and jagged room edges on the world map, per edge, on any part (the data model is built to allow this). Level terrain gets slopes and freehand shapes in v2.
 - Corridor tool: click a path, set a width, and it generates the chain of rectangles; split and notch tools.
 - Custom door types and styles.
 - Dashed long-distance links between non-adjacent points (transit lines, elevators, teleporters), as on the Hollow Knight map.
 - Custom icon upload and icon sets.
 - Global preset library shared across all projects.
-- Reference image layer for tracing over sketches; arrows and callouts.
+- Reference image layer and arrows and callouts on the world map (v2 adds a trace layer and callouts inside levels).
 - Variants: snapshot a map state and compare it with another ("Layout A vs B"); version history.
 - PDF export for printing.
 - **Randomly generated maps (major feature):** generate a whole map with distinct regions, room shapes and connections, including randomly generated regions. The result opens as an ordinary map that can be edited like any other. Depends on the shape upgrade (diagonal, curved and jagged edges) for varied room shapes.
+- Jump checks: set the player's size and jump distance, and flag jumps that cannot be made.
+- Play mode: run a figure around a level to feel the jumps.

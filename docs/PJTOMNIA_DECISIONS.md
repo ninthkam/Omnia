@@ -241,6 +241,10 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-01 | The app is hosted on GitHub Pages, built and published by a GitHub Actions workflow on every push to main (after the unit tests pass). It needs no server, is served over HTTPS (which Chrome's file access needs) and lives beside the code | Claude Code, hosting |
 | 2026-12-01 | The build's base address comes from OMNIA_BASE (default '/'; the workflow sets '/<repository name>/'), and slide pictures written from the site root are prefixed with it, so the same code runs locally and under a sub-path | Claude Code, hosting |
 | 2026-12-01 | Slideshow pictures get their own element per slide and fade in once loaded, and the tour fetches all its pictures when it opens, so a slow download never leaves the previous slide's picture on screen; a picture that cannot be fetched says so. Tour pictures are 16:9 to fill the frame | Claude Code, hosting |
+| 2026-12-24 | One world-map square is 4 level tiles by default, not the design's proposed 1: a typical room is 6 × 4 squares with 1-square doors, so at 1 there would be no space for a level; at 4, one tile is also the map's quarter-cell snap, so snapped rooms line up with the tile grid. The 16 × 9 screen frame covers 64 × 36 tiles | User (answered Claude Code question, v2 step 1) |
+| 2026-12-24 | A level opens from the Open level button in the room inspector or with Enter, and is left with the Back button or with Esc once there is nothing left to cancel (as Esc already steps out of part editing and groups). Double-click stays part editing | User (answered Claude Code question, v2 step 1) |
+| 2026-12-24 | Copying a room copies its level (paste, duplicate, Alt+drag, duplicated sheets and presets alike) as an independent copy; deleting a room deletes its level, without asking, and undo brings it back | User (answered Claude Code question, v2 step 1) |
+| 2026-12-24 | Neighbouring rooms' outlines, names and doors show faintly around an open level from v2 step 1; their level contents and the connected view come with the neighbour view in step 7 | User (answered Claude Code question, v2 step 1) |
 
 ## Open questions
 
@@ -248,3 +252,5 @@ Anything Claude Code needs the project owner to answer.
 
 | Date | Question | Step |
 | --- | --- | --- |
+| 2026-12-24 | Merging two rooms that both have levels, and detaching a part of a room that has one. One level per room means the contents must be combined or divided. Suggested: the same rule as icons, so everything stays where it is on the map and belongs to the room now holding that spot | v2 step 2 |
+| 2026-12-24 | "icons in the room appear in its level as starting markers". Is it one icon seen in both places (moving it in the level moves it on the map), or does the level get its own position for it? | v2 step 4 |
