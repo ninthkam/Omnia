@@ -254,6 +254,9 @@ test.describe('autosave, recovery and files', () => {
     expect(await hook(page, (o) => o.editor.canUndo)).toBe(false);
     await expect(page.getByTestId('dirty-dot')).toHaveCount(0);
 
+    // Said once the opened world is stored; only then is opening finished.
+    await expect(page.locator('.statusbar')).toContainText('Opened Untitled world.omnia.json');
+
     // A file that is not a project leaves the map as it was.
     await page.evaluate(() => {
       const w = window as any;
