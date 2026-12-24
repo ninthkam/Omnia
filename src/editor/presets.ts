@@ -4,6 +4,7 @@ import { setSheetList } from '../commands/rooms';
 import { newId } from '../model/ids';
 import { levelRequirements, mapLevelRequirements } from '../model/levelContents';
 import { iconBounds, noteBounds, type MeasureText } from '../model/items';
+import { withoutPhotos } from '../model/photos';
 import { findSheet } from '../model/project';
 import { regionMap, ancestors } from '../model/regions';
 import { roomBounds, unionRects } from '../model/rooms';
@@ -74,7 +75,9 @@ export function presetName(editor: Editor): string {
  * that can be saved is selected.
  */
 export function presetFromSelection(editor: Editor, name = presetName(editor)): Preset | null {
-  const src = copySource(editor);
+  const copied = copySource(editor);
+  // Trace photos stay out of presets, so library files stay small.
+  const src = { ...copied, rooms: copied.rooms.map(withoutPhotos) };
   const sheet = editor.activeSheet;
   const bounds = contentBounds(src.rooms, src.icons, src.notes);
   if (!bounds) return null;

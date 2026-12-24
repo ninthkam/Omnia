@@ -6,6 +6,7 @@ import { SpatialIndex } from '../geometry/spatialIndex';
 import { inflateRect, rectContains, rectsIntersect } from '../geometry/rect';
 import { isLocked } from '../model/levelContents';
 import { isArea, isOverlay, isTrigger, isWire, triggerKind, wireBounds, wireLine, wireTo } from '../model/logic';
+import { isTrace } from '../model/photos';
 import { isZone, zoneTag } from '../model/zones';
 import { estimateText, type MeasureText } from '../model/items';
 import { beatPlace, beatsOf, calloutBox, distanceToLine, distanceToMarkup, lineTouches, isCallout, isMarkup, isRoute, markupBounds, markupTouches, type CalloutBox } from '../model/markup';
@@ -212,9 +213,9 @@ export class LevelIndex {
     return this.wires.get(id)?.box ?? this.index.boundsOf(id);
   }
 
-  /** Whether something can be picked now. */
+  /** Whether something can be picked now. Photos never are, so they do not get in the way: the inspector selects them. */
   private open(e: LevelElement): boolean {
-    return !isLocked(e) && (this.markup || !isOverlay(e));
+    return !isLocked(e) && !isTrace(e) && (this.markup || !isOverlay(e));
   }
 
   /** The box of a callout's text. */

@@ -1,4 +1,5 @@
 import { deepFreeze } from '../model/freeze';
+import { withoutUnusedPictures } from '../model/photos';
 import { DEFAULT_SCREEN_FRAME, DEFAULT_SETTINGS, createSheet } from '../model/project';
 import { FILE_FORMAT } from '../model/schema';
 import type { Project } from '../model/types';
@@ -6,7 +7,7 @@ import { doorDefaults, iconDefaults, migrate, noteDefaults, presetDefaults, Proj
 
 /** Writes a project as human-readable JSON. */
 export function serializeProject(doc: Project): string {
-  return JSON.stringify(doc, null, 2) + '\n';
+  return JSON.stringify(withoutUnusedPictures(doc), null, 2) + '\n';
 }
 
 /**
@@ -62,6 +63,7 @@ function normalize(raw: RawProject): Project {
     presets: Array.isArray(raw.presets)
       ? raw.presets.map((p) => (isObject(p) ? presetDefaults({ ...p, id: typeof p.id === 'string' ? p.id : crypto.randomUUID() }) : p))
       : [],
+    pictures: Array.isArray(raw.pictures) ? raw.pictures.filter((p) => isObject(p) && typeof p.id === 'string' && typeof p.data === 'string') : [],
     sheets,
   } as unknown as Project;
 }

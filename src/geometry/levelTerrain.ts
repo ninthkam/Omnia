@@ -4,6 +4,7 @@ import { partBounds } from '../model/rooms';
 import { rectContains } from './rect';
 import { isMarkup, markupStart, markupTouches } from '../model/markup';
 import { isTrigger } from '../model/logic';
+import { isTrace } from '../model/photos';
 import { isZone } from '../model/zones';
 import { hasPath, isMoving } from '../model/moving';
 import { allPoints, elementBounds, elementCentre, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
@@ -81,6 +82,8 @@ export function coveredBy(e: LevelElement, area: readonly Rect[], player = 0): b
   }
   const b = elementBounds(e, player);
   if (b) for (const r of area) if (b.x >= r.x - EPS && b.y >= r.y - EPS && b.x + b.width <= r.x + r.width + EPS && b.y + b.height <= r.y + r.height + EPS) return true;
+  // A photo is only there to draw over.
+  if (isTrace(e)) return true;
   // A camera zone is often larger than its room.
   if (isZone(e)) return area.some((r) => shareArea(r, e));
   if (isItem(e) || isFigure(e) || isMoving(e) || isTrigger(e)) {

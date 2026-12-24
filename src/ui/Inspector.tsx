@@ -48,7 +48,7 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
   if (editor.levelRoomId !== null) {
     return (
       <aside class="inspector" aria-label="Inspector">
-        <LevelInspector editor={editor} roomId={editor.levelRoomId} />
+        <LevelInspector editor={editor} roomId={editor.levelRoomId} prefs={prefs} view={view} />
       </aside>
     );
   }

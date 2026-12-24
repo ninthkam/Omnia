@@ -2,7 +2,8 @@ import { render } from 'preact';
 import { copySource, deleteSelection, runAction } from './editor/actions';
 import { Editor } from './editor/editor';
 import { PrefsStore } from './editor/prefs';
-import { parseClip, parseTerrain, serializeClip, serializeTerrain } from './editor/clipboard';
+import { addPhotoFiles, isPhotoFile } from './editor/photos';
+import { parseClip, parsePictures, parseTerrain, serializeClip, serializeTerrain } from './editor/clipboard';
 import { deleteTerrain, placeTerrain, selectedToCopy } from './editor/levelActions';
 import { placeCopies } from './editor/paste';
 import { DEFAULT_KEYMAP, LEVEL_ACTIONS, matchAction, REPEATING_ACTIONS } from './input/keymap';
@@ -77,9 +78,9 @@ window.addEventListener('keydown', (e) => {
 let pasteStep = 1;
 const popupOpen = () => document.querySelector('dialog[open]') !== null;
 const copySelection = () => {
-  if (editor.levelRoomId !== null) return serializeTerrain(selectedToCopy(editor));
+  if (editor.levelRoomId !== null) return serializeTerrain(selectedToCopy(editor), editor.doc.pictures);
   const c = copySource(editor);
-  return serializeClip(c.rooms, c.groups, c.doors, c);
+  return serializeClip(c.rooms, c.groups, c.doors, c, editor.doc.pictures);
 };
 // While a level is open, copy, cut and paste act on its terrain, never on the map.
 const hasCopyable = () => editor.levelRoomId !== null ? editor.elementSelection.size > 0 : [...editor.selection].some((id) => editor.index.room(id) || editor.index.isItem(id));
@@ -105,7 +106,14 @@ document.addEventListener('paste', (e) => {
   const text = e.clipboardData.getData('text/plain');
   const terrain = parseTerrain(text);
   const clip = terrain ? null : parseClip(text);
-  if (!terrain && !clip) return;
+  if (!terrain && !clip) {
+    // A picture copied from somewhere else is a photo to draw over.
+    const photos = [...e.clipboardData.files].filter(isPhotoFile);
+    if (photos.length === 0) return;
+    e.preventDefault();
+    void addPhotoFiles(editor, photos);
+    return;
+  }
   e.preventDefault();
   const inLevel = editor.levelRoomId !== null;
   if (inLevel !== (terrain !== null)) {
@@ -114,11 +122,26 @@ document.addEventListener('paste', (e) => {
     return;
   }
   if (terrain) {
-    if (placeTerrain(editor, terrain, pasteStep, 'Paste')) pasteStep++;
+    if (placeTerrain(editor, terrain, pasteStep, 'Paste', parsePictures(text))) pasteStep++;
     return;
   }
   if (!clip) return;
   if (placeCopies(editor, clip, pasteStep, view?.visibleRect() ?? null, 'Paste')) pasteStep++;
+});
+
+// Photos dropped on a level are added where they land. Any other file is
+// refused, or Chrome would leave Omnia to show it.
+const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+document.addEventListener('dragover', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  e.dataTransfer!.dropEffect = popupOpen() || editor.levelRoomId === null ? 'none' : 'copy';
+});
+document.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  if (popupOpen() || view?.tool.active) return;
+  void addPhotoFiles(editor, [...e.dataTransfer!.files], view?.clientToWorld(e.clientX, e.clientY) ?? null);
 });
 
 render(

@@ -71,7 +71,7 @@ function settleIcons(doc: Project, sheet: Sheet, room: Room, level: Level, conte
 }
 
 /** Changes some elements in place; null from `fn` removes one. */
-function editSome(doc: Project, sheetId: string, roomId: string, label: string, fn: (e: LevelElement) => LevelElement | null): Command | null {
+export function editSome(doc: Project, sheetId: string, roomId: string, label: string, fn: (e: LevelElement) => LevelElement | null): Command | null {
   return edit(doc, sheetId, roomId, label, (elements) => {
     const next = elements.map(fn);
     return next.every((e, i) => e === elements[i]) ? elements : next.filter((e): e is LevelElement => e !== null);

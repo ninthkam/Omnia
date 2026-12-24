@@ -556,3 +556,70 @@ test('a level with 4,000 pieces and 300 camera zones: pan, draw a zone and move 
   expect(await depth()).toBe(was + 1);
   results.forEach(check);
 });
+
+/** The full level over three photos of the largest size, one of them in front of the ground. */
+test('a level with 4,000 pieces and three trace photos: pan, zoom, move a photo and save smoothly', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await page.evaluate(async () => {
+    const { view } = (window as any).__omnia;
+    // Pencil-like noise, so the pictures are as large as real photos.
+    const c = document.createElement('canvas');
+    c.width = 2000;
+    c.height = 1500;
+    const ctx = c.getContext('2d')!;
+    const files: File[] = [];
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = '#e8e4d8';
+      ctx.fillRect(0, 0, 2000, 1500);
+      for (let n = 0; n < 30000; n++) {
+        ctx.fillStyle = `rgba(40,40,60,${((n * 7 + i) % 10) / 20})`;
+        ctx.fillRect((n * 7919 + i * 31) % 2000, (n * 104729) % 1500, 3 + (n % 9), 2);
+      }
+      files.push(new File([await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'))], `Page ${i}.png`, { type: 'image/png' }));
+    }
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
+    const input = document.querySelector('[data-testid=photo-file]') as HTMLInputElement;
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    view.setTool('select');
+  });
+  await page.waitForFunction(() => (window as any).__omnia.editor.doc.pictures.length === 3);
+  await page.getByTestId('photo-front').click();
+  await settle(page);
+  const kb = await page.evaluate(() => (window as any).__omnia.editor.doc.pictures.map((p: any) => Math.round(p.data.length / 1000)));
+  console.log(`photos: ${kb.join(', ')} KB`);
+  const run = async (name: string, go: () => Promise<unknown>) => {
+    await startFrames(page);
+    await go();
+    const r = await stopFrames(page);
+    report(name, r);
+    return r;
+  };
+  const results = [
+    await run('3 photos, whole level, pan', () => wheelFrames(page, 'pan')),
+    await run('3 photos, zoom', () => wheelFrames(page, 'zoom-sweep')),
+  ];
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const { x, y } = editor.activeSheet.rooms.find((r: any) => r.id === editor.levelRoomId).level;
+    const e = editor.levelContents.findLast((e: any) => e.type === 'trace');
+    const r = view.canvas.getBoundingClientRect();
+    view.setCamera({ x: x + e.x + e.width / 2 - (r.width * 0.85) / 1.6, y: y + e.y + e.height / 2 - (r.height * 0.5) / 1.6, zoom: 1.6 });
+    editor.setElementSelection([e.id]);
+  });
+  const depth = () => page.evaluate(() => (window as any).__omnia.editor.undoDepth as number);
+  const was = await depth();
+  results.push(await run('3 photos, move one', () => strokeFrames(page, false, 90)));
+  expect(await depth()).toBe(was + 1);
+  results.forEach(check);
+  // Writing the world as text happens between frames, so it must fit in a few of them.
+  const ms = await page.evaluate(async () => {
+    const { autosaver } = (window as any).__omnia;
+    await autosaver.flush();
+    return autosaver.lastSerializeMs as number;
+  });
+  console.log(`saving the stress world with 3 photos: ${ms.toFixed(1)} ms of writing`);
+  expect(ms).toBeLessThan(120);
+});

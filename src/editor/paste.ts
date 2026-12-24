@@ -1,8 +1,9 @@
 import { rectsIntersect } from '../geometry/rect';
 import { snapPoint } from '../geometry/snap';
+import { withPictures } from '../commands/photos';
 import { iconBounds, noteBounds } from '../model/items';
 import { roomBounds, unionRects } from '../model/rooms';
-import type { Door, Group, Icon, Note, Rect, Room } from '../model/types';
+import type { Door, Group, Icon, Note, Picture, Rect, Room } from '../model/types';
 import { addCopies, copyIds, makeCopies } from './copies';
 import type { Editor } from './editor';
 
@@ -13,6 +14,8 @@ export interface CopySource {
   doors?: readonly Door[];
   icons?: readonly Icon[];
   notes?: readonly Note[];
+  /** Pictures that photos in the rooms' levels show, if they may come from another world. */
+  pictures?: readonly Picture[];
 }
 
 /**
@@ -47,5 +50,5 @@ export function placeCopies(editor: Editor, source: CopySource, step: number, vi
   const ids = copies.rooms.map((r) => r.id);
   // Pasting always happens on the map, outside any group or part editing.
   editor.resetContext();
-  return editor.dispatch(addCopies(editor.doc, editor.activeSheetId, copies, label), { touched: ids, select: copyIds(copies) });
+  return editor.dispatch(withPictures(editor.doc, source.pictures ?? [], label, (doc) => addCopies(doc, editor.activeSheetId, copies, label)), { touched: ids, select: copyIds(copies) });
 }

@@ -314,6 +314,26 @@ export interface ZoneElement extends LevelElement {
 }
 
 /**
+ * A photo of a sketch to draw over. Only for the person drawing: it is never
+ * on the map or in an exported picture. The picture itself is in the world's
+ * `pictures`, so copies of a room share it.
+ */
+export interface TraceElement extends LevelElement {
+  type: 'trace';
+  pictureId: Id;
+  /** The box it fills, after turning. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Quarter turns to the right. */
+  turns: number;
+  opacity: number;
+  /** Drawn over the ground instead of behind it. */
+  front: boolean;
+}
+
+/**
  * The side-view level inside a room. The room's outline is its boundary and
  * the room's doors are its openings, so neither is stored here.
  *
@@ -538,6 +558,17 @@ export interface Sheet {
 
 // ----------------------------------------------------------------- project --
 
+/** A picture kept in the world, for trace photos. */
+export interface Picture {
+  id: Id;
+  name: string;
+  /** In pixels. */
+  width: number;
+  height: number;
+  /** The picture as a `data:` address. */
+  data: string;
+}
+
 export interface Project {
   /** Marks the file as an Omnia project. */
   format: 'omnia-project';
@@ -547,5 +578,7 @@ export interface Project {
   settings: ProjectSettings;
   requirements: Requirement[];
   presets: Preset[];
+  /** Pictures that trace photos in levels show. */
+  pictures: Picture[];
   sheets: Sheet[];
 }

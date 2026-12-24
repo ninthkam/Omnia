@@ -1,4 +1,5 @@
 import type { Editor } from '../editor/editor';
+import { withoutUnusedPictures } from '../model/photos';
 import type { Project } from '../model/types';
 import type { FileHandle } from './files';
 import type { ProjectStore, SnapshotInfo } from './store';
@@ -95,7 +96,7 @@ export class Autosaver {
 
   /** Takes a recovery snapshot of the current project now (before it is replaced). */
   snapshot(reason: string, doc: Project = this.editor.doc): Promise<void> {
-    const json = JSON.stringify(doc);
+    const json = JSON.stringify(withoutUnusedPictures(doc));
     this.writing = this.writing.then(() => this.store.addSnapshot(snapshotInfo(doc, reason, this.now()), json, this.keep)).catch(() => this.setState('error'));
     return this.writing;
   }
@@ -129,7 +130,7 @@ export class Autosaver {
     const doc = this.editor.doc;
     const meta = this.meta();
     const t0 = performance.now();
-    const json = JSON.stringify(doc);
+    const json = JSON.stringify(withoutUnusedPictures(doc));
     this.lastSerializeMs = performance.now() - t0;
     const now = this.now();
     try {

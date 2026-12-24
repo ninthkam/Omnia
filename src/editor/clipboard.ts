@@ -1,7 +1,8 @@
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
 import { doorDefaults, elementDefaults, iconDefaults, noteDefaults, roomDefaults } from '../storage/migrate';
+import { picturesOf } from '../model/photos';
 import { isKnown } from '../model/terrain';
-import type { Door, Group, Icon, LevelElement, Note, Room } from '../model/types';
+import type { Door, Group, Icon, LevelElement, Note, Picture, Room } from '../model/types';
 
 /**
  * What Omnia puts on the system clipboard: plain JSON text with its own
@@ -23,6 +24,8 @@ export interface ClipPayload {
   notes: Note[];
   /** Ground, items and figures copied inside a level (then there is nothing else). */
   terrain?: LevelElement[];
+  /** Pictures that photos among it show, for pasting in another world. */
+  pictures?: Picture[];
 }
 
 export interface Clip {
@@ -31,6 +34,7 @@ export interface Clip {
   doors: Door[];
   icons: Icon[];
   notes: Note[];
+  pictures?: Picture[];
 }
 
 export function serializeClip(
@@ -38,6 +42,7 @@ export function serializeClip(
   groups: readonly Group[] = [],
   doors: readonly Door[] = [],
   items: { icons: readonly Icon[]; notes: readonly Note[] } = { icons: [], notes: [] },
+  pictures: readonly Picture[] = [],
 ): string {
   const payload: ClipPayload = {
     format: CLIP_FORMAT,
@@ -47,14 +52,29 @@ export function serializeClip(
     doors: [...doors],
     icons: [...items.icons],
     notes: [...items.notes],
+    ...usedPictures(pictures, rooms.flatMap((r) => r.level?.elements ?? [])),
   };
   return JSON.stringify(payload);
 }
 
 /** Terrain copied from inside a level, placed as in that level. */
-export function serializeTerrain(terrain: readonly LevelElement[]): string {
-  const payload: ClipPayload = { ...(JSON.parse(serializeClip([])) as ClipPayload), terrain: [...terrain] };
+export function serializeTerrain(terrain: readonly LevelElement[], pictures: readonly Picture[] = []): string {
+  const payload: ClipPayload = { ...(JSON.parse(serializeClip([])) as ClipPayload), terrain: [...terrain], ...usedPictures(pictures, terrain) };
   return JSON.stringify(payload);
+}
+
+function usedPictures(pictures: readonly Picture[], elements: readonly LevelElement[]): { pictures?: Picture[] } {
+  const used = picturesOf(pictures, elements);
+  return used.length ? { pictures: used } : {};
+}
+
+/** The pictures that came along with what is on the clipboard. */
+export function parsePictures(text: string): Picture[] {
+  return readPictures(readPayload(text)?.pictures);
+}
+
+function readPictures(list: unknown): Picture[] {
+  return Array.isArray(list) ? list.filter((p): p is Picture => !!p && typeof p === 'object' && typeof p.id === 'string' && typeof p.data === 'string') : [];
 }
 
 /** The terrain on the clipboard, or null if it holds something else. */
@@ -103,5 +123,6 @@ export function parseClip(text: string): Clip | null {
       : [];
   const icons = items<Icon>(d.icons, iconDefaults);
   const notes = items<Note>(d.notes, noteDefaults);
-  return rooms.length || icons.length || notes.length ? { rooms, groups, doors, icons, notes } : null;
+  const pictures = readPictures(d.pictures);
+  return rooms.length || icons.length || notes.length ? { rooms, groups, doors, icons, notes, ...(pictures.length > 0 && { pictures }) } : null;
 }

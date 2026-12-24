@@ -105,6 +105,8 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       },
     }),
   }),
+  /** 13 -> 14 (v2 step 7a): worlds hold the pictures that trace photos in levels show. */
+  13: (data) => ({ ...data, pictures: Array.isArray(data.pictures) ? data.pictures : [] }),
 };
 
 /**

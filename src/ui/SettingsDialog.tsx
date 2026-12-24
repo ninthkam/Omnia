@@ -70,6 +70,9 @@ export function SettingsDialog(props: { prefs: PrefsStore; onClose: () => void }
         <Row label="Show markup in levels" hint="Jump arcs, routes, callouts, wires, trigger areas and camera zones">
           <Toggle testId="settings-markup" checked={p.showMarkup} onChange={(v) => prefs.set({ showMarkup: v })} />
         </Row>
+        <Row label="Show trace photos in levels" hint="Photos of sketches to draw over">
+          <Toggle testId="settings-photos" checked={p.showPhotos} onChange={(v) => prefs.set({ showPhotos: v })} />
+        </Row>
         <Row label="Show every tether" hint="Off: only the tethers of selected doors and icons">
           <Toggle testId="settings-tethers" checked={p.showTethers} onChange={(v) => prefs.set({ showTethers: v })} />
         </Row>

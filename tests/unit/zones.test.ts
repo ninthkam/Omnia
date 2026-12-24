@@ -154,9 +154,9 @@ describe('keys and files', () => {
     expect(drawn()[0].kind).toBe('fixed');
   });
 
-  it('a version 12 world gains only a camera size, and a version 13 one opens as it is', () => {
+  it('a version 12 world gains only a camera size and a place for pictures, and a version 13 one the latter', () => {
     expect(JSON.parse(JSON.stringify(parseProject(file('v12-logic'))))).toEqual(upgraded(file('v12-logic')));
-    expect(JSON.parse(JSON.stringify(parseProject(file('v13-zones'))))).toEqual(JSON.parse(file('v13-zones')));
+    expect(JSON.parse(JSON.stringify(parseProject(file('v13-zones'))))).toEqual(upgraded(file('v13-zones')));
   });
 
   it('unknown fields survive edits, and a later kind of zone is treated as fixed', () => {

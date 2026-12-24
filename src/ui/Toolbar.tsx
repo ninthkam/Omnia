@@ -5,6 +5,7 @@ import type { PrefsStore } from '../editor/prefs';
 import { DEFAULT_KEYMAP, shortcutLabel, type ActionId } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
 import type { CanvasView } from '../view/canvasView';
+import { isTrace } from '../model/photos';
 import { useSubscribe } from './useSubscribe';
 import { FileMenu } from './FileMenu';
 import type { ProjectSession } from '../editor/projectSession';
@@ -55,6 +56,7 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
   const tethers = prefs.get().showTethers;
   const levels = prefs.get().showLevels;
   const markup = prefs.get().showMarkup;
+  const photos = prefs.get().showPhotos;
   const minimap = prefs.get().minimap;
   const current = view?.toolId ?? 'select';
   // Map tools and map views are put away while a level is open.
@@ -88,6 +90,19 @@ export function Toolbar(props: { editor: Editor; view: CanvasView | null; prefs:
           aria-label="Show markup"
         >
           <Glyph d="M2 12c4-7 16-7 20 0-4 7-16 7-20 0zM12 15a3 3 0 100-6 3 3 0 000 6z" />
+        </button>
+      )}
+      {!onMap && editor.levelContents.some(isTrace) && (
+        <button
+          type="button"
+          class={`tool ${photos ? 'on' : ''}`}
+          data-testid="photos-toggle"
+          aria-pressed={photos}
+          title={`${photos ? 'Hide' : 'Show'} trace photos (${key('view.photos')})`}
+          onClick={() => view?.togglePhotos()}
+          aria-label="Show trace photos"
+        >
+          <Glyph d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3z" />
         </button>
       )}
       {onMap && (

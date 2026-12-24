@@ -138,7 +138,9 @@ test('stepping through the tour, every slide shows its own picture once it has l
       await expect(picture).toHaveCount(1);
       await expect(picture.locator('img')).toHaveAttribute('src', slide.image);
       await expect(picture).toHaveAttribute('data-state', 'loaded');
-      expect(await picture.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth > 0 && getComputedStyle(img).opacity === '1')).toBe(true);
+      // It fades in, so its opacity is waited for.
+      await expect(picture.locator('img')).toHaveCSS('opacity', '1');
+      expect(await picture.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     } else {
       await expect(picture).toHaveCount(0);
     }

@@ -872,6 +872,44 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-7a',
+    title: "What's new: trace photos",
+    slides: [
+      {
+        title: 'Draw over a paper sketch',
+        body: [
+          'Put a photo of a sketch in a level and draw the real thing over it.',
+          '- Drag a picture onto the open level, paste it, or press Add photo in the inspector.',
+          '- It sits behind the grid and the ground, and a level can have several.',
+          '- Photos are only for you. They never show on the world map or in exported pictures.',
+        ],
+        image: '/whats-new/v2-step-7a/level.png',
+        imageAlt: 'A level with a pencil sketch behind it, the left half already drawn over',
+      },
+      {
+        title: 'Line it up',
+        body: [
+          'A new photo is ready to adjust. Drag it to move it, or drag a corner to resize it.',
+          '- The arrow keys move it a quarter of a tile at a time, and Turn gives it a quarter turn.',
+          '- Press Done or {cancel} when it fits. Clicks then go straight through it, so it never gets in the way.',
+          '- Press Adjust to change it again.',
+        ],
+        image: '/whats-new/v2-step-7a/adjust.png',
+        imageAlt: 'A sketch being lined up with its room, and its controls in the inspector',
+      },
+      {
+        title: 'Check your drawing against it',
+        body: [
+          'Opacity sets how strongly a photo shows. While adjusting, In front of the ground puts it over what you have drawn.',
+          '- {view.photos} shows or hides every photo.',
+          '- Photos are saved in your world file, shrunk so each usually adds about half a megabyte or less.',
+        ],
+        image: '/whats-new/v2-step-7a/front.png',
+        imageAlt: 'The sketch showing over the ground, with its pencil lines along the edges',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

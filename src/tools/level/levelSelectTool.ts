@@ -1,9 +1,11 @@
 import { addElements, moveElements, replaceElement } from '../../commands/levels';
 import { hitPoint, type PointHit } from '../../geometry/pointHandles';
-import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeRect, type HandleId } from '../../geometry/handles';
+import { HANDLE_CURSORS, handleAnchor, hitHandle, resizeInProportion, resizeRect, type HandleId } from '../../geometry/handles';
 import { copyElements, isTrigger, withTheirWires } from '../../model/logic';
 import { arcText, isCallout, isMarkup, markupStart } from '../../model/markup';
 import { bodyBox, isMoving } from '../../model/moving';
+import { isTrace } from '../../model/photos';
+import { rectContains } from '../../geometry/rect';
 import { canRound, handleBox, isLoose, isSound, pointOffset, pointsOf, resized, withMovedPoints, withNewPoint, withRounded, type PointedElement } from '../../model/points';
 import { elementBounds, isFigure, translateElement } from '../../model/terrain';
 import type { LevelElement, Rect, RouteElement, ShapeElement, Vec } from '../../model/types';
@@ -126,7 +128,7 @@ export class LevelSelectTool implements Tool {
       );
     } else if (s.kind === 'resize') {
       const to = placePoint(f, { x: p.world.x + s.grab.x, y: p.world.y + s.grab.y }, free);
-      const r = resizeRect(s.start, s.handle, to, free ? f.tile / 4 : f.tile);
+      const r = isTrace(s.element) ? resizeInProportion(s.start, s.handle, { x: p.world.x + s.grab.x - f.origin.x, y: p.world.y + s.grab.y - f.origin.y }, f.tile) : resizeRect(s.start, s.handle, to, free ? f.tile / 4 : f.tile);
       editor.setPreview(replaceElement(editor.doc, sheetId, roomId, resized(s.element, r), 'Resize'));
       const rect = toWorldRect(f, r);
       host.setMeasure({ rect, text: host.sizeLabel(rect) });
@@ -267,7 +269,7 @@ export class LevelSelectTool implements Tool {
     const grabbed = editor.levelIndex.element(s.id)!;
     const b = isFigure(grabbed) ? { x: grabbed.x - f.tile / 2, y: grabbed.y } : isTrigger(grabbed) ? { x: grabbed.x, y: grabbed.y + grabbed.height } : grabbed.type === 'launchPad' ? { ...(grabbed as LevelElement & Vec) } : isMoving(grabbed) ? bodyBox(grabbed) : isMarkup(grabbed) ? markupStart(grabbed) : editor.levelIndex.boundsOf(s.id)!;
     const copies = s.alt ? copyElements(withTheirWires(editor.levelContents, ids)) : null;
-    return { kind: 'move', from: s.world, anchor: { x: b.x, y: b.y }, ids, copies, loose: isLoose(grabbed) };
+    return { kind: 'move', from: s.world, anchor: { x: b.x, y: b.y }, ids, copies, loose: isLoose(grabbed) || isTrace(grabbed) };
   }
 }
 
@@ -299,6 +301,10 @@ function pointAt(p: ToolPointer, f: LevelFrame, host: ToolHost) {
 function elementUnder(p: ToolPointer, f: LevelFrame, host: ToolHost): LevelElement | null {
   const { editor } = host;
   const at = toLocal(f, p.world);
+  // A photo being lined up is on top of everything, until it is done.
+  const [id] = editor.elementSelection;
+  const photo = editor.elementSelection.size === 1 && id !== undefined ? editor.levelIndex.element(id) : undefined;
+  if (photo && isTrace(photo) && !p.shift && rectContains(photo, at)) return photo;
   const hit = editor.levelIndex.elementAt(at, PLATFORM_REACH_PX * host.worldPerPixel(), host.worldPerPixel());
   if (hit) return hit;
   // An area that is already selected can be dragged by its inside.

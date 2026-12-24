@@ -82,6 +82,9 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'view.markup':
       view?.toggleMarkup();
       return;
+    case 'view.photos':
+      view?.togglePhotos();
+      return;
     case 'tool.moving':
       view?.setTool('moving');
       return;

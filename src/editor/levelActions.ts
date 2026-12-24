@@ -7,12 +7,14 @@ import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
 import { isMoving, MOVING_KINDS } from '../model/moving';
 import { copyElements, isTrigger, TRIGGER_KINDS, withTheirWires } from '../model/logic';
+import { withPictures } from '../commands/photos';
+import { isTrace } from '../model/photos';
 import { isZone, ZONE_KINDS } from '../model/zones';
 import { isArc, isMarkup, isRoute, markupStart, ROUTE_KINDS } from '../model/markup';
 import { canRound, isSound, withMovedPoints, withoutPoints, withRounded, type PointedElement } from '../model/points';
 import { GROUND_KINDS, GROUND_LABELS, kindsFor, PLATFORM_KINDS, type GroundKind } from '../model/surfaces';
 import { elementBounds, elementCentre, isBlock, isShape, translateElement } from '../model/terrain';
-import type { LevelElement, Rect, Room, RouteKind, ShapeElement } from '../model/types';
+import type { LevelElement, Picture, Rect, Room, RouteKind, ShapeElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
 import type { Editor } from './editor';
 
@@ -83,7 +85,9 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
   const [ux, uy] = NUDGE[id.split('.')[1]!]!;
   const { settings } = editor.doc;
   // Arrow: one tile. Shift+Arrow: one cell of the map.
-  const step = id.startsWith('nudgeCell') ? settings.grid.cellSize : tileSize(settings);
+  // A photo being lined up goes a quarter as far.
+  const fine = selectedTerrain(editor).every(isTrace) ? 4 : 1;
+  const step = (id.startsWith('nudgeCell') ? settings.grid.cellSize : tileSize(settings)) / fine;
   const shape = editor.selectedPointed;
   if (shape && editor.pointSelection.size > 0) {
     changePoints(editor, withMovedPoints(shape, editor.pointSelection, ux * step, uy * step), 'Nudge point', repeat);
@@ -256,10 +260,10 @@ export function flipSelected(editor: Editor): void {
  * tiles (0 = in place, for the first paste after a cut), and are brought
  * inside the room if that spot is outside it.
  */
-export function placeTerrain(editor: Editor, source: readonly LevelElement[], step: number, label: string): boolean {
+export function placeTerrain(editor: Editor, source: readonly LevelElement[], step: number, label: string, pictures: readonly Picture[] = []): boolean {
   const room = openRoom(editor);
-  // Routes and jumps may run out of the room, so only where they start is kept inside, and camera zones may be larger than it.
-  const bounds = unionRects(source.map((e) => (isMarkup(e) ? { ...markupStart(e), width: 0, height: 0 } : isZone(e) ? { ...elementCentre(e)!, width: 0, height: 0 } : elementBounds(e, playerHeight(editor.doc.settings)))).filter((b): b is Rect => b !== null));
+  // Routes and jumps may run out of the room, so only where they start is kept inside, and camera zones and photos may be larger than it.
+  const bounds = unionRects(source.map((e) => (isMarkup(e) ? { ...markupStart(e), width: 0, height: 0 } : isZone(e) || isTrace(e) ? { ...elementCentre(e)!, width: 0, height: 0 } : elementBounds(e, playerHeight(editor.doc.settings)))).filter((b): b is Rect => b !== null));
   const box = room && roomBounds(room);
   if (!room || !bounds || !box) return false;
   const tile = tileSize(editor.doc.settings);
@@ -267,7 +271,7 @@ export function placeTerrain(editor: Editor, source: readonly LevelElement[], st
   const dx = fitInside(bounds.x + step * tile, bounds.width, box.x - origin.x, box.width, tile) - bounds.x;
   const dy = fitInside(bounds.y + step * tile, bounds.height, box.y - origin.y, box.height, tile) - bounds.y;
   const copies = copyElements(source.map((e) => translateElement(e, dx, dy)));
-  if (!editor.dispatch(addElements(editor.doc, editor.activeSheetId, room.id, copies, label))) return false;
+  if (!editor.dispatch(withPictures(editor.doc, pictures, label, (doc) => addElements(doc, editor.activeSheetId, room.id, copies, label)))) return false;
   editor.setElementSelection(copies.map((e) => e.id));
   return true;
 }

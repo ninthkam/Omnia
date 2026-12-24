@@ -19,6 +19,7 @@ import { drawZoneGhost, drawZones, drawZoneTags, drawZoneView } from './zones';
 import { drawAppearing, drawAreas, drawTriggerGhost, drawTriggers, drawWireDraft, drawWires, type TriggerGhost, type WireDraft } from './logic';
 import { drawBeats, drawCallouts, drawMarkupLines } from './markup';
 import { drawMoving } from './moving';
+import { drawPhotos, type PhotoSource } from './photos';
 import { drawEraser, drawHoverTile, drawInk, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
 
 /**
@@ -66,6 +67,8 @@ export interface LevelScene {
   /** The zone the Camera tool would place, and the size of one camera view. */
   zoneGhost: Rect | null;
   screen: ScreenSize;
+  /** The world's pictures, for trace photos; null while photos are hidden. */
+  photos: PhotoSource | null;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -121,6 +124,11 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   ctx.fill(inside, 'evenodd');
   ctx.globalAlpha = 1;
 
+  // A margin, so spikes, springs and labels at the edge of the window are not cut off.
+  const near = inflateRect(view, Math.max(s.tile, 24 / camera.zoom));
+  const all = s.terrain.elementsIn({ ...near, x: near.x - s.origin.x, y: near.y - s.origin.y });
+  drawPhotos(ctx, s, all, inside, false);
+
   const bounds = index.rooms.boundsOf(room.id);
   const gridArea = bounds && intersect(view, bounds);
   if (s.grid.visible && gridArea) {
@@ -140,12 +148,10 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
     ctx.restore();
   }
 
-  // A margin, so spikes, springs and labels at the edge of the window are not cut off.
-  const near = inflateRect(view, Math.max(s.tile, 24 / camera.zoom));
-  const all = s.terrain.elementsIn({ ...near, x: near.x - s.origin.x, y: near.y - s.origin.y });
   const visible = s.terrain.markup ? all : all.filter((e) => !isOverlay(e));
   const outside = new Set(outsideElements(room, s.contents, s.player));
   drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
+  drawPhotos(ctx, s, visible, inside, true);
   drawAreas(ctx, s, visible, outside);
   drawZones(ctx, s, visible, outside);
   drawMoving(ctx, s, visible, outside);

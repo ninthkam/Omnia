@@ -17,6 +17,8 @@ export interface Prefs {
   showLevels: boolean;
   /** Show jumps, routes, callouts, wires, trigger areas and camera zones in levels (H). */
   showMarkup: boolean;
+  /** Show trace photos in levels (U). */
+  showPhotos: boolean;
   /** Whether the presets drawer above the sheet tabs is open. */
   presetsOpen: boolean;
   /** Whether the minimap is shown in the corner of the map (M). */
@@ -28,7 +30,7 @@ export interface Prefs {
 }
 
 const STORAGE_KEY = 'omnia.prefs.v1';
-const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, showLevels: true, showMarkup: true, presetsOpen: false, minimap: true, tourSeen: false, splash: true };
+const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, showLevels: true, showMarkup: true, showPhotos: true, presetsOpen: false, minimap: true, tourSeen: false, splash: true };
 
 export class PrefsStore {
   private value: Prefs;

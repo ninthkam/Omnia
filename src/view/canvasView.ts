@@ -42,6 +42,8 @@ import { isOverlay, isTrigger, triggerKind } from '../model/logic';
 import type { TriggerGhost, WireDraft } from '../render/logic';
 import { isMoving } from '../model/moving';
 import { handleBox } from '../model/points';
+import { isTrace } from '../model/photos';
+import { PhotoCache } from './photoCache';
 import { isPlatform } from '../model/terrain';
 import type { HandleId } from '../geometry/handles';
 import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
@@ -65,6 +67,7 @@ export interface ViewInfo {
 }
 
 /** Handles for things with no height to change. */
+const CORNERS: readonly HandleId[] = ['nw', 'ne', 'se', 'sw'];
 const SIDEWAYS: readonly HandleId[] = ['e', 'w'];
 const ALL_SIDES: readonly HandleId[] = ['n', 'e', 's', 'w'];
 const MIN_TALL_PX = 40;
@@ -129,6 +132,7 @@ export class CanvasView implements ToolHost {
   private triggerGhost: TriggerGhost | null = null;
   private wireDraft: WireDraft | null = null;
   private zoneGhost: Rect | null = null;
+  private photos = new PhotoCache(() => this.requestRender());
   private measureFor: { font: string; fn: MeasureText } | null = null;
   private text: TextOverlay;
   private targetCache: { exclude: SnapExclude; camera: Camera; rects: Rect[] } | null = null;
@@ -236,6 +240,7 @@ export class CanvasView implements ToolHost {
       const b = e ? handleBox(e) : null;
       if (!e || !b) return null;
       const bounds = toWorldRect(frame, b);
+      if (isTrace(e)) return { kind: 'element', id: e.id, bounds, only: CORNERS };
       if (isPlatform(e) || (isTrigger(e) && triggerKind(e) === 'plate')) return { kind: 'element', id: e.id, bounds, only: SIDEWAYS };
       // A mover's own point is in its middle, so its handles keep to the sides, and to the top and bottom once those are clear of it.
       const tall = e.type === 'mover' && b.height * this.camera.zoom >= MIN_TALL_PX;
@@ -403,8 +408,27 @@ export class CanvasView implements ToolHost {
     return e !== undefined && isOverlay(e);
   }
 
-  /** Markup is never worked on while hidden: picking one of its tools, or selecting some (by pasting it, say), shows it. */
+  /** U: show or hide trace photos in levels. */
+  togglePhotos(): void {
+    const on = !this.prefs.get().showPhotos;
+    const { editor } = this;
+    if (!on) {
+      this.cancelGesture();
+      editor.setElementSelection([...editor.elementSelection].filter((id) => !this.isPhotoId(id)));
+    }
+    this.prefs.set({ showPhotos: on });
+    editor.say(on ? 'Showing trace photos (U)' : 'Trace photos hidden (U)');
+    editor.dispatch(null);
+  }
+
+  private isPhotoId(id: string): boolean {
+    const e = this.editor.levelIndex.element(id);
+    return e !== undefined && isTrace(e);
+  }
+
+  /** Markup is never worked on while hidden: picking one of its tools, or selecting some (by pasting it, say), shows it. The same goes for photos. */
   private keepMarkupShown(): void {
+    if (!this.prefs.get().showPhotos && this.editor.levelRoomId !== null && [...this.editor.elementSelection].some((id) => this.isPhotoId(id))) this.prefs.set({ showPhotos: true });
     if (this.prefs.get().showMarkup || this.editor.levelRoomId === null) return;
     const { editor } = this;
     if (MARKUP_TOOLS.has(this.tool.id) || [...editor.elementSelection].some((id) => this.isMarkupId(id))) this.prefs.set({ showMarkup: true });
@@ -701,6 +725,7 @@ export class CanvasView implements ToolHost {
         wireDraft: this.wireDraft,
         zoneGhost: this.tool.id === 'camera' ? this.zoneGhost : null,
         screen: cameraSize(doc.settings),
+        photos: this.prefs.get().showPhotos ? (id) => this.photos.get(doc.pictures, id) : null,
       });
       this.text.layout();
       this.finishFrame(t0);

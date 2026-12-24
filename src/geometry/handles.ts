@@ -68,6 +68,14 @@ export function resizeRect(r: Rect, handle: HandleId, to: Vec, minSize: number):
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
+/** The same for a corner, with the rectangle keeping its shape. */
+export function resizeInProportion(r: Rect, handle: HandleId, to: Vec, minSize: number): Rect {
+  const free = resizeRect(r, handle, to, 0);
+  const k = Math.max(free.width / r.width, free.height / r.height, minSize / Math.min(r.width, r.height));
+  const [width, height] = [r.width * k, r.height * k];
+  return { x: handle.includes('w') ? r.x + r.width - width : r.x, y: handle.includes('n') ? r.y + r.height - height : r.y, width, height };
+}
+
 /** The point on the rectangle that a handle controls. */
 export function handleAnchor(r: Rect, handle: HandleId): Vec {
   return {

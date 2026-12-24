@@ -1,6 +1,10 @@
 import { setGrid } from '../commands/settings';
 import { outsideIds } from '../commands/levels';
 import type { Editor } from '../editor/editor';
+import type { PrefsStore } from '../editor/prefs';
+import type { CanvasView } from '../view/canvasView';
+import { isTrace } from '../model/photos';
+import { PhotoSection } from './PhotoSection';
 import { IS_MAC } from '../input/platform';
 import { blockAsShape, canFlip, deletePoints, deleteTerrain, editBlockPoints, flipSelected, placeTerrain, selectedTerrain, selectedToCopy, setRounded } from '../editor/levelActions';
 import { playerHeight } from '../model/levels';
@@ -24,13 +28,14 @@ import { PlayerHeightField, TilesPerCellField } from './TilesPerCellField';
 const mod = IS_MAC ? '⌘' : 'Ctrl';
 
 /** Inspector while a level is open: its size, its grid and its openings. */
-export function LevelInspector(props: { editor: Editor; roomId: string }) {
-  const { editor, roomId } = props;
+export function LevelInspector(props: { editor: Editor; roomId: string; prefs: PrefsStore; view: CanvasView | null }) {
+  const { editor, roomId, prefs, view } = props;
   const room = editor.index.room(roomId);
   if (!room) return null;
   const { grid } = editor.displayDoc.settings;
   const openings = openingsOf(roomId, editor.index.doorsOfRoom(roomId));
-  const selected = selectedTerrain(editor);
+  // Photos have a section of their own.
+  const selected = selectedTerrain(editor).filter((e) => !isTrace(e));
   const outside = outsideIds(room, editor.levelContents, playerHeight(editor.displayDoc.settings));
   const wires = editor.levelIndex.allWires;
   const loose = wires.filter((w) => editor.levelIndex.wirePath(w.id)?.loose);
@@ -126,6 +131,8 @@ export function LevelInspector(props: { editor: Editor; roomId: string }) {
           </p>
         </Section>
       )}
+
+      <PhotoSection editor={editor} roomId={roomId} prefs={prefs} view={view} />
 
       <Section title="Tiles">
         <TilesPerCellField editor={editor} testId="level-tiles" />

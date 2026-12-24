@@ -397,6 +397,26 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | Keys 1 and 2 also change selected zones, like the kinds of triggers. A kind of zone from a later version is treated as Fixed and kept as it is | Claude Code, v2 step 6 |
 | 2026-12-24 | Detaching a room keeps each zone whole, in the room its middle is in, and pasting keeps only the middle inside the room, since zones may be larger than their room | Claude Code, v2 step 6 |
 | 2026-12-24 | Wires cannot lead to camera zones, as the plan names only doors, moving things and items | Claude Code, v2 step 6 |
+| 2026-12-24 | Trace photos are kept in the world file, shrunk to about 2,000 pixels on their longer side, so they are always there, on any computer | User (answered Claude Code question, v2 step 7) |
+| 2026-12-24 | The neighbour view draws the levels of connected rooms in full but dimmed round the open one. One level is edited at a time, and double-clicking a neighbour opens it | User (answered Claude Code question, v2 step 7) |
+| 2026-12-24 | Level presets have their own list in the same library: the Presets drawer lists level pieces inside levels and rooms on the map, and one library file shares both | User (answered Claude Code question, v2 step 7) |
+| 2026-12-24 | Export image inside a level exports that level: all of it, the selected pieces or the current view, with switches for markup and wires, camera zones and neighbouring levels. One picture at a time | User (answered Claude Code question, v2 step 7) |
+| 2026-12-24 | v2 step 7 is built in three parts, 7a (trace photos), 7b (level presets) and 7c (neighbour view, level export and the final speed check), each with its own review and commit | User (approved the v2 step 7 plan) |
+| 2026-12-24 | U shows or hides trace photos and N the neighbour view, inside levels only | User (approved the v2 step 7 plan) |
+| 2026-12-24 | Trace photos are only for the person drawing: they never show on the world map or in exported pictures | User (approved the v2 step 7 plan) |
+| 2026-12-24 | Presets leave trace photos out, saved rooms too, so library files stay small. Copying or duplicating a room keeps its photos | User (approved the v2 step 7 plan) |
+| 2026-12-24 | Trace photos turn in quarter turns only | User (approved the v2 step 7 plan) |
+| 2026-12-24 | The neighbour view shows ground, items and moving things, but not the neighbours' markup, wires or camera zones | User (approved the v2 step 7 plan) |
+| 2026-12-24 | Trace photos are a new element type, `trace`, that points at a picture in a new project list, `pictures`, so copies of a room or photo store the picture once. The file format moves to schema 14; older worlds gain only the empty list | Claude Code, v2 step 7 |
+| 2026-12-24 | Photos are drawn again as WebP at 85% quality, at most 2,000 pixels on the longer side, which also leaves out details such as where they were taken. Chrome can't open iPhone HEIC files, so Omnia asks for a JPEG or PNG | Claude Code, v2 step 7 |
+| 2026-12-24 | A photo is unlocked only while it is being adjusted, and the lock is not saved: clicks, selection boxes, Select all and the eraser always ignore the others. One rule covers every way of finishing (Done, Esc, clicking elsewhere) | Claude Code, v2 step 7 |
+| 2026-12-24 | A new photo is as large as fits in the room, at 50% opacity, in the middle or where it was dropped. It never snaps to tiles, and arrows move it a quarter of a tile, because sketches rarely match the grid | Claude Code, v2 step 7 |
+| 2026-12-24 | Photos sit behind the grid lines as well as the ground, so tiles can still be counted. They are cut off at the room's edge, except while being adjusted | Claude Code, v2 step 7 |
+| 2026-12-24 | A picture no level shows is left out when saving, but kept until the world is closed so undo can bring its photo back | Claude Code, v2 step 7 |
+| 2026-12-24 | Pasting a room or photo into another world brings its pictures along, in the same undo step | Claude Code, v2 step 7 |
+| 2026-12-24 | Splitting a room keeps each photo whole, in the room its middle is in, and photos are never flagged as outside the room | Claude Code, v2 step 7 |
+| 2026-12-24 | Dropping a file on Omnia never makes Chrome leave the page to show it. On the map, a dropped or pasted picture gets a message to open a level first | Claude Code, v2 step 7 |
+| 2026-12-24 | Only pictures stored in the file are drawn, never links, so opening a world from someone else contacts no other site. A picture that can't be read shows as a dashed box | Claude Code, v2 step 7 |
 
 ## Open questions
 
