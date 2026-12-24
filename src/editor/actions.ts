@@ -86,6 +86,9 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
     case 'view.photos':
       view?.togglePhotos();
       return;
+    case 'view.neighbours':
+      view?.toggleNeighbours();
+      return;
     case 'tool.moving':
       view?.setTool('moving');
       return;

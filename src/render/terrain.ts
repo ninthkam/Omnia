@@ -109,7 +109,7 @@ function withMarks(ctx: CanvasRenderingContext2D, s: Scene, pieces: readonly Gro
   ctx.lineWidth = width / camera.zoom;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const e of pieces) draw(surfaceMarks(e, s.tile));
+  for (const e of pieces) draw(surfaceMarks(ctx, e, s.tile));
   ctx.restore();
 }
 

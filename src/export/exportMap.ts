@@ -32,6 +32,16 @@ export interface ExportOptions {
   scale: ExportScale;
   /** PNG only: leave the background out. */
   transparent: boolean;
+  /** What a picture of an open level shows besides what is built in it. */
+  level?: LevelShows;
+}
+
+export interface LevelShows {
+  /** Jumps, routes, callouts, wires and trigger areas. */
+  markup: boolean;
+  zones: boolean;
+  /** The rooms around it, with the levels next door. */
+  neighbours: boolean;
 }
 
 /**
@@ -56,8 +66,8 @@ export interface ViewState {
   height: number;
 }
 
-export interface ExportPlan {
-  sheet: Sheet;
+/** What part of the map an image covers, and how big it is. */
+export interface ImagePlan {
   /** Map rectangle exported. */
   rect: Rect;
   /** Screen pixels per map unit (1 = 100%). */
@@ -72,6 +82,10 @@ export interface ExportPlan {
   pixelHeight: number;
   /** True when the chosen PNG scale was lowered to stay within Chrome's limits. */
   reduced: boolean;
+}
+
+export interface ExportPlan extends ImagePlan {
+  sheet: Sheet;
 }
 
 export type PlanResult = { ok: true; plan: ExportPlan } | { ok: false; error: string };
@@ -100,6 +114,11 @@ export function planExport(doc: Project, sheet: Sheet, opts: ExportOptions, extr
     rect = sheet.mapBounds ?? pad(visibleContent(sheet, extra.measure), cell);
     if (!rect) return { ok: false, error: 'There is nothing on this sheet to export yet' };
   }
+  return { ok: true, plan: { sheet: target, ...sizeImage(rect, zoom, opts) } };
+}
+
+/** The size of an image of part of the map, within what Chrome can make. */
+export function sizeImage(rect: Rect, zoom: number, opts: Pick<ExportOptions, 'format' | 'scale'>): ImagePlan {
   const width = Math.max(1, Math.round(rect.width * zoom));
   const height = Math.max(1, Math.round(rect.height * zoom));
   let scale: number = opts.format === 'png' ? opts.scale : 1;
@@ -112,20 +131,7 @@ export function planExport(doc: Project, sheet: Sheet, opts: ExportOptions, extr
       reduced = true;
     }
   }
-  return {
-    ok: true,
-    plan: {
-      sheet: target,
-      rect,
-      zoom,
-      width,
-      height,
-      scale,
-      pixelWidth: Math.max(1, Math.round(width * scale)),
-      pixelHeight: Math.max(1, Math.round(height * scale)),
-      reduced,
-    },
-  };
+  return { rect, zoom, width, height, scale, pixelWidth: Math.max(1, Math.round(width * scale)), pixelHeight: Math.max(1, Math.round(height * scale)), reduced };
 }
 
 /** Everything on shown layers: rooms, icons and notes (doors sit on room walls). */
@@ -199,27 +205,44 @@ export function exportScene(doc: Project, plan: ExportPlan, opts: ExportOptions,
   };
 }
 
+type Draw = (ctx: CanvasRenderingContext2D) => void;
+
 /** The SVG document for an export. */
 export function renderSvg(doc: Project, plan: ExportPlan, opts: ExportOptions, show: MapShows, title = ''): string {
-  const ctx = new SvgContext(plan.width, plan.height, title);
-  renderScene(ctx as unknown as CanvasRenderingContext2D, exportScene(doc, plan, opts, show));
-  return ctx.toString();
+  return svgOf(plan, title, (ctx) => renderScene(ctx, exportScene(doc, plan, opts, show)));
 }
 
 /** The PNG for an export. Throws if the browser cannot make a canvas that size. */
-export async function renderPng(doc: Project, plan: ExportPlan, opts: ExportOptions, show: MapShows): Promise<Blob> {
-  const canvas = document.createElement('canvas');
-  canvas.width = plan.pixelWidth;
-  canvas.height = plan.pixelHeight;
+export function renderPng(doc: Project, plan: ExportPlan, opts: ExportOptions, show: MapShows): Promise<Blob> {
+  return pngOf(plan, opts, (ctx) => renderScene(ctx, exportScene(doc, plan, opts, show)));
+}
+
+export function svgOf(plan: ImagePlan, title: string, draw: Draw): string {
+  const ctx = new SvgContext(plan.width, plan.height, title);
+  draw(ctx as unknown as CanvasRenderingContext2D);
+  return ctx.toString();
+}
+
+/**
+ * Drawn here, then made into a file by a worker: in the page itself Chrome
+ * only does that when nothing else is going on, and can stall for seconds.
+ */
+export async function pngOf(plan: ImagePlan, opts: Pick<ExportOptions, 'transparent'>, draw: Draw): Promise<Blob> {
+  const canvas = new OffscreenCanvas(plan.pixelWidth, plan.pixelHeight);
   const ctx = canvas.getContext('2d', { alpha: opts.transparent });
-  if (!ctx || canvas.width !== plan.pixelWidth || canvas.height !== plan.pixelHeight) throw new Error('The image is too large for this browser; try a smaller scale');
-  renderScene(ctx, exportScene(doc, plan, opts, show));
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  // Free the pixels now rather than when the canvas is collected.
-  canvas.width = 0;
-  canvas.height = 0;
+  if (ctx) draw(ctx as unknown as CanvasRenderingContext2D);
+  const blob = ctx && (await encodePng(canvas.transferToImageBitmap()));
   if (!blob) throw new Error('The image is too large for this browser; try a smaller scale');
   return blob;
+}
+
+function encodePng(picture: ImageBitmap): Promise<Blob | null> {
+  const worker = new Worker(new URL('./pngWorker.ts', import.meta.url), { type: 'module' });
+  return new Promise<Blob | null>((resolve) => {
+    worker.onmessage = (e: MessageEvent<Blob | null>) => resolve(e.data);
+    worker.onerror = () => resolve(null);
+    worker.postMessage(picture, [picture]);
+  }).finally(() => worker.terminate());
 }
 
 /** "Deep Hollow – Upper Caverns" (just the project's name when it has one sheet). */

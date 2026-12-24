@@ -87,6 +87,8 @@ export interface ToolHost {
   setWireDraft(d: WireDraft | null): void;
   /** The zone a click with the Camera tool would place, measured from the level's origin. */
   setZoneGhost(box: Rect | null): void;
+  /** In the neighbour view, the room next door at a map point, whose level can be opened from here. */
+  neighbourAt(world: Vec): Room | null;
   /** Opens the in-place text box on a note. A new note is only added when its text is committed. */
   editText(note: Note, isNew: boolean): void;
   /** The same for a callout in the open level. */

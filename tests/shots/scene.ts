@@ -30,7 +30,7 @@ export interface SceneRoom {
     surfaceShapes?: [SceneSurface, ([number, number] | [number, number, 1])[]][];
     /** Items by their centre; the last value names the requirement they give (or, for a lock, ask for). */
     items?: [kind: string, x: number, y: number, label?: string, requirement?: string][];
-    /** Movers and balls by the middles of their stops, a trap door by its left end, a launch pad by its foot and where its arrow ends. */
+    /** Movers and balls by the middles of their stops, a trap door by its left end, a launch pad by its foot and how far its arrow goes from there. */
     moving?: (
       | { mover: [number, number][]; size?: [number, number]; loop?: boolean }
       | { roller: [number, number][]; size?: number }

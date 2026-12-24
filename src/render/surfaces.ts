@@ -4,6 +4,7 @@ import { areaContains } from '../geometry/polygon';
 import { rectContains } from '../geometry/rect';
 import { groundKind } from '../model/surfaces';
 import { elementBounds, isBlock, isShape } from '../model/terrain';
+import { isRecording, newPath } from './paths';
 import type { BlockElement, LevelElement, Rect, ShapeElement, Side, Surfaced, Vec } from '../model/types';
 
 /**
@@ -21,7 +22,13 @@ const CORNER = (35 * Math.PI) / 180;
 
 const prepared = new WeakMap<LevelElement, { tile: number; path: Path2D }>();
 
-export function surfaceMarks(e: Ground, tile: number): Path2D {
+/** `ctx` is what they are drawn to: SVG export makes its own, as it cannot use a prepared canvas path. */
+export function surfaceMarks(ctx: CanvasRenderingContext2D, e: Ground, tile: number): Path2D {
+  if (isRecording(ctx)) {
+    const own = newPath(ctx);
+    addMarks(own, e, tile);
+    return own;
+  }
   const was = prepared.get(e);
   if (was && was.tile === tile) return was.path;
   const path = new Path2D();

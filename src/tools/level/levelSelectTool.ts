@@ -37,7 +37,8 @@ type State =
  * box, and handles to resize. One selected shape, path or arrow shows its
  * points: drag them, or a small dot to add one, and double-click one of a
  * shape's or a route's to make it rounded or sharp. Beats slide along their
- * route, and a double-click on a callout edits its text. Everything lands on tile lines, or
+ * route, and a double-click on a callout edits its text, or on a level next
+ * door (in the neighbour view) opens it. Everything lands on tile lines, or
  * anywhere with Freehand on (Mod swaps them).
  */
 export class LevelSelectTool implements Tool {
@@ -164,6 +165,8 @@ export class LevelSelectTool implements Tool {
       return editor.elementSelection.size > 1 ? editor.setElementSelection([s.id]) : undefined;
     }
     if (s.kind === 'blank' && !s.shift) {
+      const next = host.neighbourAt(s.world);
+      if (next && this.secondClick(next.id, -1)) return editor.switchLevel(next.id);
       // An area is picked by its edge, so what is in it can be; a click on nothing else in it takes it as well.
       const f = host.levelFrame();
       const area = f && editor.levelIndex.areaAt(toLocal(f, s.world));
@@ -189,7 +192,7 @@ export class LevelSelectTool implements Tool {
     if (point) return point.kind === 'point' ? 'move' : 'copy';
     const h = this.handleAt(p, host);
     if (h) return HANDLE_CURSORS[h.handle];
-    return elementUnder(p, f, host) ? 'pointer' : 'default';
+    return elementUnder(p, f, host) || host.neighbourAt(p.world) ? 'pointer' : 'default';
   }
 
   /** Whether this click on something, or on one of its points, is the second of a double-click. */

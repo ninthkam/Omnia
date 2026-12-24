@@ -427,6 +427,17 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | Import and Export always act on both kinds of preset, and the message says how many of each, because the drawer lists one kind at a time | Claude Code, v2 step 7 |
 | 2026-12-24 | Level presets keep their size in map cells when placed in a world with another tile size, as pasting already does | Claude Code, v2 step 7 |
 | 2026-12-24 | Fix to step 7a: adding or adjusting a trace photo switches to the Select tool, and picking another tool finishes adjusting. Before, a photo added while drawing could not be moved until Select was chosen | Claude Code, v2 step 7 |
+| 2026-12-24 | The neighbour view (N, or Neighbours in the level's top bar) is off at first and is remembered by the browser, not saved in the world, because it is a way of looking, not part of the design | Claude Code, v2 step 7 |
+| 2026-12-24 | A neighbour is a room on a shown layer that a door on an outer wall leads to or from, wherever it is on the map. Rooms that only touch stay as faint outlines | Claude Code, v2 step 7 |
+| 2026-12-24 | Neighbours show levers and pressure plates as well as ground, items and moving things, as those are things in the room. Player figures, trigger areas and pieces left outside their room are not shown | Claude Code, v2 step 7 |
+| 2026-12-24 | Double-clicking a neighbour needs the Select tool, so drawing tools never change level by accident. Esc then goes to the map, not back through the levels visited | Claude Code, v2 step 7 |
+| 2026-12-24 | Pictures of a level draw a tile at 32 px at 1×, and the whole level includes space for the labels at its doors. The file is named after the world and the room | Claude Code, v2 step 7 |
+| 2026-12-24 | Pictures of a level leave out selections, warnings, pieces outside the room (ground is cut at the wall) and wires with an end missing, because they are for showing the design to others | Claude Code, v2 step 7 |
+| 2026-12-24 | The markup, camera zone and neighbour switches in Export start as the level is shown on screen, so the picture matches what you see unless you change them | Claude Code, v2 step 7 |
+| 2026-12-24 | With neighbours on, a picture of the whole level covers the whole of each neighbour beside it, but not one placed elsewhere on the map, which would make a mostly empty picture | Claude Code, v2 step 7 |
+| 2026-12-24 | A picture of selected pieces has no room walls, neighbours or doors around them, only the pieces, the wires between them and a tile of margin | Claude Code, v2 step 7 |
+| 2026-12-24 | Fix to step 3b: exporting the map as SVG failed when a level shown on it had rounded ground | Claude Code, v2 step 7 |
+| 2026-12-24 | Fix to v1: PNG export sometimes stalled for one to seven seconds, because Chrome only makes PNGs in a page when nothing else is going on. A small background worker now makes the file, which does not wait | Claude Code, v2 step 7 |
 
 ## Open questions
 

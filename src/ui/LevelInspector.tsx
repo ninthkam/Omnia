@@ -15,7 +15,7 @@ import { isZone } from '../model/zones';
 import { isMoving, MOVING_KINDS, MOVING_LABELS } from '../model/moving';
 import type { LevelElement } from '../model/types';
 import { openingsOf } from '../geometry/openings';
-import { openingText } from '../render/level';
+import { openingText } from '../render/openings';
 import { Row, Section, Toggle } from './fields';
 import { LogicSection } from './LogicSection';
 import { CameraSizeField, ZoneSection } from './ZoneSection';

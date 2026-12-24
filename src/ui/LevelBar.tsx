@@ -4,6 +4,8 @@ import { roomBounds } from '../model/rooms';
 import { tileSize } from '../model/levels';
 import type { CanvasView } from '../view/canvasView';
 import { Segmented } from './fields';
+import { DEFAULT_KEYMAP, shortcutLabel } from '../input/keymap';
+import { IS_MAC } from '../input/platform';
 import { PresetsToggle } from './PresetsDrawer';
 import { useSubscribe } from './useSubscribe';
 
@@ -38,10 +40,12 @@ export function DrawModeToggle(props: { editor: Editor; testId: string; onPick?:
   );
 }
 
-/** The bar over an open level: back to the map, which room this is, its size, how you draw, and the presets. */
+/** The bar over an open level: back to the map, which room this is, its size, how you draw, the levels next door and the presets. */
 export function LevelBar(props: { editor: Editor; prefs: PrefsStore; view: CanvasView | null; roomId: string }) {
   const { editor, prefs, view, roomId } = props;
   useSubscribe(editor);
+  useSubscribe(prefs);
+  const neighbours = prefs.get().showNeighbours;
   const room = editor.index.room(roomId);
   if (!room) return null;
   return (
@@ -64,6 +68,19 @@ export function LevelBar(props: { editor: Editor; prefs: PrefsStore; view: Canva
         {levelSizeText(editor, roomId)}
       </span>
       <DrawModeToggle editor={editor} testId="draw-mode" onPick={() => view?.canvas.focus()} />
+      <button
+        type="button"
+        class={`btn ${neighbours ? 'on' : ''}`}
+        data-testid="neighbours-toggle"
+        aria-pressed={neighbours}
+        title={`${neighbours ? 'Hide' : 'Show'} the levels this room's doors lead to (${shortcutLabel(DEFAULT_KEYMAP, 'view.neighbours', IS_MAC)}). Double-click one to open it.`}
+        onClick={() => {
+          view?.toggleNeighbours();
+          view?.canvas.focus();
+        }}
+      >
+        Neighbours
+      </button>
       <PresetsToggle editor={editor} prefs={prefs} class="btn" />
     </div>
   );

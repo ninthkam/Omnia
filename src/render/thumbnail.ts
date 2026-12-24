@@ -10,7 +10,7 @@ import type { Layer, LevelPreset, Preset, ProjectSettings, Rect, Requirement, Ro
 import type { Theme } from '../themes/theme';
 import { fitRect } from '../view/camera';
 import { createTextMeasure } from './items';
-import { renderLevel } from './level';
+import { renderLevel, STILL } from './level';
 import { renderScene } from './renderer';
 
 export const THUMB_WIDTH = 132;
@@ -60,8 +60,8 @@ function drawLevelThumbnail(preset: LevelPreset, theme: Theme, settings: Project
   const index = new SheetIndex();
   index.setTextMeasure(measure);
   index.sync({ ...sheet, rooms: [room] });
-  const none: ReadonlySet<string> = new Set();
   renderLevel(ctx, {
+    ...STILL,
     room,
     index,
     grid: { ...DEFAULT_GRID, visible: false },
@@ -75,28 +75,11 @@ function drawLevelThumbnail(preset: LevelPreset, theme: Theme, settings: Project
     dpr,
     requirements: new Map(preset.requirements.map((r) => [r.id, r])),
     showRoomNames: false,
-    snapMarker: null,
-    hoverTile: null,
-    marquee: null,
-    ink: null,
-    inkRoute: null,
-    eraser: null,
-    measure: null,
     contents: preset.elements,
     player,
-    itemGhost: null,
-    figureGhost: null,
-    triggerGhost: null,
-    wireDraft: null,
-    zoneGhost: null,
     screen: cameraSize(settings),
-    photos: null,
     terrain: new LevelIndex().sync(preset.elements, player, measure),
-    elementSelection: none,
-    elementHandles: null,
-    shapePoints: null,
-    selectedBeat: null,
-    calloutTyping: null,
+    neighbours: [],
   });
   return surface.canvas.toDataURL();
 }

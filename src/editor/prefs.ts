@@ -19,6 +19,8 @@ export interface Prefs {
   showMarkup: boolean;
   /** Show trace photos in levels (U). */
   showPhotos: boolean;
+  /** Show the levels next door round an open level (N). */
+  showNeighbours: boolean;
   /** Whether the presets drawer above the sheet tabs is open. */
   presetsOpen: boolean;
   /** Whether the minimap is shown in the corner of the map (M). */
@@ -30,7 +32,7 @@ export interface Prefs {
 }
 
 const STORAGE_KEY = 'omnia.prefs.v1';
-const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, showLevels: true, showMarkup: true, showPhotos: true, presetsOpen: false, minimap: true, tourSeen: false, splash: true };
+const DEFAULTS: Prefs = { wheelMode: 'auto', whatsNewSeen: null, leftPanel: true, rightPanel: true, showTethers: true, showLevels: true, showMarkup: true, showPhotos: true, showNeighbours: false, presetsOpen: false, minimap: true, tourSeen: false, splash: true };
 
 export class PrefsStore {
   private value: Prefs;

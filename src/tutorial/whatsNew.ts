@@ -948,6 +948,43 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v2-step-7c',
+    title: "What's new: neighbours and level pictures",
+    slides: [
+      {
+        title: 'See the levels next door',
+        body: [
+          'Press {view.neighbours} in a level to draw the levels its doors lead to, dimmed, so floors and doorways can be lined up.',
+          '- You see their ground, items and moving things. Routes, notes, wires and camera zones stay in their own level.',
+          '- Neighbours in the bar above the level does the same.',
+        ],
+        image: '/whats-new/v2-step-7c/neighbours.png',
+        imageAlt: 'An open level with the levels on its left and right drawn dimmed, their floors meeting at the doors',
+      },
+      {
+        title: 'Go straight to one',
+        body: [
+          'With the Select tool, double-click a dimmed level to open it. The view stays where it is, so you can work your way through a world.',
+          '- You only ever change the level that is open.',
+          '- [Esc] goes back to the map.',
+        ],
+        image: '/whats-new/v2-step-7c/switch.png',
+        imageAlt: 'The level on the right now open and bright, and the first one dimmed',
+      },
+      {
+        title: 'Export a level as a picture',
+        body: [
+          '{file.export} now works in a level too: PNG or SVG, in any theme, with or without the grid.',
+          '- Choose the whole level, the selected pieces or the current view.',
+          '- Markup and wires, camera zones and neighbours each have a switch.',
+          '- Trace photos are never in the picture.',
+        ],
+        image: '/whats-new/v2-step-7c/export.png',
+        imageAlt: 'The Export image window over a level, with its new switches',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

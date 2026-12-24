@@ -283,6 +283,10 @@ input[type='color'] {
   font: inherit;
   cursor: pointer;
 }
+.btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .btn:hover {
   border-color: #33405a;
 }
@@ -2027,6 +2031,11 @@ body.dragging-preset * {
   background: rgba(18, 21, 28, 0.92);
   z-index: 1;
   white-space: nowrap;
+}
+.level-bar strong {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .opening-row {
   display: flex;

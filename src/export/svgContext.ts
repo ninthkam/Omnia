@@ -5,7 +5,7 @@ import { parseColor, toHex } from '../render/color';
  *
  * The map renderer draws to it exactly as it draws to the screen, so an SVG
  * export always matches what Omnia shows, in every theme. It covers the
- * part of the canvas API the renderer uses: paths (including arcs and
+ * part of the canvas API the renderer uses: paths (including arcs, curves and
  * rounded corners), fills and strokes, rectangles, text, save/restore,
  * translate/scale and rectangular clips. Paths it makes come from
  * `createPath` (the renderer asks for paths through src/render/paths.ts).
@@ -51,6 +51,27 @@ export class SvgPath {
     this.d += `L${num(x)} ${num(y)}`;
     this.cx = x;
     this.cy = y;
+  }
+
+  bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number): void {
+    if (!this.has) this.moveTo(x1, y1);
+    this.d += `C${num(x1)} ${num(y1)} ${num(x2)} ${num(y2)} ${num(x)} ${num(y)}`;
+    this.cx = x;
+    this.cy = y;
+  }
+
+  quadraticCurveTo(x1: number, y1: number, x: number, y: number): void {
+    if (!this.has) this.moveTo(x1, y1);
+    this.d += `Q${num(x1)} ${num(y1)} ${num(x)} ${num(y)}`;
+    this.cx = x;
+    this.cy = y;
+  }
+
+  /** Adds another path, as it is, to this one. */
+  addPath(p: SvgPath): void {
+    if (!p.d) return;
+    this.d += p.d;
+    [this.cx, this.cy, this.sx, this.sy, this.has] = [p.cx, p.cy, p.sx, p.sy, true];
   }
 
   closePath(): void {
@@ -400,7 +421,7 @@ export class SvgContext {
   }
 
   fillText(text: string, x: number, y: number): void {
-    const attrs = this.textAttrs(x, y);
+    const attrs = this.textAttrs(x, y) + this.lengthAttr(text);
     const fill = this.paint('fill', this.state.fillStyle);
     const key = `t|${text}|${attrs}`;
     if (this.pending?.key === key) {
@@ -413,7 +434,7 @@ export class SvgContext {
   }
 
   strokeText(text: string, x: number, y: number): void {
-    const attrs = this.textAttrs(x, y);
+    const attrs = this.textAttrs(x, y) + this.lengthAttr(text);
     this.flush();
     this.pending = { key: `t|${text}|${attrs}`, open: `<text ${attrs}`, strokeAttrs: this.strokeAttrs(this.state.lineWidth * this.scaleOf()), close: `>${esc(text)}</text>` };
   }
@@ -540,6 +561,13 @@ export class SvgContext {
     if (base) a += ` dominant-baseline="${base}"`;
     if (s.letterSpacing && s.letterSpacing !== '0px') a += ` letter-spacing="${esc(s.letterSpacing)}"`;
     return a;
+  }
+
+  /** Scaled text is laid out at its own size first, and fonts are spaced differently at each size, so its length is written down. */
+  private lengthAttr(text: string): string {
+    const k = this.scaleOf();
+    if (!this.measurer || Math.abs(k - 1) < 1e-6) return '';
+    return ` textLength="${num(this.measureText(text).width * k)}" lengthAdjust="spacingAndGlyphs"`;
   }
 
   private uniqueId(base: string): string {

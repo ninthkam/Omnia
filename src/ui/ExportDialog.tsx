@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Editor } from '../editor/editor';
 import { exportToFile, planFor } from '../export/exportFile';
-import { MAX_SIDE, type ExportArea, type ExportFormat, type ExportOptions, type ExportScale } from '../export/exportMap';
+import { MAX_SIDE, type ExportArea, type ExportFormat, type ExportOptions, type ExportScale, type LevelShows } from '../export/exportMap';
 import { DEFAULT_KEYMAP, shortcutLabel } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
 import type { CanvasView } from '../view/canvasView';
@@ -31,11 +31,18 @@ export const exportDialog = new DialogState();
 /** The choices made last time, kept for the session. The theme starts as the project's own each time. */
 let last: Omit<ExportOptions, 'themeId' | 'grid'> = { format: 'png', area: 'map', scale: 2, transparent: false };
 
+const LEVEL_AREAS: { value: ExportArea; label: string; hint: string }[] = [
+  { value: 'map', label: 'Whole level', hint: 'The room this level is in, with its doors' },
+  { value: 'selection', label: 'Selection', hint: 'Only the selected pieces' },
+  { value: 'view', label: 'Current view', hint: 'The part of the level on screen now' },
+];
+
 const n = (v: number) => v.toLocaleString();
 
 /**
- * Export the sheet being shown as a PNG or SVG image: the whole map, the
- * selection or the current view, in any theme, with or without the grid.
+ * Export the sheet being shown, or the open level, as a PNG or SVG image: all
+ * of it, the selection or the current view, in any theme, with or without the
+ * grid.
  */
 export function ExportDialog(props: { editor: Editor; view: CanvasView | null }) {
   useSubscribe(exportDialog);
@@ -46,11 +53,14 @@ export function ExportDialog(props: { editor: Editor; view: CanvasView | null })
 function ExportDialogBody(props: { editor: Editor; view: CanvasView | null }) {
   const { editor, view } = props;
   const ref = useRef<HTMLDialogElement>(null);
+  const inLevel = editor.levelRoomId !== null;
   const [opts, setOpts] = useState<ExportOptions>(() => ({
     ...last,
-    area: last.area === 'selection' && editor.selection.size === 0 ? 'map' : last.area,
+    area: last.area === 'selection' && (inLevel ? editor.elementSelection : editor.selection).size === 0 ? 'map' : last.area,
     themeId: editor.doc.settings.themeId,
     grid: editor.doc.settings.grid.visible,
+    // A level starts with what is shown on screen.
+    ...(inLevel && view && { level: { markup: view.prefs.get().showMarkup, zones: view.prefs.get().showMarkup, neighbours: view.prefs.get().showNeighbours } }),
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +78,9 @@ function ExportDialogBody(props: { editor: Editor; view: CanvasView | null }) {
     setError(null);
     last = { format: next.format, area: next.area, scale: next.scale, transparent: next.transparent };
   };
+
+  const { level } = opts;
+  const setLevel = (patch: Partial<LevelShows>) => level && set({ level: { ...level, ...patch } });
 
   const planned = planFor(editor, view, opts);
   const png = opts.format === 'png';
@@ -132,7 +145,7 @@ function ExportDialogBody(props: { editor: Editor; view: CanvasView | null }) {
           <Segmented<ExportArea>
             testId="export-area"
             value={opts.area}
-            options={[
+            options={inLevel ? LEVEL_AREAS : [
               { value: 'map', label: 'Whole map', hint: 'The map size if one is set, else everything on this sheet' },
               { value: 'selection', label: 'Selection', hint: 'The selected rooms with their doors, icons and notes' },
               { value: 'view', label: 'Current view', hint: 'Exactly what is on screen now' },
@@ -147,6 +160,21 @@ function ExportDialogBody(props: { editor: Editor; view: CanvasView | null }) {
         <Row label="Grid">
           <Toggle testId="export-grid" checked={opts.grid} onChange={(v) => set({ grid: v })} />
         </Row>
+        {level && (
+          <>
+            <Row label="Markup and wires" hint="Jump arcs, routes, callouts, wires and trigger areas">
+              <Toggle testId="export-markup" checked={level.markup} onChange={(v) => setLevel({ markup: v })} />
+            </Row>
+            <Row label="Camera zones">
+              <Toggle testId="export-zones" checked={level.zones} onChange={(v) => setLevel({ zones: v })} />
+            </Row>
+            {opts.area !== 'selection' && (
+              <Row label="Neighbours" hint="The rooms around it, with the levels its doors lead to">
+                <Toggle testId="export-neighbours" checked={level.neighbours} onChange={(v) => setLevel({ neighbours: v })} />
+              </Row>
+            )}
+          </>
+        )}
         {png && (
           <>
             <Row label="Scale" hint="Pixels per screen pixel: 2× and 4× are sharper for print and high-resolution screens">

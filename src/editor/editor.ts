@@ -342,7 +342,7 @@ export class Editor {
   }
 
   /** What wires in the open level can lead to besides what is in it: the room's doors, and its icons on hidden layers (whose wires are hidden too). The same object until one of them changes. */
-  private get wireEnds(): WireEnds {
+  get wireEnds(): WireEnds {
     const { rooms, doors, icons, layers } = this.activeSheet;
     const roomId = this.levelRoomId;
     const room = roomId === null ? undefined : this.index.room(roomId);
@@ -711,6 +711,21 @@ export class Editor {
     this._selection = new Set([roomId]);
     this._partSelection = new Set();
     this._region = null;
+    this.emit();
+  }
+
+  /** From an open level straight to the one inside another room. Esc then goes back to the map, or to the group both rooms are in. */
+  switchLevel(roomId: string): void {
+    const c = this._context;
+    const room = this.index.room(roomId);
+    if (c.kind !== 'level' || c.roomId === roomId || !room) return;
+    this.clearPreview();
+    this.leaveLevel();
+    const from: MapContext = c.from.kind === 'group' && room.groupId === c.from.groupId ? c.from : { kind: 'map' };
+    this._context = { kind: 'level', roomId, from };
+    this._selection = new Set([roomId]);
+    this._points = null;
+    this._beat = null;
     this.emit();
   }
 

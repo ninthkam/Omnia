@@ -18,7 +18,7 @@ import { levelOrigin, tileSize } from '../../src/model/levels';
 import { createProject } from '../../src/model/project';
 import { createRoom, roomBounds } from '../../src/model/rooms';
 import type { Level, Rect, Room } from '../../src/model/types';
-import { openingText } from '../../src/render/level';
+import { openingText } from '../../src/render/openings';
 import { MIGRATIONS } from '../../src/storage/migrate';
 import { parseLibrary, serializeLibrary } from '../../src/storage/presetLibrary';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
@@ -272,7 +272,7 @@ describe('opening and leaving a level', () => {
     editor.openLevel(hall.id);
     const doc = editor.doc;
     const blocked = DEFAULT_KEYMAP.map((b) => b.action).filter((a: ActionId) => !LEVEL_ACTIONS.has(a));
-    expect(blocked).toEqual(expect.arrayContaining(['edit.merge', 'edit.group', 'door.type1', 'tool.room', 'file.export', 'view.minimap']));
+    expect(blocked).toEqual(expect.arrayContaining(['edit.merge', 'edit.group', 'door.type1', 'tool.room', 'view.minimap']));
     for (const a of blocked) runAction(a, editor, null);
     expect(editor.doc).toBe(doc);
     expect(editor.levelRoomId).toBe(hall.id);

@@ -73,6 +73,9 @@ export function SettingsDialog(props: { prefs: PrefsStore; onClose: () => void }
         <Row label="Show trace photos in levels" hint="Photos of sketches to draw over">
           <Toggle testId="settings-photos" checked={p.showPhotos} onChange={(v) => prefs.set({ showPhotos: v })} />
         </Row>
+        <Row label="Show neighbouring levels" hint="Round an open level: the levels its doors lead to">
+          <Toggle testId="settings-neighbours" checked={p.showNeighbours} onChange={(v) => prefs.set({ showNeighbours: v })} />
+        </Row>
         <Row label="Show every tether" hint="Off: only the tethers of selected doors and icons">
           <Toggle testId="settings-tethers" checked={p.showTethers} onChange={(v) => prefs.set({ showTethers: v })} />
         </Row>

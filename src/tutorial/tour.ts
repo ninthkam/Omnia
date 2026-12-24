@@ -425,6 +425,8 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Camera zones', actions: ['tool.camera'] },
       { label: 'Show or hide markup, wires and zones', actions: ['view.markup'] },
       { label: 'Show or hide trace photos', actions: ['view.photos'] },
+      { label: 'Show or hide neighbouring levels', actions: ['view.neighbours'] },
+      { label: 'Open a neighbouring level', keys: 'Double-click it' },
       { label: 'Save the selected pieces as a preset', actions: ['preset.save'] },
       { label: 'Type of ground: solid, kill, water…', actions: ['ground.type1', 'ground.type2', 'ground.type3', 'ground.type4', 'ground.type5', 'ground.type6'] },
       { label: 'Paint blocks, or erase a box', keys: 'Shift+drag' },

@@ -81,6 +81,8 @@ export interface Theme {
     fillOpacity: number;
     /** How far everything outside the room fades into the background (1 hides it). */
     outsideFade: number;
+    /** The same for the levels next door, in the neighbour view. */
+    neighbourFade: number;
     /** Door marks in the openings. */
     doorThickness: number;
     doorGlyph: number;

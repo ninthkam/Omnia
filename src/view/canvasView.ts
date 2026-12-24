@@ -11,6 +11,7 @@ import type { CalloutElement, Note, Rect, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
 import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type RenderResult } from '../render/renderer';
 import type { TerrainScene } from '../render/terrain';
+import { inRoom, joinedRooms, NeighbourLevels } from '../editor/neighbours';
 import { renderLevel } from '../render/level';
 import { getTheme } from '../themes';
 import { DoorTool } from '../tools/doorTool';
@@ -133,6 +134,7 @@ export class CanvasView implements ToolHost {
   private wireDraft: WireDraft | null = null;
   private zoneGhost: Rect | null = null;
   private photos = new PhotoCache(() => this.requestRender());
+  private neighbours = new NeighbourLevels();
   /** The selection that was last looked through for photos. */
   private lookedAt: ReadonlySet<string> | null = null;
   private measureFor: { font: string; fn: MeasureText } | null = null;
@@ -445,6 +447,22 @@ export class CanvasView implements ToolHost {
     if (MARKUP_TOOLS.has(this.tool.id) || [...editor.elementSelection].some((id) => this.isMarkupId(id))) this.prefs.set({ showMarkup: true });
   }
 
+  /** N: show or hide the levels next door round an open one. */
+  toggleNeighbours(): void {
+    const on = !this.prefs.get().showNeighbours;
+    const { editor } = this;
+    this.prefs.set({ showNeighbours: on });
+    const none = on && editor.levelRoomId !== null && joinedRooms(editor.index, editor.levelRoomId).length === 0;
+    editor.say(none ? 'Showing neighbours (N): no door leads from this room to another yet' : on ? 'Showing neighbours (N): double-click one to open it' : 'Neighbours hidden (N)');
+    editor.dispatch(null);
+  }
+
+  neighbourAt(world: Vec): Room | null {
+    const open = this.levelRoom();
+    if (!open || !this.prefs.get().showNeighbours || inRoom(open, world)) return null;
+    return joinedRooms(this.editor.index, open.id).find((r) => inRoom(r, world)) ?? null;
+  }
+
   /** L: show every requirement tether, or only those of the selection. */
   toggleTethers(): void {
     const on = !this.prefs.get().showTethers;
@@ -740,6 +758,7 @@ export class CanvasView implements ToolHost {
         zoneGhost: this.tool.id === 'camera' ? this.zoneGhost : null,
         screen: cameraSize(doc.settings),
         photos: this.prefs.get().showPhotos ? (id) => this.photos.get(doc.pictures, id) : null,
+        neighbours: this.prefs.get().showNeighbours ? this.neighbours.of(this.editor.index, this.editor.activeSheet, doc.settings, level.id, measureText) : [],
       });
       this.text.layout();
       this.finishFrame(t0);
@@ -855,9 +874,11 @@ export class CanvasView implements ToolHost {
     queueMicrotask(() => this.text.commit());
     this.levelFit = null;
     if (editor.levelRoomId !== null) {
-      this.fitLevel();
+      // From one level to the one next door, the view stays where it is.
+      if (was.levelRoomId === null || was.sheetId !== editor.activeSheetId) this.fitLevel();
       return;
     }
+    this.neighbours.clear();
     const saved = this.cameras.get(editor.activeSheetId);
     if (saved) this.camera = saved;
     else if (this.width > 0) this.startCamera();

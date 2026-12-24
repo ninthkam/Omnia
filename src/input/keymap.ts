@@ -32,6 +32,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'file.save',
   'file.saveAs',
   'file.open',
+  'file.export',
   'cancel',
   // Acting on the terrain in the level.
   'tool.select',
@@ -49,6 +50,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.camera',
   'view.markup',
   'view.photos',
+  'view.neighbours',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -87,6 +89,7 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.camera',
   'view.markup',
   'view.photos',
+  'view.neighbours',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -116,6 +119,7 @@ export type ActionId =
   | 'tool.camera'
   | 'view.markup'
   | 'view.photos'
+  | 'view.neighbours'
   | 'ground.type1'
   | 'ground.type2'
   | 'ground.type3'
@@ -192,6 +196,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'view.markup', keys: ['H'] },
   // Trace photos (v2 step 7a).
   { action: 'view.photos', keys: ['U'] },
+  // The levels next door (v2 step 7c).
+  { action: 'view.neighbours', keys: ['N'] },
   // Triggers and wires (v2 step 6a). 1 to 3 pick the trigger while the tool is active.
   { action: 'tool.logic', keys: ['W'] },
   // Camera zones (v2 step 6b). 1 and 2 pick the kind while the tool is active.
