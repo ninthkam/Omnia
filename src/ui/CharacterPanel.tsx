@@ -121,6 +121,10 @@ export function CharacterPanel(props: { editor: Editor; view: CanvasView | null;
           ))}
         </ul>
       </Section>
+      <Section title="Weight">
+        {(['weight', 'breakHeight'] as const).map(tune)}
+        <p class="hint">Weight changes bumpers, crumbling ground and floating. A long fall, or a dash, breaks breakable ground.</p>
+      </Section>
       <Section title="Damage">
         <Row label="Fall damage" hint="A long fall takes away health. With none left, the character respawns.">
           <Toggle checked={character.fallDamage} testId="character-fallDamage" onChange={(v) => editor.dispatch(setFallDamage(editor.doc, character.id, v))} />

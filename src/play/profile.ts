@@ -27,6 +27,10 @@ export interface Moves {
   swimDashLength: number;
   /** How high above the water a swim dash straight up through the surface goes. */
   leapHeight: number;
+  /** 1 is ordinary. */
+  weight: number;
+  /** Landing on breakable ground after a fall this high breaks it. */
+  breakHeight: number;
   /** The size of the bar, and what it loses and gains a second; null when it never tires. */
   stamina: { size: number; run: number; climb: number; air: number; refill: number } | null;
   canRun: boolean;
@@ -47,10 +51,13 @@ export interface Moves {
   fall: { safe: number; deadly: number } | null;
 }
 
+/** How much slower it floats up for each time its ordinary weight is added (tiles a second). */
+const HEAVY = 2;
+
 /** What the world's character in use can do now. */
 export function movesOf(doc: Project): Moves {
   const c = currentCharacter(doc);
-  const { walkSpeed, runSpeed, jumpHeight, jumpDistance, acceleration, friction, slideSpeed, glideSpeed, doubleJumpHeight, dashLength, climbSpeed, swimSpeed, buoyancy, swimDashLength, leapHeight } = c;
+  const { walkSpeed, runSpeed, jumpHeight, jumpDistance, acceleration, friction, slideSpeed, glideSpeed, doubleJumpHeight, dashLength, climbSpeed, swimSpeed, buoyancy, swimDashLength, leapHeight, weight, breakHeight } = c;
   const canJump = canUse(doc, c, 'jump');
   const canSwim = canUse(doc, c, 'swim');
   return {
@@ -66,9 +73,11 @@ export function movesOf(doc: Project): Moves {
     dashLength,
     climbSpeed,
     swimSpeed,
-    buoyancy,
+    buoyancy: buoyancy + (1 - weight) * HEAVY,
     swimDashLength,
     leapHeight,
+    weight,
+    breakHeight,
     stamina: c.infiniteStamina ? null : { size: c.stamina, run: c.runDrain, climb: c.climbDrain, air: c.airDrain, refill: c.refill },
     canRun: canUse(doc, c, 'run'),
     canJump,

@@ -2,6 +2,7 @@ import type { Rect, Vec } from '../model/types';
 import { bodyOf, type Body } from './body';
 import { characterAt, LAST_BREATH, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from './character';
 import { aim, type CameraZone } from './playCamera';
+import { resetWorld, stepWorld, type Piece } from './pieces';
 import type { PlayWorld } from './playWorld';
 import type { Moves } from './profile';
 import { nearestFit } from './spawn';
@@ -41,6 +42,8 @@ export interface PlayFrame {
   character: Character;
   /** What the camera shows. */
   view: Rect;
+  /** Ground that is shaking or gone. */
+  changed: ReadonlySet<Piece>;
   /** Where the character last died, and how long ago (seconds), for a moment afterwards. */
   death: (Vec & { age: number }) | null;
   /** The character's health while falls can hurt, and what it was before the last hit, for a moment afterwards. */
@@ -144,6 +147,7 @@ export class PlaySession {
     this.cameraWas = this.camera;
     this.ticks++;
     const { health } = c;
+    stepWorld(world, TICK);
     const outcome = stepCharacter(c, this.controls, world, this.body, this.moves);
     if (c.health < health) this.hurt = { before: health, tick: this.ticks };
     if (outcome === 'dead') {
@@ -157,8 +161,9 @@ export class PlaySession {
     this.camera = { x: this.camera.x + (to.x - this.camera.x) * share, y: this.camera.y + (to.y - this.camera.y) * share };
   }
 
-  /** Back to where this go started, at once. */
+  /** Back to where this go started, at once, with the level as it was. */
   respawn(): void {
+    resetWorld(this.setup.world);
     const { facing, jumpHeld, upHeld, dashHeld } = this.character;
     // A button still held does not make it jump or dash as it appears.
     this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld, upHeld, dashHeld };
@@ -170,6 +175,8 @@ export class PlaySession {
 
   /** Puts the character as near to a spot as it fits, and makes that where it respawns. Returns false if there is no room anywhere. */
   place(at: Vec): boolean {
+    // The level is put back first, so it is not put inside ground that was broken.
+    resetWorld(this.setup.world);
     const spot = nearestFit(this.setup.world, this.body, at);
     if (!spot) return false;
     this.spawn = spot;
@@ -195,6 +202,7 @@ export class PlaySession {
       x: mix(this.was.x, c.x),
       y: mix(this.was.y, c.y),
       character: c,
+      changed: this.setup.world.changed,
       view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
       death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
       stamina: this.moves.stamina && (this.moves.canRun || this.uses.climb || this.setup.world.wet) ? { now: c.stamina, tired: c.tired, under: c.under && !this.moves.canBreathe, drowning: c.drowning / LAST_BREATH } : null,

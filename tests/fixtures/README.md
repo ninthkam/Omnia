@@ -71,3 +71,5 @@ old build before changing the layout, and a migration in
   profiles (the one in use sinks, and has Swim linked to an ability the player lacks).
 - `v20-currents.omnia.json`: schema version 20 (v3 step 4b): the v19 swimming sample with the swim dash and water breath
   on both profiles (on in the one in use, which cannot swim), and a strong current in the level's water.
+- `v21-weight.omnia.json`: schema version 21 (v3 step 5a): the v20 currents sample with a weight and a break height on both
+  profiles (heavy, in the one in use).

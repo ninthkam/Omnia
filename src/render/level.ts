@@ -22,6 +22,7 @@ import { drawAppearing, drawAreas, drawTriggerGhost, drawTriggers, drawWireDraft
 import { drawBeats, drawCallouts, drawMarkupLines } from './markup';
 import { drawMoving } from './moving';
 import { drawPhotos, type PhotoSource } from './photos';
+import { drawPieces } from './pieces';
 import { drawEraser, drawHoverTile, drawInk, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
 
 /**
@@ -187,6 +188,7 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const outside = s.picture ? NOTHING : new Set(outsideElements(room, s.contents, s.player));
   beginGroup(ctx, 'ground', 'Ground');
   drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
+  if (s.changed) drawPieces(ctx, s, visible, s.changed, inside, color);
   drawPhotos(ctx, s, visible, inside, true);
   endGroup(ctx);
   beginGroup(ctx, 'zones', 'Areas and zones');

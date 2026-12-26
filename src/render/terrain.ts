@@ -12,7 +12,9 @@ import type { BlockElement, CalloutElement, LevelElement, PlatformElement, Rect,
 import { worldToScreen } from '../view/camera';
 import { mixColor } from './color';
 import type { LevelScene } from './level';
+import { lessHoles } from './holes';
 import { newPath } from './paths';
+import type { Piece } from '../play/pieces';
 import type { LevelIndex } from '../editor/levelIndex';
 import { themedRoomColors } from './rooms';
 import { addAllAround, isGround, surfaceMarks } from './surfaces';
@@ -35,6 +37,8 @@ export interface TerrainScene {
   selectedBeat: string | null;
   /** The callout whose text is being typed, as typed so far. */
   calloutTyping: CalloutElement | null;
+  /** While playing: ground that is shaking or gone, by its id. */
+  changed?: ReadonlyMap<string, Piece>;
 }
 
 type Scene = LevelScene & TerrainScene;
@@ -50,10 +54,16 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, s: Scene, visible: re
   const edge = themedRoomColors(s.theme, color).stroke;
   const ground = new Map<GroundKind, Ground[]>();
   const platforms = new Map<GroundKind, PlatformElement[]>();
+  const gone: Ground[] = [];
   for (const e of visible) {
-    if (isGround(e)) add(ground, groundKind(e), e);
+    const piece = s.changed?.get(e.id);
+    // What changed is drawn on its own (see pieces.ts), and leaves a hole in what is behind it.
+    if (piece) {
+      if (piece.gone && isGround(e)) gone.push(e);
+    } else if (isGround(e)) add(ground, groundKind(e), e);
     else if (isPlatform(e)) add(platforms, groundKind(e), e);
   }
+  if (gone.length > 0) for (const [kind, list] of ground) if (kind !== 'water') ground.set(kind, list.flatMap((e) => lessHoles(e, gone)));
 
   ctx.save();
   ctx.clip(inside, 'evenodd');

@@ -148,6 +148,14 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       return { swimDashLength, leapHeight, ...c, abilities: { swimDash: abilities.swimDash, waterBreath: abilities.waterBreath, ...(isRaw(c.abilities) ? c.abilities : {}) } };
     }),
   }),
+  /** 20 -> 21 (v3 step 5a): characters gain a weight, and the fall that breaks breakable ground. */
+  20: (data) => ({
+    ...data,
+    characters: mapArray(data.characters, (c) => {
+      const { weight, breakHeight } = createCharacter(FIRST_CHARACTER);
+      return { weight, breakHeight, ...c };
+    }),
+  }),
 };
 
 /**

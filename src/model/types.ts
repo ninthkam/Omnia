@@ -527,6 +527,10 @@ export interface CharacterProfile {
   doubleJumpHeight: number;
   dashLength: number;
   climbSpeed: number;
+  /** 1 is ordinary. It changes how it floats, bounces and crumbles floors, not how it jumps or falls. */
+  weight: number;
+  /** The fall after which landing on breakable ground breaks it. */
+  breakHeight: number;
   swimSpeed: number;
   /** How fast it floats up when it lets go in water; below 0 it sinks. */
   buoyancy: number;

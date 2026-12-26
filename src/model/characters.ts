@@ -9,7 +9,7 @@ import type { AbilityId, AbilitySetting, CharacterProfile, Project, Requirement 
 /** The id of the profile every world starts with. Ids only have to differ within a world. */
 export const FIRST_CHARACTER = 'character-1';
 
-export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'slideSpeed' | 'doubleJumpHeight' | 'dashLength' | 'glideSpeed' | 'climbSpeed' | 'swimSpeed' | 'buoyancy' | 'swimDashLength' | 'leapHeight' | 'stamina' | 'runDrain' | 'climbDrain' | 'airDrain' | 'refill' | 'safeFall' | 'deadlyFall';
+export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'slideSpeed' | 'doubleJumpHeight' | 'dashLength' | 'glideSpeed' | 'climbSpeed' | 'swimSpeed' | 'buoyancy' | 'swimDashLength' | 'leapHeight' | 'stamina' | 'runDrain' | 'climbDrain' | 'airDrain' | 'refill' | 'safeFall' | 'deadlyFall' | 'weight' | 'breakHeight';
 
 export interface NumberSpec {
   label: string;
@@ -46,6 +46,8 @@ export const CHARACTER_NUMBERS: Readonly<Record<CharacterNumber, NumberSpec>> = 
   refill: { label: 'Refill', unit: '/s', start: 33, min: 1, max: 200, step: 1, hint: 'What comes back while it stands, walks or has its head out of water.' },
   safeFall: { label: 'Safe fall', unit: 'tiles', start: 8, min: 0, max: 60, step: 1, hint: 'Falls up to this high do no harm.' },
   deadlyFall: { label: 'Deadly fall', unit: 'tiles', start: 20, min: 1, max: 100, step: 1, hint: 'A fall this high takes all of its health. In between, the harm grows evenly.' },
+  weight: { label: 'Weight', unit: '×', start: 1, min: 0.25, max: 4, step: 0.25, hint: 'A heavier character is thrown less high by bumpers, makes crumbling ground fall sooner and floats less. Jumping and falling stay the same.' },
+  breakHeight: { label: 'Break height', unit: 'tiles', start: 6, min: 1, max: 40, step: 0.5, hint: 'Landing on breakable ground after a fall this high breaks it.' },
 };
 
 export const NUMBER_KEYS = Object.keys(CHARACTER_NUMBERS) as CharacterNumber[];

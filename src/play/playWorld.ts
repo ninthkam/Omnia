@@ -6,6 +6,7 @@ import { subtractAreas, type Area } from '../geometry/polygonOps';
 import { combineRects } from '../geometry/rectRegion';
 import { flowSpeedOf, groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isBlock, isPlatform, isShape } from '../model/terrain';
+import { newPiece, type Piece, type PieceKind } from './pieces';
 import type { LevelElement, Room, Side, Surfaced, Vec } from '../model/types';
 
 /**
@@ -15,7 +16,9 @@ import type { LevelElement, Room, Side, Surfaced, Vec } from '../model/types';
  *
  * All solid ground is fused with the room's walls into the outline of the
  * open space. Tiles, slopes and freehand shapes are then the same thing, a
- * list of straight edges, with no joins between pieces to trip on.
+ * list of straight edges, with no joins between pieces to trip on. Ground that
+ * breaks, crumbles or bounces is cut out of it and keeps its own edges, so it
+ * can go without the rest being worked out again (see pieces.ts).
  */
 
 /** A straight stretch of solid surface. `nx`, `ny` points away from it, into the open. */
@@ -26,6 +29,8 @@ export interface Edge {
   by: number;
   nx: number;
   ny: number;
+  /** The piece it is part of, if that is not plain ground. */
+  piece: Piece | null;
 }
 
 /** A thin platform: solid only to something landing on it. */
@@ -33,6 +38,7 @@ export interface Ledge {
   x0: number;
   x1: number;
   y: number;
+  piece: Piece | null;
 }
 
 /** Straight edges, found by where they are. */
@@ -55,7 +61,7 @@ export class EdgeGrid {
     });
   }
 
-  /** Edges near a box. The list is used again by the next call: this runs many times a frame. */
+  /** Edges near a box, except of pieces that are gone. The list is used again by the next call: this runs many times a frame. */
   near(x0: number, y0: number, x1: number, y1: number): readonly Edge[] {
     const { found, stamps } = this;
     found.length = 0;
@@ -67,6 +73,7 @@ export class EdgeGrid {
         if (stamps[i] === stamp) continue;
         stamps[i] = stamp;
         const e = this.edges[i]!;
+        if (e.piece?.gone) continue;
         if (Math.min(e.ax, e.bx) <= x1 && Math.max(e.ax, e.bx) >= x0 && Math.min(e.ay, e.by) <= y1 && Math.max(e.ay, e.by) >= y0) found.push(e);
       }
     });
@@ -87,8 +94,10 @@ export interface PlayWorld {
   /** The surfaces of kill floors, which are not solid: touching one is the end. */
   deadly: EdgeGrid;
   ledges: readonly Ledge[];
+  /** Pieces that are shaking, or gone. */
+  changed: Set<Piece>;
   /** The room's box. */
-  bounds: { x0: number; y0: number; x1: number; y1: number };
+  bounds: Box;
   /** Whether a point is in the open: in the room, and not in the ground or a kill floor. */
   isOpen(p: Vec): boolean;
   /** Whether there is climbable ground in it, and whether a point in the ground is made of it (and nothing drawn over it). */
@@ -107,15 +116,16 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
   const inside = rectAreas(combineRects(rects));
   const solids: Area[] = [];
   const kills: Area[] = [];
+  const loose: { piece: Piece; areas: readonly Area[]; box: Box }[] = [];
   const ledges: Ledge[] = [];
   // Climbable ground, and what is drawn in front of it.
-  const water: { current: Vec; area: Area; box: ReturnType<typeof boxOf> }[] = [];
-  const front: { climbable: boolean; area: Area; box: ReturnType<typeof boxOf> }[] = [];
+  const water: { current: Vec; area: Area; box: Box }[] = [];
+  const front: { climbable: boolean; area: Area; box: Box }[] = [];
   const over = (kind: GroundKind) => SURFACE_ORDER.indexOf(kind) - SURFACE_ORDER.indexOf('climbable');
   for (const e of elements) {
-    if (isPlatform(e)) ledges.push({ x0: e.x / tile, x1: (e.x + e.width) / tile, y: e.y / tile });
-    if (!isBlock(e) && !isShape(e)) continue;
     const kind = groundKind(e);
+    if (isPlatform(e)) ledges.push({ x0: e.x / tile, x1: (e.x + e.width) / tile, y: e.y / tile, piece: isPiece(kind) ? newPiece(e.id, kind) : null });
+    if (!isBlock(e) && !isShape(e)) continue;
     const areas = isBlock(e) ? rectAreas(e.rects) : [shapeRings(e)];
     if (kind === 'water') {
       const [x, y] = WAY[(e as Surfaced).flow ?? 'e'] ?? [0, 0];
@@ -123,22 +133,32 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
       water.push(...areas.map((area) => ({ current, area, box: boxOf(area[0]!) })));
       continue;
     }
-    (kind === 'kill' ? kills : solids).push(...areas);
+    if (isPiece(kind)) loose.push({ piece: newPiece(e.id, kind), areas, box: boxOf(areas.flatMap((a) => a[0]!)) });
+    else (kind === 'kill' ? kills : solids).push(...areas);
     if (over(kind) >= 0) front.push(...areas.map((area) => ({ climbable: kind === 'climbable', area, box: boxOf(area[0]!) })));
   }
 
-  const air = openSpace(inside, solids, kills);
+  // What is drawn in front counts: a piece takes the place of the ground behind it, and leaves a hole when it goes.
+  const killBoxes = kills.map((k) => boxOf(k[0]!));
+  const rank = (p: (typeof loose)[number]) => SURFACE_ORDER.indexOf(p.piece.kind);
+  const cut = loose.map((p) => {
+    const front = [...kills.filter((_, i) => meet(killBoxes[i]!, p.box)), ...loose.flatMap((q) => (rank(q) > rank(p) && meet(q.box, p.box) ? q.areas : []))];
+    return { ...p, areas: front.length > 0 || p.areas.length > 1 ? (subtractAreas(p.areas, front) ?? p.areas) : p.areas };
+  });
+  const air = openSpace(inside, solids, [...kills, ...loose.flatMap((p) => p.areas)]);
   const scale = (rings: Area): Vec[][] => rings.map((ring) => ring.map((p) => ({ x: p.x / tile, y: p.y / tile })));
   const open = air.areas.map(scale);
   const blocks = air.blocks.map(scale);
   const deadly = kills.map(scale);
+  const pieces = cut.flatMap(({ piece, areas }) => areas.map((a) => ({ piece, area: scale(a), box: boxOf(scale(a)[0]!) })));
   const xs = rects.flatMap((r) => [r.x / tile, (r.x + r.width) / tile]);
   const ys = rects.flatMap((r) => [r.y / tile, (r.y + r.height) / tile]);
   const boxes = deadly.map((rings) => boxOf(rings[0]!));
   return {
-    solid: new EdgeGrid([...open.flatMap((a) => edgesOf(a, true)), ...blocks.flatMap((a) => edgesOf(a, false))]),
+    solid: new EdgeGrid([...open.flatMap((a) => edgesOf(a, true)), ...blocks.flatMap((a) => edgesOf(a, false)), ...pieces.flatMap((p) => edgesOf(p.area, false, p.piece))]),
     deadly: new EdgeGrid(deadly.flatMap((a) => edgesOf(a, false))),
     ledges,
+    changed: new Set(),
     climbs: front.some((f) => f.climbable),
     isClimbable: ({ x, y }) => {
       const p = { x: x * tile, y: y * tile };
@@ -159,25 +179,26 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     isOpen: (p) =>
       open.some((a) => areaContains(a, p)) &&
       !blocks.some((a) => areaContains(a, p)) &&
-      !deadly.some((a, i) => p.x >= boxes[i]!.x0 && p.x <= boxes[i]!.x1 && p.y >= boxes[i]!.y0 && p.y <= boxes[i]!.y1 && areaContains(a, p)),
+      !deadly.some((a, i) => inBox(boxes[i]!, p) && areaContains(a, p)) &&
+      !pieces.some((q) => !q.piece.gone && inBox(q.box, p) && areaContains(q.area, p)),
   };
 }
 
 /**
- * The room less its solid ground. Where a kill floor overlaps ground it is
- * the kill floor that counts, as it is drawn in front. The library that cuts
+ * The room less its solid ground. Where something else overlaps that (`front`:
+ * kill floors and special pieces), it counts instead, as it is drawn in front. The library that cuts
  * areas gives up on some rare shapes: the ground is then left as separate
  * pieces (`blocks`), which works the same but has joins.
  */
-function openSpace(inside: Area[], solids: Area[], kills: Area[]): { areas: readonly Area[]; blocks: readonly Area[] } {
-  const ground = solids.length > 0 && kills.length > 0 ? (subtractAreas(solids, kills) ?? solids) : solids;
+function openSpace(inside: Area[], solids: Area[], front: Area[]): { areas: readonly Area[]; blocks: readonly Area[] } {
+  const ground = solids.length > 0 && front.length > 0 ? (subtractAreas(solids, front) ?? solids) : solids;
   const fused = subtractAreas(inside, ground);
   if (fused) return { areas: fused, blocks: [] };
   return { areas: subtractAreas(inside, []) ?? inside, blocks: ground };
 }
 
 /** The edges round an area, facing into it or away from it. */
-function edgesOf(rings: Area, into: boolean): Edge[] {
+function edgesOf(rings: Area, into: boolean, piece: Piece | null = null): Edge[] {
   return rings.flatMap((ring, k) => {
     // Clockwise on screen, the inside of a ring is on the right of each edge.
     const side = (twiceArea(ring) > 0 ? 1 : -1) * (k === 0 ? 1 : -1) * (into ? 1 : -1);
@@ -185,7 +206,7 @@ function edgesOf(rings: Area, into: boolean): Edge[] {
       const b = ring[(i + 1) % ring.length]!;
       const length = Math.hypot(b.x - a.x, b.y - a.y);
       if (length < 1e-7) return [];
-      return [{ ax: a.x, ay: a.y, bx: b.x, by: b.y, nx: (-(b.y - a.y) / length) * side, ny: ((b.x - a.x) / length) * side }];
+      return [{ ax: a.x, ay: a.y, bx: b.x, by: b.y, nx: (-(b.y - a.y) / length) * side, ny: ((b.x - a.x) / length) * side, piece }];
     });
   });
 }
@@ -193,9 +214,18 @@ function edgesOf(rings: Area, into: boolean): Edge[] {
 const STILL: Vec = { x: 0, y: 0 };
 const WAY: Record<Side, readonly [number, number]> = { e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1] };
 
-const inBox = (b: ReturnType<typeof boxOf>, p: Vec) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
 
-function boxOf(ring: readonly Vec[]): { x0: number; y0: number; x1: number; y1: number } {
+const isPiece = (kind: GroundKind): kind is PieceKind => kind === 'breakable' || kind === 'crumbling' || kind === 'bumper';
+const meet = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+const inBox = (b: Box, p: Vec) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
+
+function boxOf(ring: readonly Vec[]): Box {
   const out = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (const p of ring) {
     out.x0 = Math.min(out.x0, p.x);

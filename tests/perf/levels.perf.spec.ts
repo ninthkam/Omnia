@@ -812,3 +812,50 @@ test('swimming in a level with 4,000 pieces, half of them water, is smooth', asy
   expect(swam).toBeGreaterThan(3);
   check(r);
 });
+
+test('playing a level with 4,000 pieces, most of them breaking, crumbling or bouncing, is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const opened = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const kinds = ['breakable', 'crumbling', 'bumper', 'crumbling'];
+    const special = (e: any, i: number) => (e.type === 'platform' ? { ...e, surface: 'crumbling' } : { ...e, surface: kinds[i % 4] });
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: r.level.elements.map((e: any, i: number) => (i % 5 ? special(e, i) : e)) } } : r));
+    const character = { ...editor.doc.characters[0], weight: 2, breakHeight: 1, infiniteStamina: true, abilities: { ...editor.doc.characters[0].abilities, dash: { on: true, requirementId: null } } };
+    editor.replaceDocument({ ...editor.doc, characters: [character], play: { ...editor.doc.play, characterId: character.id }, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    const from = performance.now();
+    view.play.start();
+    const took = performance.now() - from;
+    // In the thick of it, not on the bare floor of the room.
+    const { session } = view.play;
+    session.place({ x: 200, y: 60 });
+    // Worst case: everything near it shakes and falls, a little at a time all through the run.
+    const { world } = session.setup;
+    for (const { piece } of world.solid.near(170, 40, 230, 80)) {
+      if (!piece || world.changed.has(piece)) continue;
+      piece.left = (world.changed.size % 60) / 20;
+      world.changed.add(piece);
+    }
+    return took;
+  });
+  // Once, as Play is pressed.
+  expect(opened).toBeLessThan(1000);
+  await startFrames(page);
+  let changed = 0;
+  for (let i = 0; i < 6; i++) {
+    const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(way);
+    await page.keyboard.press('x', { delay: 50 });
+    await page.keyboard.press('Space', { delay: 200 });
+    await page.waitForTimeout(250);
+    await page.keyboard.up(way);
+    changed = Math.max(changed, await page.evaluate(() => (window as any).__omnia.view.play.session.setup.world.changed.size));
+  }
+  const r = await stopFrames(page);
+  report(`4,000 pieces, special ground (opens in ${Math.round(opened)} ms)`, r);
+  expect(changed).toBeGreaterThan(50);
+  check(r);
+});

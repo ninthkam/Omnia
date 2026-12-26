@@ -1,4 +1,5 @@
-import type { Edge, PlayWorld } from './playWorld';
+import type { Piece } from './pieces';
+import type { Edge, Ledge, PlayWorld } from './playWorld';
 
 /**
  * The character's body and what it touches. It is an upright pill: a round
@@ -31,6 +32,8 @@ export interface Contact {
   depth: number;
   nx: number;
   ny: number;
+  /** The special ground it is, if it is any. */
+  piece: Piece | null;
 }
 
 /** The deepest place where a body at (x, y) is in the ground by more than `slack`, or null. */
@@ -44,7 +47,7 @@ export function deepest(world: PlayWorld, body: Body, x: number, y: number, slac
   return out;
 }
 
-const hit: Contact = { depth: 0, nx: 0, ny: 0 };
+const hit: Contact = { depth: 0, nx: 0, ny: 0, piece: null };
 
 /**
  * Where an edge meets a pill whose middle line runs from (x, top) down to
@@ -52,6 +55,7 @@ const hit: Contact = { depth: 0, nx: 0, ny: 0 };
  * the next call.
  */
 function touch(e: Edge, x: number, top: number, foot: number, r: number): Contact | null {
+  hit.piece = e.piece;
   const [dx, dy] = [e.bx - e.ax, e.by - e.ay];
   // The middle line crosses the edge: out by the shortest way along the edge's normal.
   if (dx !== 0) {
@@ -94,10 +98,11 @@ export interface Footing {
   nx: number;
   ny: number;
   ledge: boolean;
+  piece: Piece | null;
 }
 
 /** How far to the side of a thin platform's end the feet still hold, as a share of the body's radius. */
-export const TOES = 0.6;
+const TOES = 0.6;
 
 /** The first ground met by lowering the body from (x, y), up to `reach` down. Thin platforms count when `ledges` is set. */
 export function footing(world: PlayWorld, body: Body, x: number, y: number, reach: number, ledges: boolean): Footing | null {
@@ -106,6 +111,7 @@ export function footing(world: PlayWorld, body: Body, x: number, y: number, reac
   let drop = Infinity;
   let [nx, ny] = [0, -1];
   let ledge = false;
+  let piece: Piece | null = null;
   for (const e of world.solid.near(x - r, cy, x + r, y + reach)) {
     if (e.ny < 0) {
       // On to the edge itself: the round foot meets it where its normal points.
@@ -114,7 +120,7 @@ export function footing(world: PlayWorld, body: Body, x: number, y: number, reac
       const t = (px - e.ax) / dx;
       if (t >= 0 && t <= 1) {
         const d = e.ay + (e.by - e.ay) * t - (cy - e.ny * r);
-        if (d < drop && d > -r) [drop, nx, ny, ledge] = [d, e.nx, e.ny, false];
+        if (d < drop && d > -r) [drop, nx, ny, ledge, piece] = [d, e.nx, e.ny, false, e.piece];
       }
     }
     // On to one of its corners.
@@ -125,17 +131,28 @@ export function footing(world: PlayWorld, body: Body, x: number, y: number, reac
       const d = vy - up - cy;
       if (d < drop && d > -r) {
         const [cnx, cny] = [off / r, -up / r];
-        if (cnx * e.nx + cny * e.ny >= 0) [drop, nx, ny, ledge] = [d, cnx, cny, false];
+        if (cnx * e.nx + cny * e.ny >= 0) [drop, nx, ny, ledge, piece] = [d, cnx, cny, false, e.piece];
       }
     }
   }
   if (ledges) {
     for (const l of world.ledges) {
+      if (l.piece?.gone) continue;
       const d = l.y - y;
-      if (d < drop && d > -0.03 && x > l.x0 - r * TOES && x < l.x1 + r * TOES) [drop, nx, ny, ledge] = [d, 0, -1, true];
+      if (d < drop && d > -0.03 && x > l.x0 - r * TOES && x < l.x1 + r * TOES) [drop, nx, ny, ledge, piece] = [d, 0, -1, true, l.piece];
     }
   }
-  return drop <= reach ? { drop, nx, ny, ledge } : null;
+  return drop <= reach ? { drop, nx, ny, ledge, piece } : null;
+}
+
+/** The first thin platform that catches feet on their way down from one height to another. */
+export function catching(world: PlayWorld, body: Body, x: number, from: number, to: number): Ledge | null {
+  let first: Ledge | null = null;
+  for (const l of world.ledges) {
+    if (l.piece?.gone || from > l.y + 1e-6 || to < l.y || x <= l.x0 - body.radius * TOES || x >= l.x1 + body.radius * TOES) continue;
+    if (first === null || l.y < first.y) first = l;
+  }
+  return first;
 }
 
 /** Whether ground too steep to stand on holds a body from both sides, as at the bottom of a V, or between a slope and a wall. */

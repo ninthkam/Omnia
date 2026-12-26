@@ -1220,6 +1220,46 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-5a',
+    title: "What's new: ground that breaks, crumbles and bounces",
+    slides: [
+      {
+        title: 'Break through',
+        body: [
+          'Breakable ground, drawn in v2, now breaks while you play. There are two ways:',
+          '- Dash into it. Switch on Dash in the character panel ({view.character}), then press [X] or [J].',
+          '- Land on it after a long fall: 6 tiles to start with. Break height in the panel changes that.',
+          '- The whole piece goes at once. Drawn over solid ground, it leaves a hole there.',
+          '- Under water a swim dash breaks it too.',
+        ],
+        image: '/whats-new/v3-step-5a/break.png',
+        imageAlt: 'The character dashing through a cracked wall, which bursts into small bits',
+      },
+      {
+        title: 'Crumbling ground',
+        body: [
+          'Crumbling ground and platforms shake when they are stood on, and fall away after half a second.',
+          '- They fall even if the character has already jumped off.',
+          '- [R] puts everything back, and so does dying or clicking somewhere else.',
+          '- Nothing you do while playing changes your world.',
+        ],
+        image: '/whats-new/v3-step-5a/crumble.png',
+        imageAlt: 'The character running over a row of crumbling platforms, some of them already falling to bits',
+      },
+      {
+        title: 'Bumpers and Weight',
+        body: [
+          'Bumpers throw the character off, straight away from their surface. A flat one throws about 6 tiles high.',
+          '- They give back the double jump and the dash, as landing does.',
+          '- Weight is new in the character panel. A heavier character bounces lower, makes crumbling ground fall sooner and floats less.',
+          '- Jumping and falling stay the same at any weight.',
+        ],
+        image: '/whats-new/v3-step-5a/bumper.png',
+        imageAlt: 'The character high above a pink bumper, beside the Weight and Break height settings',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

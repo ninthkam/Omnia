@@ -522,6 +522,22 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | The swim dash goes the way that is held, to the nearest of eight directions, or straight ahead. It needs Swim, not Dash, has no limit but a short rest between two, and goes its full length whatever the current | Claude Code, v3 step 4b |
 | 2026-12-26 | A swim dash that breaks the surface leaps on the way it was going. Leap height is measured above the water, for a dash straight up. **Adds to the design**, which has the leap but no setting for it | Claude Code, v3 step 4b |
 | 2026-12-26 | With Water breath the bar stays in its own colour under water and fills up as on the ground; climbing there still tires. It also works for a character who cannot swim | Claude Code, v3 step 4b |
+| 2026-12-26 | Breakable ground breaks when the character dashes into it or lands on it after a long fall, so breakable walls need Dash and breakable floors need height. The height is one setting | User (answered Claude Code question, v3 step 5) |
+| 2026-12-26 | Wired things wait. Without a wire movers and rolling objects run all the time and trap doors open under the feet; with one they wait for the trigger. A lever switches on and off, a plate works while something stands on it, an area works once. Wired doors stay shut and wired items hidden until then | User (answered Claude Code question, v3 step 5) |
+| 2026-12-26 | Respawning puts the whole level back as it was, except that a save point moves the respawn spot and keeps what was done up to then. Stop and Play always starts afresh | User (answered Claude Code question, v3 step 5) |
+| 2026-12-26 | Levers are pulled with a new Use button (E, or Y on a gamepad), as the character has no attack; the same button can serve talking and shops later | User (answered Claude Code question, v3 step 5) |
+| 2026-12-26 | Step 5 is built in four parts, each with its own review: 5a special ground and Weight, 5b moving things, 5c triggers and wires, 5d items and doors | User (approved plan, v3 step 5) |
+| 2026-12-26 | A dash, or landing after a fall of 6 tiles (a setting), breaks a whole breakable piece. Crumbling ground falls half a second after it is stood on. A flat bumper throws about 6 tiles high. A heavier character bounces lower, crumbles floors sooner and floats less | User (approved plan, v3 step 5) |
+| 2026-12-26 | Special ground is cut out of the fused ground and keeps its own edges, so a piece can go at once without the level being worked out again. Movement over the joins is the same as over plain ground | Claude Code, v3 step 5a |
+| 2026-12-26 | A piece drawn over other ground takes its place: when it breaks or falls it leaves a hole there, both to walk through and on screen. This follows the rule that what is drawn in front counts | Claude Code, v3 step 5a |
+| 2026-12-26 | A dash breaks what it runs into and goes on through it, on the ground, in the air and under water (swim dash). A dash along the top of breakable ground, or up a ramp of it, breaks nothing. Beside a breakable wall in the air it dashes into it, not away as from other walls | Claude Code, v3 step 5a |
+| 2026-12-26 | Falling through a floor takes the force out of the fall: half the speed is left, it does no harm, and the next floor needs a new fall of the break height. One long drop does not smash every floor below it | Claude Code, v3 step 5a |
+| 2026-12-26 | Crumbling ground only starts when it is stood on, not when touched from the side or below. It then falls even if the character has left, and stays gone until respawning | Claude Code, v3 step 5a |
+| 2026-12-26 | A bumper throws straight away from its surface at a set speed however fast it was hit, keeps the speed along it, and gives back the double jump and dash. It does no fall damage. Holding jump makes no difference | Claude Code, v3 step 5a |
+| 2026-12-26 | Weight runs from 0.25 to 4 times ordinary. Bounce height and crumbling time are divided by it. Each extra weight takes 2 tiles a second off floating, and a character who cannot swim sinks faster | Claude Code, v3 step 5a |
+| 2026-12-26 | A click while playing also puts the level back, as it starts a new go from there | Claude Code, v3 step 5a |
+| 2026-12-26 | Save format 21: characters gain a weight (1) and a break height (6 tiles) | Claude Code, v3 step 5a |
+| 2026-12-26 | The character panel has a new Weight section with both settings | Claude Code, v3 step 5a |
 
 ## Open questions
 

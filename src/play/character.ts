@@ -1,5 +1,6 @@
-import { canStand, deepest, footing, touchesDeadly, TOES, walls, wedged, type Body, type Contact } from './body';
+import { canStand, catching, deepest, footing, touchesDeadly, walls, wedged, type Body, type Contact } from './body';
 import { climb, grab } from './climb';
+import { smash, tread, type Piece } from './pieces';
 import type { PlayWorld } from './playWorld';
 import { harmOf, jumpNumbers, type Moves } from './profile';
 import { atSurface, burst, currentOn, headUnder, inDeep, leapSpeed, startBurst, swim } from './swim';
@@ -157,6 +158,13 @@ const GRIP = 110;
 export const DASH_SPEED = 34;
 export const DASH_WAIT = 0.15;
 
+/** How high a flat bumper throws a character of ordinary weight. */
+const BUMP = 6;
+/** The share of its speed it keeps as it falls through ground it breaks. */
+const BREAK_KEEP = 0.5;
+/** A fall may be this much short of the break height, as a place on a ledge is never exact. */
+const BREAK_SLACK = 0.05;
+
 /** Once the bar is empty it tires until this share of it is back. */
 export const RESTED = 0.2;
 
@@ -198,7 +206,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   // A current carries along whoever cannot swim, and lifts them when it is strong enough.
   const current = c.wet ? currentOn(c, world, body) : null;
   const drift = wades && current ? current : null;
-  const sink = SINK + (drift?.y ?? 0);
+  const sink = SINK * Math.sqrt(profile.weight) + (drift?.y ?? 0);
   if (drift && sink < 0) c.grounded = false;
   const asked = move * (runs ? profile.runSpeed : profile.walkSpeed) * (wades ? WADE : 1);
   const target = asked + (drift?.x ?? 0);
@@ -226,8 +234,8 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   if (move !== 0 && c.lock <= 0 && c.dash === 0 && c.hold === 0) c.facing = move > 0 ? 1 : -1;
 
   if (dashPressed && profile.canDash && !c.wet && !c.ledge && c.dash === 0 && c.dashWait <= 0 && !(c.dashed && !c.grounded)) {
-    // From a wall it goes away from it.
-    if (c.hold !== 0 || (!c.grounded && (c.facing === 1 ? beside.right : beside.left))) c.facing = c.facing === 1 ? -1 : 1;
+    // From a wall it goes away from it, unless it can break through.
+    if (c.hold !== 0 || (!c.grounded && (c.facing === 1 ? beside.right : beside.left) && !breaksAhead(c, world, body))) c.facing = c.facing === 1 ? -1 : 1;
     c.dashDir = c.facing;
     c.dashFrom = Math.max(0, along(c) * c.dashDir);
     c.dash = dashTicks;
@@ -327,7 +335,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     else pull = Math.min(pull, (sink - c.vy) / TICK);
   }
 
-  const top = Math.max(MAX_SPEED, Math.hypot(profile.runSpeed, jumpSpeed, profile.canDoubleJump ? secondSpeed : 0) * 1.25, profile.canSwimDash ? Math.sqrt(2 * gravity * (profile.leapHeight + body.height)) : 0, c.dash > 0 ? dashSpeed : 0);
+  const top = Math.max(MAX_SPEED, Math.hypot(profile.runSpeed, jumpSpeed, profile.canDoubleJump ? secondSpeed : 0) * 1.25, Math.hypot(profile.runSpeed, bumpSpeed(profile)), profile.canSwimDash ? Math.sqrt(2 * gravity * (profile.leapHeight + body.height)) : 0, c.dash > 0 ? dashSpeed : 0);
   const speed = Math.hypot(c.vx, c.vy) + pull * TICK;
   const n = Math.max(1, Math.ceil((speed * TICK) / (body.radius * STRIDE)));
   for (let i = 0; i < n; i++) {
@@ -336,6 +344,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     if (c.health <= 1e-9 || touchesDeadly(world, body, c.x, c.y)) return 'dead';
   }
 
+  // A bumper may have ended it on the way.
   if (c.dash > 0) {
     const blocked = along(c) * c.dashDir < dashSpeed * DASH_STOP;
     if (--c.dash === 0 || blocked) endDash(c, blocked ? null : target);
@@ -366,6 +375,9 @@ function breathe(c: Character, p: Moves, doing: 'run' | 'climb' | 'hold' | 'rest
 
 /** How far the stick must lean towards a wall to hold on to it. */
 const HOLD = 0.3;
+/** How squarely a dash must hit something to break it, and how near a wall counts as in front. */
+const CHARGE = 0.3;
+const AHEAD = 0.06;
 /** Coming back to the same height on a wall need not be exact. */
 const KICK_SLACK = 0.02;
 /** A dash ends when something takes away all but this share of its speed. */
@@ -452,6 +464,7 @@ function walk(c: Character, target: number, p: Moves): void {
 
 function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Body, p: Moves, gravity: number, dt: number): void {
   const [x0, y0] = [c.x, c.y];
+  let bump: { nx: number; ny: number } | null = null;
   const along = c.vx * -c.ny + c.vy * c.nx;
   c.x += c.vx * dt;
   c.y += c.vy * dt;
@@ -461,6 +474,11 @@ function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Bod
   for (let i = 0; i < 10; i++) {
     const hit = deepest(world, body, c.x, c.y, SLACK);
     if (!hit) break;
+    if (charges(c, hit)) {
+      smash(world, hit.piece!);
+      continue;
+    }
+    if (hit.piece?.kind === 'bumper' && c.vx * hit.nx + c.vy * hit.ny < -1e-6) bump = { nx: hit.nx, ny: hit.ny };
     // Ground lifts the feet straight up, so standing on a slope never creeps. Anything else is a wall.
     if (canStand(hit.ny)) c.y -= hit.depth / -hit.ny;
     else {
@@ -474,6 +492,7 @@ function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Bod
     [c.x, c.y] = [x0, y0];
     stopped = true;
   }
+  if (bump) return bounce(c, bump.nx, bump.ny, p);
 
   const ground = footing(world, body, c.x, c.y - SKIN, far * 2.5 + SKIN * 4, !input.down);
   if (!ground || !canStand(ground.ny)) {
@@ -489,6 +508,8 @@ function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Bod
   }
   c.y += fall;
   if (!clear(world, body, c)) c.y -= fall;
+  if (ground.piece?.kind === 'bumper') return bounce(c, ground.nx, ground.ny, p);
+  tread(world, ground.piece, p.weight);
   [c.nx, c.ny] = [ground.nx, ground.ny];
   const v = stopped ? 0 : along;
   c.vx = v * -c.ny;
@@ -518,15 +539,14 @@ function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, 
 
   // Thin platforms catch the feet on their way down.
   if (c.y > y0 && !input.down) {
-    let ledge: number | null = null;
-    for (const l of world.ledges) {
-      if (y0 > l.y + 1e-6 || c.y < l.y || c.x <= l.x0 - body.radius * TOES || c.x >= l.x1 + body.radius * TOES) continue;
-      if (ledge === null || l.y < ledge) ledge = l.y;
-    }
-    if (ledge !== null) {
+    const ledge = catching(world, body, c.x, y0, c.y);
+    if (ledge) {
       const y = c.y;
-      c.y = ledge;
-      if (clear(world, body, c)) return land(c, 0, -1, p);
+      c.y = ledge.y;
+      if (clear(world, body, c)) {
+        if (!breaks(c, ledge.piece, 0, -1, p)) return land(c, 0, -1, p, world, ledge.piece);
+        fallThrough(c, world, ledge.piece!);
+      }
       c.y = y;
     }
   }
@@ -534,15 +554,23 @@ function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, 
   for (let i = 0; i < 10; i++) {
     const hit = deepest(world, body, c.x, c.y, SLACK);
     if (!hit) break;
+    if (charges(c, hit)) {
+      smash(world, hit.piece!);
+      continue;
+    }
+    const into = c.vx * hit.nx + c.vy * hit.ny;
+    if (into < 0 && canStand(hit.ny) && breaks(c, hit.piece, hit.nx, hit.ny, p)) {
+      fallThrough(c, world, hit.piece!);
+      continue;
+    }
     c.x += hit.nx * hit.depth;
     c.y += hit.ny * hit.depth;
-    const into = c.vx * hit.nx + c.vy * hit.ny;
     if (into < 0) {
-      if (canStand(hit.ny)) {
+      if (hit.piece?.kind === 'bumper') bounce(c, hit.nx, hit.ny, p);
+      else if (canStand(hit.ny)) {
         if (!clear(world, body, c)) continue;
-        return land(c, hit.nx, hit.ny, p);
-      }
-      stop(c, hit, into);
+        return land(c, hit.nx, hit.ny, p, world, hit.piece);
+      } else stop(c, hit, into);
     }
   }
   if (!clear(world, body, c)) {
@@ -550,7 +578,7 @@ function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, 
     c.vx = c.vy = 0;
   }
   // Held from both sides it cannot fall any further, and may jump out.
-  if (c.vy >= 0 && c.y - y0 < SKIN && wedged(world, body, c.x, c.y + SKIN)) land(c, 0, -1, p);
+  if (c.vy >= 0 && c.y - y0 < SKIN && wedged(world, body, c.x, c.y + SKIN)) land(c, 0, -1, p, world, null);
 }
 
 /** Takes away the speed going into a surface, and keeps the speed along it. */
@@ -559,10 +587,55 @@ function stop(c: Character, hit: Contact, into: number): void {
   c.vy -= into * hit.ny;
 }
 
-function land(c: Character, nx: number, ny: number, p: Moves): void {
-  // A fall hurts by its height, and less on ground that runs along with it: a runner glides on to a slope.
+/** How hard a landing is, as the height of a straight fall. It is softer on ground that runs along with it: a runner glides on to a slope. */
+function impact(c: Character, nx: number, ny: number): number {
   const into = c.vy > 1e-6 ? Math.min(1, Math.abs(c.vx * nx + c.vy * ny) / c.vy) : 1;
-  c.health = Math.max(0, c.health - harmOf((c.y - c.peak) * into * into, p.fall));
+  return (c.y - c.peak) * into * into;
+}
+
+/** Whether landing on a piece breaks it. */
+const breaks = (c: Character, piece: Piece | null, nx: number, ny: number, p: Moves) => piece?.kind === 'breakable' && impact(c, nx, ny) >= p.breakHeight - BREAK_SLACK;
+
+/** Falls on through ground it breaks. That takes the force out of the fall, so it does no harm and the next one starts here. */
+function fallThrough(c: Character, world: PlayWorld, piece: Piece): void {
+  smash(world, piece);
+  c.vy *= BREAK_KEEP;
+  c.peak = c.y;
+}
+
+/** Whether it dashes into something it can break. */
+export function charges(c: Character, hit: Contact): boolean {
+  if (hit.piece?.kind !== 'breakable') return false;
+  if (c.dash > 0) return !canStand(hit.ny) && hit.nx * c.dashDir < -CHARGE;
+  return c.burst > 0 && hit.nx * c.burstX + hit.ny * c.burstY < -CHARGE;
+}
+
+/** Whether there is a breakable wall right in front of it. */
+function breaksAhead(c: Character, world: PlayWorld, body: Body): boolean {
+  return deepest(world, body, c.x + c.facing * AHEAD, c.y, SLACK)?.piece?.kind === 'breakable';
+}
+
+/** How fast a bumper throws it. */
+const bumpSpeed = (p: Moves) => Math.sqrt((2 * jumpNumbers(p).gravity * BUMP) / p.weight);
+
+/** Thrown off a bumper, straight away from its surface. The speed along it is kept, and it gives back what landing does. */
+export function bounce(c: Character, nx: number, ny: number, p: Moves): void {
+  const more = bumpSpeed(p) - (c.vx * nx + c.vy * ny);
+  leave(c, c.vy + more * ny);
+  c.vx += more * nx;
+  // It goes this high however briefly jump is pressed.
+  c.rising = c.doubled = c.dashed = false;
+  c.lastWall = c.kickSide = 0;
+  c.wallTime = 0;
+  c.lock = Math.abs(nx) > 0.5 ? KICK_LOCK : 0;
+  if (c.dash > 0) c.dashWait = DASH_WAIT;
+  c.dash = c.burst = 0;
+  c.peak = c.y;
+}
+
+function land(c: Character, nx: number, ny: number, p: Moves, world: PlayWorld, piece: Piece | null): void {
+  c.health = Math.max(0, c.health - harmOf(impact(c, nx, ny), p.fall));
+  tread(world, piece, p.weight);
   const [tx, ty] = [-ny, nx];
   const v = c.vx * tx + c.vy * ty * LANDING;
   [c.nx, c.ny] = [nx, ny];

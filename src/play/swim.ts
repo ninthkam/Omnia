@@ -1,7 +1,8 @@
-import { canStand, deepest, TOES, type Body } from './body';
-import { DASH_SPEED, DASH_WAIT, TICK, type Character, type Controls } from './character';
+import { canStand, catching, deepest, type Body } from './body';
+import { bounce, charges, DASH_SPEED, DASH_WAIT, TICK, type Character, type Controls } from './character';
 import type { Vec } from '../model/types';
 import type { PlayWorld } from './playWorld';
+import { smash } from './pieces';
 import type { Moves } from './profile';
 
 /**
@@ -100,7 +101,7 @@ export function swim(c: Character, input: Controls, strokes: boolean, world: Pla
 
   const speed = Math.hypot(c.vx, c.vy);
   const n = Math.max(1, Math.ceil((speed * dt) / (body.radius * STRIDE)));
-  for (let i = 0; i < n; i++) move(c, input, world, body, dt / n);
+  for (let i = 0; i < n; i++) move(c, input, world, body, p, dt / n);
   // It treads water when it is still.
   c.stride += (speed + 1.2) * dt * 0.6;
 }
@@ -127,9 +128,11 @@ export function burst(c: Character, input: Controls, world: PlayWorld, body: Bod
   c.vx = c.burstX * speed;
   c.vy = c.burstY * speed;
   const n = Math.max(1, Math.ceil((speed * TICK) / (body.radius * STRIDE)));
-  for (let i = 0; i < n; i++) move(c, input, world, body, TICK / n);
+  for (let i = 0; i < n && c.burst > 0; i++) move(c, input, world, body, p, TICK / n);
   const on = c.vx * c.burstX + c.vy * c.burstY;
   c.stride += Math.max(0, on) * TICK * 0.6;
+  // A bumper throws it, and that is the end of it.
+  if (c.burst === 0) return;
   if (--c.burst > 0 && on > speed * 0.3) return;
   c.burst = 0;
   c.dashWait = DASH_WAIT;
@@ -145,25 +148,27 @@ export function leapSpeed(c: Character, world: PlayWorld, body: Body, p: Moves, 
   return Math.sqrt(2 * gravity * (p.leapHeight + (top === null ? 0 : c.y - top)));
 }
 
-function move(c: Character, input: Controls, world: PlayWorld, body: Body, dt: number): void {
+function move(c: Character, input: Controls, world: PlayWorld, body: Body, p: Moves, dt: number): void {
   const [x0, y0] = [c.x, c.y];
   c.x += c.vx * dt;
   c.y += c.vy * dt;
   // Thin platforms hold it from above here too.
   if (c.y > y0 && !input.down && input.tilt >= 0) {
-    for (const l of world.ledges) {
-      if (y0 > l.y + 1e-6 || c.y < l.y || c.x <= l.x0 - body.radius * TOES || c.x >= l.x1 + body.radius * TOES) continue;
-      c.y = l.y;
-      c.vy = 0;
-    }
+    const ledge = catching(world, body, c.x, y0, c.y);
+    if (ledge) [c.y, c.vy] = [ledge.y, 0];
   }
   for (let i = 0; i < 10; i++) {
     const hit = deepest(world, body, c.x, c.y, 1e-4);
     if (!hit) break;
+    if (charges(c, hit)) {
+      smash(world, hit.piece!);
+      continue;
+    }
     c.x += hit.nx * hit.depth;
     c.y += hit.ny * hit.depth;
     const into = c.vx * hit.nx + c.vy * hit.ny;
-    if (into < 0) {
+    if (into < 0 && hit.piece?.kind === 'bumper') bounce(c, hit.nx, hit.ny, p);
+    else if (into < 0) {
       c.vx -= into * hit.nx;
       c.vy -= into * hit.ny;
     }
