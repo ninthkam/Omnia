@@ -3,7 +3,7 @@ import { bodyOf, type Body } from './body';
 import { characterAt, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from './character';
 import { aim, type CameraZone } from './playCamera';
 import type { PlayWorld } from './playWorld';
-import type { CharacterProfile } from './profile';
+import type { Moves } from './profile';
 import { nearestFit } from './spawn';
 
 /**
@@ -22,7 +22,8 @@ const CAMERA_EASE = 9;
 
 export interface PlaySetup {
   world: PlayWorld;
-  profile: CharacterProfile;
+  /** How the character moves at the start; `setMoves` changes it later. */
+  moves: Moves;
   /** The character's height. */
   height: number;
   /** One camera view. */
@@ -40,11 +41,15 @@ export interface PlayFrame {
   character: Character;
   /** What the camera shows. */
   view: Rect;
-  /** Where the character last met a kill floor, and how long ago (seconds), for a moment afterwards. */
+  /** Where the character last died, and how long ago (seconds), for a moment afterwards. */
   death: (Vec & { age: number }) | null;
+  /** The character's health while falls can hurt, and what it was before the last hit, for a moment afterwards. */
+  health: { now: number; before: number; age: number } | null;
 }
 
 const DEATH_SHOWN = 0.45;
+/** How long the bar shows what a hit took. */
+export const HURT_SHOWN = 0.7;
 
 export class PlaySession {
   readonly body: Body;
@@ -61,15 +66,28 @@ export class PlaySession {
   /** The time the level has been played up to; null until it starts, and after a pause. */
   private clock: number | null = null;
   private ahead = 0;
+  private moves: Moves;
+  private hurt: { before: number; tick: number } | null = null;
   private death: { x: number; y: number; tick: number } | null = null;
 
   constructor(readonly setup: PlaySetup) {
     this.body = bodyOf(setup.height);
+    this.moves = setup.moves;
     this.spawn = { ...setup.start };
     this.character = characterAt(this.spawn.x, this.spawn.y);
     this.was = { ...this.spawn };
     this.camera = this.target();
     this.cameraWas = this.camera;
+  }
+
+  /** The character's profile or abilities changed, in the middle of a run. */
+  setMoves(moves: Moves): void {
+    // Without fall damage there is no health to lose, so it is whole again when that is switched back on.
+    if (!moves.fall) {
+      this.character.health = 1;
+      this.hurt = null;
+    }
+    this.moves = moves;
   }
 
   /** The player's controls changed. */
@@ -106,12 +124,15 @@ export class PlaySession {
   }
 
   private tick(): void {
-    const { world, profile } = this.setup;
+    const { world } = this.setup;
     const c = this.character;
     this.was = { x: c.x, y: c.y };
     this.cameraWas = this.camera;
     this.ticks++;
-    if (stepCharacter(c, this.controls, world, this.body, profile) === 'dead') {
+    const { health } = c;
+    const outcome = stepCharacter(c, this.controls, world, this.body, this.moves);
+    if (c.health < health) this.hurt = { before: health, tick: this.ticks };
+    if (outcome === 'dead') {
       this.deaths++;
       this.death = { x: c.x, y: c.y, tick: this.ticks };
       this.respawn();
@@ -128,6 +149,7 @@ export class PlaySession {
     // A button still held does not make it jump as it appears.
     this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld };
     this.was = { ...this.spawn };
+    this.hurt = null;
     this.camera = this.target();
     this.cameraWas = this.camera;
   }
@@ -153,6 +175,7 @@ export class PlaySession {
     const { width, height } = this.setup.screen;
     const c = this.character;
     const mix = (a: number, b: number) => a + (b - a) * Math.min(1, this.ahead);
+    const hurtAge = this.hurt ? (this.ticks - this.hurt.tick) * TICK : Infinity;
     const age = this.death ? (this.ticks - this.death.tick) * TICK : Infinity;
     return {
       x: mix(this.was.x, c.x),
@@ -160,6 +183,7 @@ export class PlaySession {
       character: c,
       view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
       death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
+      health: this.moves.fall ? { now: c.health, before: hurtAge < HURT_SHOWN ? this.hurt!.before : c.health, age: hurtAge } : null,
     };
   }
 }

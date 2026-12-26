@@ -1024,6 +1024,44 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-2',
+    title: "What's new: make the character yours",
+    slides: [
+      {
+        title: 'The character panel',
+        body: [
+          'Press {view.character} in a level, or while playing it, for the test character\'s settings: speed, jump height and distance, acceleration and friction.',
+          '- While you play, dragging a slider changes the character under you. Letting go saves it.',
+          '- {edit.undo} takes a change back. While playing it only undoes the character, never your level.',
+          '- Copy a profile to keep several characters in one world, and pick the one to play with.',
+        ],
+        image: '/whats-new/v3-step-2/panel.png',
+        imageAlt: 'A level being played, with the character panel open beside it',
+      },
+      {
+        title: 'Test with what the player has',
+        body: [
+          'Switch Run or Jump off, or link them to an ability of your world.',
+          '- Untick an ability under Player has, and every move linked to it stops working. That is the room as a player without it would find it.',
+          '- More moves come in the next steps: wall slide and jump, climbing, double jump, dash and glide, then swimming.',
+        ],
+        image: '/whats-new/v3-step-2/abilities.png',
+        imageAlt: 'The Abilities and Player has lists, with Jump linked to an ability the player does not have',
+      },
+      {
+        title: 'Falls that hurt',
+        body: [
+          'Turn on Fall damage and a health bar appears while you play.',
+          '- Falls up to the safe height do nothing, and one of the deadly height takes everything. In between, the harm grows evenly.',
+          '- Landing on a slope that runs your way hurts less.',
+          '- With no health left you respawn with a full bar.',
+        ],
+        image: '/whats-new/v3-step-2/fall.png',
+        imageAlt: 'The character just after a long fall, with part of the health bar gone',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

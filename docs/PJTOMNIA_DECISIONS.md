@@ -457,6 +457,22 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | Play pauses when Omnia loses the keyboard or its tab is hidden, so a held key cannot get stuck. A key or a click carries on | Claude Code, v3 step 1 |
 | 2026-12-26 | What's New now lists v2 and v3 steps together | Claude Code, v3 step 1 |
 | 2026-12-26 | Fix to v2: ground whose first edge was a curve was filled up to a straight line across it, which hid its outline there and showed ground where there was none. It is now filled exactly to the curve, so the character's feet match what is drawn | Claude Code, v3 step 1 |
+| 2026-12-26 | Changing the character's settings while playing saves them at once, as one undoable step per change. Playing still never touches rooms or levels | User (answered Claude Code question, v3 step 2) |
+| 2026-12-26 | Fall damage uses a health bar: a fall takes away health according to its height, and an empty bar respawns the character. This settles that the character has health before combat is decided | User (answered Claude Code question, v3 step 2) |
+| 2026-12-26 | Double jump, dash and glide arrive in step 3 with wall slide, wall jump and climbing, so all moves in the air are tuned together; step 3 may be split in two | User (answered Claude Code question, v3 step 2) |
+| 2026-12-26 | The panel has a Player has list of the world's abilities to tick. Unticking one switches off the moves linked to it, so a later room can be tested as the player would reach it; from step 5, picking the ability up in a level switches it on too | User (answered Claude Code question, v3 step 2) |
+| 2026-12-26 | The character panel shows only settings that already work: movement, Run and Jump, and falls. Stamina and the air and wall moves arrive with step 3, and buoyancy, weight and swimming with step 4. **Departs from the design**, which lists them all for this panel, so that no slider does nothing | Claude Code, v3 step 2 |
+| 2026-12-26 | Save format 16: a world holds its character profiles, which one is in use, and which abilities the player lacks. Older worlds get one profile, Default, with the numbers of step 1. Lacking is what is stored, so a new ability counts as had until it is unticked | Claude Code, v3 step 2 |
+| 2026-12-26 | The character's height stays one setting for the whole world and is not part of a profile, because the player figure drawn in levels uses it too | Claude Code, v3 step 2 |
+| 2026-12-26 | Slider ranges: walk 1 to 20 and run 1 to 30 tiles a second, jump height 0.5 to 16 and distance 2 to 40 tiles, acceleration 5 to 300, friction 0 to 300, safe fall 0 to 60, deadly fall 1 to 100. A jump is as high and as far as it is set over the whole range | Claude Code, v3 step 2 |
+| 2026-12-26 | Changing the run speed keeps the jump's height and distance, so a faster runner has quicker, heavier jumps. Reset numbers leaves the ability switches and links alone | Claude Code, v3 step 2 |
+| 2026-12-26 | Fall damage is measured in tiles from the highest point to the landing, not by speed: up to 8 is safe, 20 is deadly, and it grows evenly between. It is off to start with, and health comes back only by respawning | Claude Code, v3 step 2 |
+| 2026-12-26 | A landing on a slope that runs along with the path hurts less, as in N++, by how squarely the character meets the ground | Claude Code, v3 step 2 |
+| 2026-12-26 | Undo and redo while playing only go over changes made to the character since Play was pressed, so they can never change the level being played. Any other change to the world still stops play | Claude Code, v3 step 2 |
+| 2026-12-26 | K shows and hides the character panel, in a level (in place of the inspector) and while playing. The two are remembered separately, so playing leaves the editor as it was | Claude Code, v3 step 2 |
+| 2026-12-26 | After a slider, switch or list the keys go back to the character. While typing in a box the character lets go of its controls, until Enter | Claude Code, v3 step 2 |
+| 2026-12-26 | Deleting a key or ability of the world removes its links to moves. A move can be linked to a key as well as an ability, and that key is then listed under Player has | Claude Code, v3 step 2 |
+| 2026-12-26 | Examples of abilities in the app, its pictures and its tests use generic names (Dash, Wall Climb, Jump Boots), never names from other games, so they are clear to everyone | User (v3 step 2 review) |
 
 ## Open questions
 

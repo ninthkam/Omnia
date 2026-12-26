@@ -1,11 +1,16 @@
 import { PLAY_HINTS } from '../input/playControls';
+import type { PrefsStore } from '../editor/prefs';
+import { DEFAULT_KEYMAP, shortcutLabel } from '../input/keymap';
+import { IS_MAC } from '../input/platform';
 import type { CanvasView } from '../view/canvasView';
+import { CharacterToggle } from './CharacterPanel';
 import { useSubscribe } from './useSubscribe';
 
-/** Over a level while it is played: which one, the controls, and Stop. */
-export function PlayBar(props: { view: CanvasView }) {
+/** Over a level while it is played: which one, the controls, the character's settings, and Stop. */
+export function PlayBar(props: { view: CanvasView; prefs: PrefsStore }) {
   const { play } = props.view;
   useSubscribe(play);
+  useSubscribe(props.prefs);
   return (
     <header class="play-bar" data-testid="play-bar" role="group" aria-label="Playing">
       <button type="button" class="btn primary" data-testid="play-stop" title="Back to editing (Esc)" onClick={() => play.stop()}>
@@ -20,6 +25,7 @@ export function PlayBar(props: { view: CanvasView }) {
         ))}
         <span class="muted">Click to start from another spot</span>
       </span>
+      <CharacterToggle view={props.view} open={props.prefs.get().characterInPlay} shortcut={shortcutLabel(DEFAULT_KEYMAP, 'view.character', IS_MAC)} />
     </header>
   );
 }

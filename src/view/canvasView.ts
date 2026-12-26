@@ -714,6 +714,12 @@ export class CanvasView implements ToolHost, PlayHost {
 
   // ------------------------------------------------------------ render --
 
+  /** Shows or hides the character panel: once for editing levels and once for playing, so playing leaves the editor as it was. */
+  toggleCharacter(): void {
+    const { characterInLevel, characterInPlay } = this.prefs.get();
+    this.prefs.set(this.play.active ? { characterInPlay: !characterInPlay } : { characterInLevel: !characterInLevel });
+  }
+
   /** Draws at once, for play mode, which has a frame loop of its own. */
   drawNow(): void {
     this.render();

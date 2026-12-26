@@ -10,6 +10,7 @@ import { CameraToolBar } from './ZoneSection';
 import { MarkupToolBar } from './MarkupSection';
 import { MovingToolBar } from './MovingSection';
 import { LevelBar } from './LevelBar';
+import { CharacterPanel } from './CharacterPanel';
 import { PlayBar, PlayPaused } from './PlayBar';
 import { GroundToolBar, LevelItemToolBar } from './GroundToolBar';
 import { EraserToolBar } from './EraserToolBar';
@@ -42,7 +43,7 @@ export function App(props: {
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useSubscribe(props.prefs);
-  const { leftPanel, rightPanel, presetsOpen } = props.prefs.get();
+  const { leftPanel, rightPanel: inspectorOpen, presetsOpen, characterInLevel, characterInPlay } = props.prefs.get();
   // While a level is open, everything that acts on the map is put away.
   const levelRoom = useLevelRoom(props.editor);
   const showLeft = leftPanel && levelRoom === null;
@@ -50,6 +51,9 @@ export function App(props: {
   // While a level is played, everything for editing is put away.
   useSubscribe(view?.play ?? null);
   const playing = view !== null && view.play.active;
+  // In a level, the character panel takes the place of the inspector.
+  const characterOpen = levelRoom !== null && (playing ? characterInPlay : characterInLevel);
+  const rightPanel = characterOpen || (inspectorOpen && !playing);
   // Each time Omnia opens, the start screen (splash, then menu) comes first
   // (tests turn it off). The tour opens by itself the first time the map is
   // shown in a browser, and What's new the first time after each new build
@@ -88,7 +92,7 @@ export function App(props: {
 
   return (
     <div class={`app ${showLeft ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'} ${playing ? 'playing' : ''}`}>
-      {playing && <PlayBar view={view} />}
+      {playing && <PlayBar view={view} prefs={props.prefs} />}
       {!playing && <Toolbar editor={props.editor} view={view} prefs={props.prefs} session={props.session} onHelp={setPopup} />}
       {showLeft && (
         <aside class="side-panel" aria-label="Layers and outliner">
@@ -138,7 +142,7 @@ export function App(props: {
             class="panel-toggle right"
             data-testid="toggle-right"
             title={rightPanel ? 'Hide inspector' : 'Show inspector'}
-            onClick={() => props.prefs.set({ rightPanel: !rightPanel })}
+            onClick={() => props.prefs.set({ rightPanel: !rightPanel, characterInLevel: levelRoom === null && characterInLevel })}
           >
             {rightPanel ? '›' : '‹'}
           </button>
@@ -150,7 +154,8 @@ export function App(props: {
           {levelRoom === null && <SheetTabs editor={props.editor} prefs={props.prefs} />}
         </div>
       )}
-      {rightPanel && !playing && <Inspector editor={props.editor} prefs={props.prefs} view={view} />}
+      {characterOpen && <CharacterPanel editor={props.editor} view={view} onClose={() => view?.toggleCharacter()} />}
+      {rightPanel && !characterOpen && <Inspector editor={props.editor} prefs={props.prefs} view={view} />}
       {!playing && <StatusBar editor={props.editor} view={view} />}
       <ExportDialog editor={props.editor} view={view} />
       <StartScreen

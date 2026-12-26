@@ -1,6 +1,6 @@
 import { canStand, deepest, footing, touchesDeadly, TOES, wedged, type Body, type Contact } from './body';
 import type { PlayWorld } from './playWorld';
-import { jumpNumbers, type CharacterProfile } from './profile';
+import { harmOf, jumpNumbers, type Moves } from './profile';
 
 /**
  * The test character: how it stands, runs, jumps, falls and slides. One call
@@ -44,10 +44,14 @@ export interface Character {
   jumpHeld: boolean;
   /** How far it has gone along the ground, for drawing its steps. */
   stride: number;
+  /** The highest it has been since it left the ground. */
+  peak: number;
+  /** From 1 (all of it) to 0. */
+  health: number;
 }
 
 export function characterAt(x: number, y: number, facing: 1 | -1 = 1): Character {
-  return { x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, stride: 0 };
+  return { x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, stride: 0, peak: y, health: 1 };
 }
 
 /** A jump counts for this long after walking off an edge, and when pressed this long before landing. */
@@ -55,6 +59,7 @@ const COYOTE = 0.09;
 const BUFFER = 0.12;
 /** Letting go of jump early makes gravity this much stronger until the top. */
 const CUT = 2.6;
+/** Nothing goes faster, unless its own running jumps come near it. */
 const MAX_SPEED = 30;
 const AIR_ACCELERATION = 36;
 const AIR_DRAG = 6;
@@ -82,23 +87,24 @@ const toward = (v: number, to: number, by: number) => (v < to ? Math.min(to, v +
 export type Outcome = 'alive' | 'dead';
 
 /** Moves the character on by one tick. Changes `c`. */
-export function stepCharacter(c: Character, input: Controls, world: PlayWorld, body: Body, profile: CharacterProfile): Outcome {
+export function stepCharacter(c: Character, input: Controls, world: PlayWorld, body: Body, profile: Moves): Outcome {
   const { gravity, jumpSpeed } = jumpNumbers(profile);
   const move = Math.max(-1, Math.min(1, input.move));
-  const target = move * (input.run ? profile.runSpeed : profile.walkSpeed);
+  const target = move * (input.run && profile.canRun ? profile.runSpeed : profile.walkSpeed);
   if (move !== 0) c.facing = move > 0 ? 1 : -1;
 
   c.buffer = input.jump && !c.jumpHeld ? BUFFER : Math.max(0, c.buffer - TICK);
   c.jumpHeld = input.jump;
   c.coyote = c.grounded ? COYOTE : Math.max(0, c.coyote - TICK);
 
+  if (c.grounded) c.peak = c.y;
   if (c.grounded) walk(c, target, profile);
   else {
     const over = target !== 0 && Math.sign(target) === Math.sign(c.vx) && Math.abs(c.vx) > Math.abs(target);
     if (!over) c.vx = toward(c.vx, target, (target === 0 ? AIR_DRAG : AIR_ACCELERATION) * TICK);
   }
 
-  if (c.buffer > 0 && c.coyote > 0) {
+  if (c.buffer > 0 && c.coyote > 0 && profile.canJump) {
     // On top of the speed it has, so running up a slope jumps higher; running down one does not make it lower.
     c.vy = Math.min(0, c.vy) - jumpSpeed;
     c.grounded = false;
@@ -109,18 +115,19 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   if (c.vy >= 0 || c.grounded) c.rising = false;
   const pull = gravity * (c.vy < 0 && c.rising && !input.jump ? CUT : 1);
 
+  const top = Math.max(MAX_SPEED, Math.hypot(profile.runSpeed, jumpSpeed) * 1.25);
   const speed = Math.hypot(c.vx, c.vy) + pull * TICK;
   const n = Math.max(1, Math.ceil((speed * TICK) / (body.radius * STRIDE)));
   for (let i = 0; i < n; i++) {
     if (c.grounded) moveOnGround(c, input, world, body, profile, gravity, TICK / n);
-    else moveInAir(c, input, world, body, pull, TICK / n);
-    if (touchesDeadly(world, body, c.x, c.y)) return 'dead';
+    else moveInAir(c, input, world, body, profile, pull, top, TICK / n);
+    if (c.health <= 1e-9 || touchesDeadly(world, body, c.x, c.y)) return 'dead';
   }
   return 'alive';
 }
 
 /** Speeds up or slows down along the ground. */
-function walk(c: Character, target: number, p: CharacterProfile): void {
+function walk(c: Character, target: number, p: Moves): void {
   const [tx, ty] = [-c.ny, c.nx];
   const v = c.vx * tx + c.vy * ty;
   // Downhill is faster, and uphill slower.
@@ -132,7 +139,7 @@ function walk(c: Character, target: number, p: CharacterProfile): void {
   c.vy = next * ty;
 }
 
-function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Body, p: CharacterProfile, gravity: number, dt: number): void {
+function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Body, p: Moves, gravity: number, dt: number): void {
   const [x0, y0] = [c.x, c.y];
   const along = c.vx * -c.ny + c.vy * c.nx;
   c.x += c.vx * dt;
@@ -179,7 +186,7 @@ function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Bod
 }
 
 /** Whether a runner flies off where the ground drops away, instead of following it down. Walking always follows. */
-function leaps(c: Character, world: PlayWorld, body: Body, p: CharacterProfile, gravity: number, input: Controls): boolean {
+function leaps(c: Character, world: PlayWorld, body: Body, p: Moves, gravity: number, input: Controls): boolean {
   if (Math.hypot(c.vx, c.vy) < p.walkSpeed * 1.25) return false;
   const x = c.x + c.vx * FLIGHT_TIME;
   const y = c.y + c.vy * FLIGHT_TIME + (gravity * FLIGHT_TIME * FLIGHT_TIME) / 2;
@@ -189,25 +196,26 @@ function leaps(c: Character, world: PlayWorld, body: Body, p: CharacterProfile, 
   return below === null;
 }
 
-function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, pull: number, dt: number): void {
+function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, p: Moves, pull: number, top: number, dt: number): void {
   const [x0, y0] = [c.x, c.y];
   c.x += c.vx * dt;
   c.y += c.vy * dt + (pull * dt * dt) / 2;
   c.vy += pull * dt;
   const speed = Math.hypot(c.vx, c.vy);
-  if (speed > MAX_SPEED) [c.vx, c.vy] = [(c.vx / speed) * MAX_SPEED, (c.vy / speed) * MAX_SPEED];
+  if (speed > top) [c.vx, c.vy] = [(c.vx / speed) * top, (c.vy / speed) * top];
+  c.peak = Math.min(c.peak, c.y);
 
   // Thin platforms catch the feet on their way down.
   if (c.y > y0 && !input.down) {
-    let top: number | null = null;
+    let ledge: number | null = null;
     for (const l of world.ledges) {
       if (y0 > l.y + 1e-6 || c.y < l.y || c.x <= l.x0 - body.radius * TOES || c.x >= l.x1 + body.radius * TOES) continue;
-      if (top === null || l.y < top) top = l.y;
+      if (ledge === null || l.y < ledge) ledge = l.y;
     }
-    if (top !== null) {
+    if (ledge !== null) {
       const y = c.y;
-      c.y = top;
-      if (clear(world, body, c)) return land(c, 0, -1);
+      c.y = ledge;
+      if (clear(world, body, c)) return land(c, 0, -1, p);
       c.y = y;
     }
   }
@@ -221,7 +229,7 @@ function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, 
     if (into < 0) {
       if (canStand(hit.ny)) {
         if (!clear(world, body, c)) continue;
-        return land(c, hit.nx, hit.ny);
+        return land(c, hit.nx, hit.ny, p);
       }
       stop(c, hit, into);
     }
@@ -231,7 +239,7 @@ function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, 
     c.vx = c.vy = 0;
   }
   // Held from both sides it cannot fall any further, and may jump out.
-  if (c.vy >= 0 && c.y - y0 < SKIN && wedged(world, body, c.x, c.y + SKIN)) land(c, 0, -1);
+  if (c.vy >= 0 && c.y - y0 < SKIN && wedged(world, body, c.x, c.y + SKIN)) land(c, 0, -1, p);
 }
 
 /** Takes away the speed going into a surface, and keeps the speed along it. */
@@ -240,7 +248,10 @@ function stop(c: Character, hit: Contact, into: number): void {
   c.vy -= into * hit.ny;
 }
 
-function land(c: Character, nx: number, ny: number): void {
+function land(c: Character, nx: number, ny: number, p: Moves): void {
+  // A fall hurts by its height, and less on ground that runs along with it: a runner glides on to a slope.
+  const into = c.vy > 1e-6 ? Math.min(1, Math.abs(c.vx * nx + c.vy * ny) / c.vy) : 1;
+  c.health = Math.max(0, c.health - harmOf((c.y - c.peak) * into * into, p.fall));
   const [tx, ty] = [-ny, nx];
   const v = c.vx * tx + c.vy * ty * LANDING;
   [c.nx, c.ny] = [nx, ny];

@@ -1,6 +1,6 @@
 import type { Opening } from '../geometry/openings';
 import type { Character } from '../play/character';
-import type { PlayFrame } from '../play/session';
+import { HURT_SHOWN, type PlayFrame } from '../play/session';
 import type { Rect, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import { worldToScreen, type Camera } from '../view/camera';
@@ -32,6 +32,24 @@ export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
   ctx.rect(0, 0, level.width, level.height);
   ctx.rect(x, y, width, height);
   ctx.fill('evenodd');
+  if (frame.health) drawHealth(ctx, { x, y }, frame.health, theme);
+}
+
+/** The bar in the corner of the view, with what the last hit took fading out of it. */
+function drawHealth(ctx: CanvasRenderingContext2D, corner: Vec, health: NonNullable<PlayFrame['health']>, theme: Theme): void {
+  const [w, h, gap] = [160, 10, 16];
+  const [x, y] = [corner.x + gap, corner.y + gap];
+  ctx.save();
+  ctx.fillStyle = theme.icon.halo;
+  ctx.globalAlpha = 0.75;
+  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+  ctx.globalAlpha = Math.max(0, 1 - health.age / HURT_SHOWN);
+  ctx.fillStyle = theme.level.surfaces.kill.color;
+  ctx.fillRect(x + w * health.now, y, w * (health.before - health.now), h);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = theme.level.figure;
+  ctx.fillRect(x, y, w * health.now, h);
+  ctx.restore();
 }
 
 function viewOnScreen(s: Pick<LevelScene, 'camera' | 'tile' | 'origin'>, view: Rect): Rect {
@@ -109,7 +127,7 @@ export function drawRunner(ctx: CanvasRenderingContext2D, feet: Vec, h: number, 
   ctx.restore();
 }
 
-/** A ring that opens where the character met a kill floor. */
+/** A ring that opens where the character died. */
 function drawDeath(ctx: CanvasRenderingContext2D, feet: Vec, h: number, age: number, theme: Theme): void {
   const t = Math.min(1, age / 0.45);
   ctx.save();

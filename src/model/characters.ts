@@ -1,0 +1,88 @@
+import type { AbilityId, AbilitySetting, CharacterProfile, Project, Requirement } from './types';
+
+/**
+ * Character profiles: how the test character of play mode moves and what it
+ * can do. Distances are in level tiles and times in seconds. Each later step
+ * of v3 adds its own numbers and abilities here.
+ */
+
+/** The id of the profile every world starts with. Ids only have to differ within a world. */
+export const FIRST_CHARACTER = 'character-1';
+
+export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'safeFall' | 'deadlyFall';
+
+export interface NumberSpec {
+  label: string;
+  unit: string;
+  /** What it starts at, and how far its slider goes. */
+  start: number;
+  min: number;
+  max: number;
+  step: number;
+  hint: string;
+}
+
+/** Every number of a profile, as data: the panel, the file format and the tests all read this. */
+export const CHARACTER_NUMBERS: Readonly<Record<CharacterNumber, NumberSpec>> = {
+  walkSpeed: { label: 'Walk speed', unit: 'tiles/s', start: 6, min: 1, max: 20, step: 0.5, hint: 'How fast it goes without the run button.' },
+  runSpeed: { label: 'Run speed', unit: 'tiles/s', start: 12, min: 1, max: 30, step: 0.5, hint: 'How fast it goes with the run button. Jumps stay as high and as far as they are set, so a faster runner jumps quicker.' },
+  jumpHeight: { label: 'Jump height', unit: 'tiles', start: 4, min: 0.5, max: 16, step: 0.25, hint: 'A full jump from flat ground. Slopes and speed can add to it.' },
+  jumpDistance: { label: 'Jump distance', unit: 'tiles', start: 10, min: 2, max: 40, step: 0.5, hint: 'A full jump at a run, over flat ground.' },
+  acceleration: { label: 'Acceleration', unit: 'tiles/s²', start: 60, min: 5, max: 300, step: 5, hint: 'How quickly it gets up to speed on the ground.' },
+  friction: { label: 'Friction', unit: 'tiles/s²', start: 55, min: 0, max: 300, step: 5, hint: 'How quickly it stops on the ground when you let go. Low is slippery.' },
+  safeFall: { label: 'Safe fall', unit: 'tiles', start: 8, min: 0, max: 60, step: 1, hint: 'Falls up to this high do no harm.' },
+  deadlyFall: { label: 'Deadly fall', unit: 'tiles', start: 20, min: 1, max: 100, step: 1, hint: 'A fall this high takes all of its health. In between, the harm grows evenly.' },
+};
+
+export const NUMBER_KEYS = Object.keys(CHARACTER_NUMBERS) as CharacterNumber[];
+
+/** The abilities the panel lists, in order. */
+export const ABILITIES: readonly { id: AbilityId; label: string; hint: string }[] = [
+  { id: 'run', label: 'Run', hint: 'Off: it only walks.' },
+  { id: 'jump', label: 'Jump', hint: 'Off: it cannot jump at all.' },
+];
+
+export const startingNumbers = (): Record<CharacterNumber, number> => Object.fromEntries(NUMBER_KEYS.map((k) => [k, CHARACTER_NUMBERS[k].start])) as Record<CharacterNumber, number>;
+
+export function createCharacter(id: string, name = 'Default'): CharacterProfile {
+  return {
+    id,
+    name,
+    ...startingNumbers(),
+    fallDamage: false,
+    abilities: Object.fromEntries(ABILITIES.map((a) => [a.id, { on: true, requirementId: null }])) as Record<AbilityId, AbilitySetting>,
+  };
+}
+
+/** A number within the range of its slider. */
+export function clampNumber(key: CharacterNumber, value: number): number {
+  const { start, min, max } = CHARACTER_NUMBERS[key];
+  return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : start;
+}
+
+/** The profile play uses. */
+export function currentCharacter(doc: Project): CharacterProfile {
+  return doc.characters.find((c) => c.id === doc.play.characterId) ?? doc.characters[0]!;
+}
+
+/** Whether the player has a key or ability of the world. Anything new counts as had until it is unticked. */
+export const playerHas = (doc: Project, requirementId: string): boolean => !doc.play.lacks.includes(requirementId);
+
+/** Whether the character can use an ability now: it is switched on, and the player has what it is linked to. */
+export function canUse(doc: Project, character: CharacterProfile, ability: AbilityId): boolean {
+  const { on, requirementId } = character.abilities[ability];
+  return on && (requirementId === null || playerHas(doc, requirementId));
+}
+
+/** What the Player has list shows: the world's abilities, and any key a move is linked to. */
+export function listedForPlayer(doc: Project, character: CharacterProfile): Requirement[] {
+  const linked = new Set(Object.values(character.abilities).map((a) => a.requirementId));
+  return doc.requirements.filter((r) => r.kind === 'ability' || linked.has(r.id) || !playerHas(doc, r.id));
+}
+
+/** "Default 2", "Heavy 2", ...: the name for a copy, skipping names already used. */
+export function copyName(name: string, characters: readonly CharacterProfile[]): string {
+  const used = new Set(characters.map((c) => c.name));
+  const base = name.replace(/ \d+$/, '');
+  for (let i = 2; ; i++) if (!used.has(`${base} ${i}`)) return `${base} ${i}`;
+}

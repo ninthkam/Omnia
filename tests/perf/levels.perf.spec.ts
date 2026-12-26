@@ -725,3 +725,23 @@ for (const curved of [false, true]) {
     check(r);
   });
 }
+
+test('playing a level with 4,000 pieces while a slider of the character is dragged is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await page.evaluate(() => (window as any).__omnia.view.play.start());
+  await page.keyboard.press('k');
+  const slider = page.getByTestId('character-runSpeed-slider');
+  const box = (await slider.boundingBox())!;
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('ArrowRight');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await startFrames(page);
+  for (let i = 0; i < 120; i++) await page.mouse.move(box.x + box.width * (0.5 + 0.45 * Math.sin(i / 8)), box.y + box.height / 2);
+  await page.waitForTimeout(500);
+  const r = await stopFrames(page);
+  await page.mouse.up();
+  report('4,000 pieces, tune while playing', r);
+  check(r);
+});

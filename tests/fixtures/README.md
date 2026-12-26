@@ -60,3 +60,6 @@ old build before changing the layout, and a migration in
   (one with an unknown field) and two trace photos, one turned and in front of the ground.
 - `v15-level-presets.omnia.json`: schema version 15 (v2 step 7b): the v14 photos sample plus two level
   presets, one with a wired lever, a key of its own and unknown fields.
+- `v16-characters.omnia.json`: schema version 16 (v3 step 2): the v15 level presets sample plus a second
+  character profile in use (other numbers, fall damage, Run switched off and linked to an ability the
+  player lacks), with unknown fields on it, on an ability from a later version and on the play settings.

@@ -1,7 +1,8 @@
 import { bodyOf, deepest, type Body } from '../../../src/play/body';
 import { characterAt, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from '../../../src/play/character';
 import { buildWorld, type PlayWorld } from '../../../src/play/playWorld';
-import { DEFAULT_PROFILE } from '../../../src/play/profile';
+import { movesOf, type Moves } from '../../../src/play/profile';
+import { createProject } from '../../../src/model/project';
 import { createRoom } from '../../../src/model/rooms';
 import type { BlockElement, LevelElement, PlatformElement, ShapeElement, SurfaceKind } from '../../../src/model/types';
 
@@ -9,6 +10,8 @@ import type { BlockElement, LevelElement, PlatformElement, ShapeElement, Surface
 
 export const TILE = 8;
 export const BODY = bodyOf(2);
+/** How the character of a new world moves. */
+export const MOVES: Moves = movesOf(createProject());
 let n = 0;
 const id = () => `e${++n}`;
 
@@ -30,6 +33,7 @@ export class Run {
     x: number,
     y: number,
     readonly body: Body = BODY,
+    public moves: Moves = MOVES,
   ) {
     this.c = characterAt(x, y);
   }
@@ -38,7 +42,7 @@ export class Run {
   hold(input: Partial<Controls>, seconds: number, until?: (c: Character) => boolean): boolean {
     for (let i = 0; i < Math.round(seconds / TICK); i++) {
       this.ticks++;
-      if (stepCharacter(this.c, { ...NO_CONTROLS, ...input }, this.w, this.body, DEFAULT_PROFILE) === 'dead') this.dead = true;
+      if (stepCharacter(this.c, { ...NO_CONTROLS, ...input }, this.w, this.body, this.moves) === 'dead') this.dead = true;
       if (this.dead) return false;
       if (until?.(this.c)) return true;
     }

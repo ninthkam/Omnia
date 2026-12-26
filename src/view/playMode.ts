@@ -3,11 +3,13 @@ import type { Editor } from '../editor/editor';
 import { outsideElements } from '../geometry/levelTerrain';
 import { openingsOf, type Opening } from '../geometry/openings';
 import { combine, PAD_AT_REST, playAction, readPad, type PadState, type PlayAction } from '../input/playControls';
+import { isTypingTarget } from '../input/platform';
 import { cameraSize, clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { isTrace } from '../model/photos';
 import { isFigure, isTerrain } from '../model/terrain';
 import type { LevelElement, Project, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
+import { movesOf } from '../play/profile';
 import { PlaySession } from '../play/session';
 import { setUpPlay } from '../play/setup';
 import { STILL } from '../render/level';
@@ -30,6 +32,11 @@ interface Playing {
   session: PlaySession;
   room: Room;
   doc: Project;
+  /** The document the character was last read from. */
+  tuned: Project;
+  /** How many edits could be undone at the start, and how many since were undone. */
+  edits: number;
+  undone: number;
   contents: readonly LevelElement[];
   terrain: LevelIndex;
   openings: readonly Opening[];
@@ -38,7 +45,8 @@ interface Playing {
 /**
  * Plays the open level on the canvas: keyboard, gamepad and clicks go to the
  * character, and the level is drawn as its camera shows it. It only reads the
- * document, and stops if the document changes.
+ * document. If the character's settings change it carries on with them; if
+ * anything else does, it stops.
  */
 export class PlayMode {
   private now: Playing | null = null;
@@ -92,7 +100,7 @@ export class PlayMode {
     const { doc } = editor;
     const all = editor.levelContents;
     const openings = openingsOf(room.id, editor.index.doorsOfRoom(room.id));
-    const setup = setUpPlay(room, all, doc.settings, openings, editor.elementSelection);
+    const setup = setUpPlay(room, all, doc, openings, editor.elementSelection);
     if (!setup) {
       editor.say('There is no space for the character in this level');
       editor.dispatch(null);
@@ -103,7 +111,7 @@ export class PlayMode {
     const contents = all.filter((e) => !isTrace(e) && !isFigure(e) && (isTerrain(e) || !outside.has(e)));
     const terrain = new LevelIndex().sync(contents, player, this.host.measureText(), editor.wireEnds);
     terrain.markup = false;
-    this.now = { session: new PlaySession(setup), room, doc, contents, terrain, openings };
+    this.now = { session: new PlaySession(setup), room, doc, tuned: doc, edits: editor.undoDepth, undone: 0, contents, terrain, openings };
     this.keys = [];
     this.pad = PAD_AT_REST;
     this.stale = this.lastPadActions = heldOnPad();
@@ -129,10 +137,32 @@ export class PlayMode {
     this.host.canvas.focus({ preventScroll: true });
   }
 
-  /** Play is of the level as it was at the start, so it ends if that is no longer what is open. */
+  /** Play is of the level as it was at the start, so it ends if that is no longer what is open. The character may change, even while a slider is dragged. */
   check(): void {
+    const { now } = this;
+    if (!now) return;
     const { editor } = this.host;
-    if (this.now && (editor.doc !== this.now.doc || editor.levelRoomId !== this.now.room.id)) this.stop();
+    if (editor.doc.sheets !== now.doc.sheets || editor.doc.settings !== now.doc.settings || editor.levelRoomId !== now.room.id) return this.stop();
+    if (editor.displayDoc === now.tuned) return;
+    now.tuned = editor.displayDoc;
+    now.session.setMoves(movesOf(now.tuned));
+  }
+
+  /** Undoes a change to the character made since play started, and never an edit from before it. */
+  undo(): void {
+    const { now } = this;
+    const { editor } = this.host;
+    if (!now || editor.undoDepth <= now.edits) return;
+    now.undone++;
+    editor.undo();
+  }
+
+  redo(): void {
+    const { now } = this;
+    const { editor } = this.host;
+    if (!now || now.undone === 0 || !editor.canRedo) return;
+    now.undone--;
+    editor.redo();
   }
 
   private listen(): void {
@@ -143,6 +173,12 @@ export class PlayMode {
     on<KeyboardEvent>(window, 'keydown', (e) => this.onKey(e, true));
     on<KeyboardEvent>(window, 'keyup', (e) => this.onKey(e, false));
     on(window, 'blur', () => this.pause());
+    // Typing in the panel is not for the character, so it lets go of everything.
+    on(document, 'focusin', (e) => {
+      if (!isTypingTarget(e.target)) return;
+      this.keys = [];
+      this.send(e.timeStamp);
+    });
     on(document, 'visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.pause();
     });
@@ -163,6 +199,7 @@ export class PlayMode {
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
+    if (isTypingTarget(e.target)) return;
     if (e.key === 'Meta') {
       // A Mac does not tell about keys let go while Cmd is held, so they are all let go now.
       this.keys = [];

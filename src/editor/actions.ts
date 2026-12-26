@@ -124,10 +124,12 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       return;
     }
     case 'edit.undo':
+      if (view?.play.active) return view.play.undo();
       view?.cancelGesture();
       editor.undo();
       return;
     case 'edit.redo':
+      if (view?.play.active) return view.play.redo();
       view?.cancelGesture();
       editor.redo();
       return;
@@ -173,6 +175,9 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       else openSelectedLevel(editor);
       return;
     }
+    case 'view.character':
+      view?.toggleCharacter();
+      return;
     case 'level.play':
       if (!busy) view?.play.start();
       return;

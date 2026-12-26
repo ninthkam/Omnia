@@ -500,6 +500,40 @@ export interface Requirement {
   kind: 'ability' | 'key';
 }
 
+/** Something the test character can do. Each later step of v3 adds its own. */
+export type AbilityId = 'run' | 'jump';
+
+export interface AbilitySetting {
+  on: boolean;
+  /** The world's ability (or key) that gives it. Without that, the character cannot use it. */
+  requirementId: Id | null;
+}
+
+/** How the test character of play mode moves (v3). Distances in level tiles, times in seconds; see model/characters.ts. */
+export interface CharacterProfile {
+  id: Id;
+  name: string;
+  walkSpeed: number;
+  runSpeed: number;
+  jumpHeight: number;
+  jumpDistance: number;
+  acceleration: number;
+  friction: number;
+  /** Whether a long fall takes away health. */
+  fallDamage: boolean;
+  safeFall: number;
+  deadlyFall: number;
+  abilities: Record<AbilityId, AbilitySetting>;
+}
+
+/** What play mode starts with. A run itself is never saved. */
+export interface PlaySettings {
+  /** The profile in use. */
+  characterId: Id;
+  /** The requirements the player does not have yet, for testing a room as they would reach it. */
+  lacks: Id[];
+}
+
 /**
  * A saved room or group, ready to place again: copies of the rooms (with
  * their parts), doors, icons and notes, the groups made only of them, and
@@ -587,6 +621,9 @@ export interface Project {
   name: string;
   settings: ProjectSettings;
   requirements: Requirement[];
+  /** The test characters of play mode; there is always at least one. */
+  characters: CharacterProfile[];
+  play: PlaySettings;
   presets: Preset[];
   levelPresets: LevelPreset[];
   /** Pictures that trace photos in levels show. */

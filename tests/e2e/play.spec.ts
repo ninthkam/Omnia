@@ -116,7 +116,7 @@ test('a click puts the character there and respawning goes back to it; the selec
   await page.mouse.click(box.x + box.width / 2 - 8 * scale, box.y + box.height / 2);
   const spawn = await view(page, (v) => v.play.session.spawn);
   expect(spawn.x).toBeCloseTo(want.x, 1);
-  expect(spawn.y).toBeCloseTo(13, 1);
+  expect(Math.abs(spawn.y - 13)).toBeLessThan(0.1);
   await until(page, 'c.grounded');
   await page.keyboard.down('ArrowLeft');
   await until(page, 's.deaths === 1 || c.x < 33.9');

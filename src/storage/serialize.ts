@@ -1,8 +1,9 @@
+import { clampNumber, createCharacter, FIRST_CHARACTER, NUMBER_KEYS } from '../model/characters';
 import { deepFreeze } from '../model/freeze';
 import { withoutUnusedPictures } from '../model/photos';
 import { DEFAULT_SCREEN_FRAME, DEFAULT_SETTINGS, createSheet } from '../model/project';
 import { FILE_FORMAT } from '../model/schema';
-import type { LevelPreset, Project } from '../model/types';
+import type { CharacterProfile, LevelPreset, PlaySettings, Project } from '../model/types';
 import { doorDefaults, iconDefaults, levelPresetDefaults, migrate, noteDefaults, presetDefaults, ProjectFileError, roomDefaults, type RawProject } from './migrate';
 
 /** Writes a project as human-readable JSON. */
@@ -51,6 +52,7 @@ function normalize(raw: RawProject): Project {
   });
   if (sheets.length === 0) throw new ProjectFileError('This world has no map sheets.');
 
+  const characters = readCharacters(raw.characters);
   return {
     ...raw,
     format: FILE_FORMAT,
@@ -60,6 +62,8 @@ function normalize(raw: RawProject): Project {
     requirements: Array.isArray(raw.requirements)
       ? raw.requirements.map((r) => (isObject(r) ? { ...r, kind: r.kind === 'key' ? 'key' : 'ability' } : r))
       : [],
+    characters,
+    play: readPlay(raw.play, characters),
     presets: Array.isArray(raw.presets)
       ? raw.presets.map((p) => (isObject(p) ? presetDefaults({ ...p, id: typeof p.id === 'string' ? p.id : crypto.randomUUID() }) : p))
       : [],
@@ -67,6 +71,25 @@ function normalize(raw: RawProject): Project {
     pictures: Array.isArray(raw.pictures) ? raw.pictures.filter((p) => isObject(p) && typeof p.id === 'string' && typeof p.data === 'string') : [],
     sheets,
   } as unknown as Project;
+}
+
+/** Character profiles, each complete and with its numbers in range. There is always at least one. */
+function readCharacters(list: unknown): CharacterProfile[] {
+  const out = (Array.isArray(list) ? list : []).filter(isObject).map((raw, i) => {
+    const c = withDefaults(raw, createCharacter(`character-${i + 1}`)) as unknown as CharacterProfile;
+    for (const key of NUMBER_KEYS) c[key] = clampNumber(key, c[key]);
+    return c;
+  });
+  return out.length > 0 ? out : [createCharacter(FIRST_CHARACTER)];
+}
+
+function readPlay(value: unknown, characters: readonly CharacterProfile[]): PlaySettings {
+  const play = isObject(value) ? value : {};
+  return {
+    ...play,
+    characterId: characters.some((c) => c.id === play.characterId) ? (play.characterId as string) : characters[0]!.id,
+    lacks: Array.isArray(play.lacks) ? play.lacks.filter((id): id is string => typeof id === 'string') : [],
+  };
 }
 
 /** Level presets from a world or library file. */

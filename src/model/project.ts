@@ -1,3 +1,4 @@
+import { createCharacter, FIRST_CHARACTER } from './characters';
 import { newId } from './ids';
 import { CURRENT_SCHEMA_VERSION } from './schema';
 import type { GridSettings, Layer, Project, ProjectSettings, ScaleSettings, ScreenFrame, Sheet } from './types';
@@ -69,6 +70,8 @@ export function createProject(name = 'Untitled world'): Project {
     name,
     settings: { ...DEFAULT_SETTINGS, grid: { ...DEFAULT_GRID }, scale: { ...DEFAULT_SCALE } },
     requirements: [],
+    characters: [createCharacter(FIRST_CHARACTER)],
+    play: { characterId: FIRST_CHARACTER, lacks: [] },
     presets: [],
     levelPresets: [],
     pictures: [],

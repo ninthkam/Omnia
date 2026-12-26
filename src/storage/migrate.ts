@@ -1,4 +1,5 @@
 import { DEFAULT_SCALE } from '../model/project';
+import { createCharacter, FIRST_CHARACTER } from '../model/characters';
 import { CURRENT_SCHEMA_VERSION } from '../model/schema';
 
 export type RawProject = Record<string, unknown>;
@@ -109,6 +110,12 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
   13: (data) => ({ ...data, pictures: Array.isArray(data.pictures) ? data.pictures : [] }),
   /** 14 -> 15 (v2 step 7b): worlds and library files hold presets of pieces of levels. */
   14: (data) => ({ ...data, levelPresets: Array.isArray(data.levelPresets) ? data.levelPresets : [] }),
+  /** 15 -> 16 (v3 step 2): worlds hold character profiles, and which one play mode uses. */
+  15: (data) => ({
+    ...data,
+    characters: Array.isArray(data.characters) ? data.characters : [createCharacter(FIRST_CHARACTER)],
+    play: isRaw(data.play) ? data.play : { characterId: FIRST_CHARACTER, lacks: [] },
+  }),
 };
 
 /**

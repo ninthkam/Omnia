@@ -3,6 +3,7 @@ import { findSheet } from '../model/project';
 import { mapLevelRequirements } from '../model/levelContents';
 import type { Door, DoorType, Project, Requirement, Sheet } from '../model/types';
 import type { Command, Lens } from './command';
+import { withoutRequirement } from './characters';
 import { patchCommand } from './patch';
 import { sheetLens } from './settings';
 
@@ -106,7 +107,7 @@ export function updateRequirement(doc: Project, id: string, patch: Partial<Omit<
   return patchCommand(label, requirementsLens, doc, { requirements: reqs });
 }
 
-/** Deletes a requirement; doors and locks that asked for it, and icons and items that gave it, are left without one. */
+/** Deletes a requirement; doors, locks and moves that asked for it, and icons and items that gave it, are left without one. */
 export function deleteRequirement(doc: Project, id: string): Command | null {
   if (!doc.requirements.some((r) => r.id === id)) return null;
   const sheets = doc.sheets.map((s) => {
@@ -125,5 +126,5 @@ export function deleteRequirement(doc: Project, id: string): Command | null {
     if (rooms.some((r, i) => r !== s.rooms[i])) next = { ...next, rooms };
     return next;
   });
-  return patchCommand('Delete requirement', requirementsLens, doc, { requirements: doc.requirements.filter((r) => r.id !== id), sheets });
+  return patchCommand('Delete requirement', requirementsLens, doc, { requirements: doc.requirements.filter((r) => r.id !== id), sheets, ...withoutRequirement(doc, id) });
 }

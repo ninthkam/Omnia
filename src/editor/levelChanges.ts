@@ -3,15 +3,18 @@ import type { Icon, Project, ProjectSettings, Room, Sheet } from '../model/types
 /** Settings whose effect can be seen inside an open level. */
 const LEVEL_SETTINGS: ReadonlySet<string> = new Set<keyof ProjectSettings>(['themeId', 'grid', 'scale', 'showRoomNames']);
 
+/** What can change about a world and still be in sight. Settings and sheets are looked at more closely. */
+const IN_LEVEL: ReadonlySet<string> = new Set<keyof Project>(['settings', 'sheets', 'characters', 'play']);
+
 /**
  * Whether everything that differs between two documents shows in the open
- * level: that room's level, its icons (with a key or ability made for one),
- * or settings a level uses. Undoing anything else
+ * level: that room's level, its icons, the test character (with a key or
+ * ability made for either), or settings a level uses. Undoing anything else
  * from inside a level goes back to the map, so the change is in sight.
  */
 export function showsInLevel(before: Project, after: Project, roomId: string): boolean {
   return (
-    differing(before, after).every((k) => k === 'settings' || k === 'sheets' || (k === 'requirements' && before.sheets !== after.sheets)) &&
+    differing(before, after).every((k) => IN_LEVEL.has(k) || (k === 'requirements' && (before.sheets !== after.sheets || before.characters !== after.characters))) &&
     differing(before.settings, after.settings).every((k) => LEVEL_SETTINGS.has(k)) &&
     before.sheets.length === after.sheets.length &&
     before.sheets.every((s, i) => sheetShows(s, after.sheets[i]!, roomId))

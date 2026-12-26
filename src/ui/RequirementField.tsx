@@ -15,6 +15,8 @@ export function RequirementField(props: {
   mixed: boolean;
   prefer: Requirement['kind'];
   testId?: string;
+  /** What picking nothing is called. */
+  none?: string;
   /** Builds the command that sets the doors' requirement, against `doc`. */
   assign: (doc: Project, id: string | null) => Command | null;
 }) {
@@ -47,7 +49,7 @@ export function RequirementField(props: {
       }}
     >
       {props.mixed && <option value="__mixed">(several)</option>}
-      <option value="">None</option>
+      <option value="">{props.none ?? 'None'}</option>
       {[prefer, other].map((kind) =>
         group(kind).length ? (
           <optgroup label={label(kind)}>

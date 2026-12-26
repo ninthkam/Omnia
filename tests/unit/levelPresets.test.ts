@@ -1,3 +1,4 @@
+import { upgraded } from './upgraded';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { addDoors } from '../../src/commands/doors';
@@ -175,7 +176,7 @@ describe('the library', () => {
   it('a library from before still opens, and so does a version 15 world, unknown fields and all', () => {
     const old = JSON.stringify({ format: 'omnia-presets', schemaVersion: 14, presets: [{ id: 'x', name: 'Bare' }] });
     expect(parseLibrary(old)).toMatchObject({ presets: [{ name: 'Bare' }], levelPresets: [] });
-    expect(JSON.parse(serializeProject(parseProject(file('v15-level-presets'))))).toEqual(JSON.parse(file('v15-level-presets')));
+    expect(JSON.parse(serializeProject(parseProject(file('v15-level-presets'))))).toEqual(upgraded(file('v15-level-presets')));
     const odd = { ...JSON.parse(file('v15-level-presets')), levelPresets: [null, { name: 'No pieces' }] };
     expect(parseProject(JSON.stringify(odd)).levelPresets).toMatchObject([{ name: 'No pieces', elements: [], requirements: [] }]);
   });

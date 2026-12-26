@@ -6,6 +6,7 @@ import type { CanvasView } from '../view/canvasView';
 import { Segmented } from './fields';
 import { DEFAULT_KEYMAP, shortcutLabel } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
+import { CharacterToggle } from './CharacterPanel';
 import { PresetsToggle } from './PresetsDrawer';
 import { useSubscribe } from './useSubscribe';
 
@@ -40,7 +41,7 @@ export function DrawModeToggle(props: { editor: Editor; testId: string; onPick?:
   );
 }
 
-/** The bar over an open level: back to the map, which room this is, its size, playing it, how you draw, the levels next door and the presets. */
+/** The bar over an open level: back to the map, which room this is, its size, playing it, the test character, how you draw, the levels next door and the presets. */
 export function LevelBar(props: { editor: Editor; prefs: PrefsStore; view: CanvasView | null; roomId: string }) {
   const { editor, prefs, view, roomId } = props;
   useSubscribe(editor);
@@ -70,6 +71,7 @@ export function LevelBar(props: { editor: Editor; prefs: PrefsStore; view: Canva
       <button type="button" class="btn primary" data-testid="level-play" title={`Play this level (${shortcutLabel(DEFAULT_KEYMAP, 'level.play', IS_MAC)})`} onClick={() => view?.play.start()}>
         ▶ Play
       </button>
+      <CharacterToggle view={view} open={prefs.get().characterInLevel} shortcut={shortcutLabel(DEFAULT_KEYMAP, 'view.character', IS_MAC)} />
       <DrawModeToggle editor={editor} testId="draw-mode" onPick={() => view?.canvas.focus()} />
       <button
         type="button"

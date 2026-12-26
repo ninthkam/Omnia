@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { bodyOf, fits, STAND_ANGLE } from '../../src/play/body';
-import { DEFAULT_PROFILE } from '../../src/play/profile';
 import { nearestFit, standingFit } from '../../src/play/spawn';
 import { rng } from './helpers/rng';
-import { BODY, box, platform, Run, shape, world } from './helpers/play';
+import { BODY, box, MOVES, platform, Run, shape, world } from './helpers/play';
 
-const { walkSpeed, runSpeed, jumpHeight, jumpDistance } = DEFAULT_PROFILE;
+const { walkSpeed, runSpeed, jumpHeight, jumpDistance } = MOVES;
 /** A ramp up to the right at an angle, on a floor at y = 30, starting at x = 20. */
 const ramp = (angle: number, length = 10) => shape([[20, 30], [20 + length, 30 - length * Math.tan((angle * Math.PI) / 180)], [20 + length, 30]]);
 

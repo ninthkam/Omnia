@@ -52,6 +52,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'view.photos',
   'view.neighbours',
   'level.play',
+  'view.character',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -92,6 +93,7 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'view.photos',
   'view.neighbours',
   'level.play',
+  'view.character',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -166,6 +168,7 @@ export type ActionId =
   | 'outliner.search'
   | 'level.open'
   | 'level.play'
+  | 'view.character'
   | 'cancel';
 
 export interface KeyBinding {
@@ -252,6 +255,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'level.open', keys: ['Enter'] },
   // Play the open level (v3 step 1). The controls while playing are in playControls.ts.
   { action: 'level.play', keys: ['Enter'] },
+  // The test character's settings, in a level and while playing (v3 step 2).
+  { action: 'view.character', keys: ['K'] },
   { action: 'preset.save', keys: ['Mod+Shift+P'] },
   // Mod+O and Mod+Shift+S are additions to the design's list (Open, Save As).
   { action: 'file.save', keys: ['Mod+S'] },

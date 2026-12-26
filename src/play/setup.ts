@@ -3,15 +3,16 @@ import { roomBounds } from '../model/rooms';
 import { isFigure } from '../model/terrain';
 import { cameraSize, levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { isZone, zoneKind } from '../model/zones';
-import type { LevelElement, ProjectSettings, Room, Vec } from '../model/types';
+import type { LevelElement, Project, Room, Vec } from '../model/types';
 import { bodyOf, type Body } from './body';
 import { buildWorld, type PlayWorld } from './playWorld';
-import { DEFAULT_PROFILE } from './profile';
+import { movesOf } from './profile';
 import { nearestFit, standingFit } from './spawn';
 import type { PlaySetup } from './session';
 
 /** Reads a level and works out everything playing it needs. Nothing is changed. Null if the character fits nowhere in it. */
-export function setUpPlay(room: Room, contents: readonly LevelElement[], settings: ProjectSettings, openings: readonly Opening[], selected: ReadonlySet<string> = new Set()): PlaySetup | null {
+export function setUpPlay(room: Room, contents: readonly LevelElement[], doc: Project, openings: readonly Opening[], selected: ReadonlySet<string> = new Set()): PlaySetup | null {
+  const { settings } = doc;
   const tile = tileSize(settings);
   const origin = levelOrigin(room);
   if (!roomBounds(room)) return null;
@@ -22,7 +23,7 @@ export function setUpPlay(room: Room, contents: readonly LevelElement[], setting
   const screen = cameraSize(settings);
   return {
     world,
-    profile: DEFAULT_PROFILE,
+    moves: movesOf(doc),
     height,
     start,
     screen: { width: screen.width / tile, height: screen.height / tile },

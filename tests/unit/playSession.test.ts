@@ -9,14 +9,13 @@ import { createRoom } from '../../src/model/rooms';
 import type { LevelElement } from '../../src/model/types';
 import { NO_CONTROLS, TICK, type Controls } from '../../src/play/character';
 import { aim } from '../../src/play/playCamera';
-import { DEFAULT_PROFILE } from '../../src/play/profile';
 import { PlaySession } from '../../src/play/session';
 import { setUpPlay } from '../../src/play/setup';
 import { rng } from './helpers/rng';
-import { box, Run, shape, TILE, world } from './helpers/play';
+import { box, MOVES, Run, shape, TILE, world } from './helpers/play';
 
 const SCREEN = { width: 32, height: 18 };
-const session = (elements: LevelElement[], start = { x: 5, y: 28 }) => new PlaySession({ world: world(60, 30, elements), profile: DEFAULT_PROFILE, height: 2, screen: SCREEN, zones: [], start });
+const session = (elements: LevelElement[], start = { x: 5, y: 28 }) => new PlaySession({ world: world(60, 30, elements), moves: MOVES, height: 2, screen: SCREEN, zones: [], start });
 const floor = () => box(0, 28, 60, 2);
 
 describe('the clock of a run', () => {
@@ -117,7 +116,7 @@ describe('where play starts', () => {
     const doorLayer = editor.activeSheet.layers.find((l) => l.name === 'Doors')!.id;
     const doors = sides.map((side) => createDoor({ layerId: doorLayer, roomId: room.id, partId: room.parts[0]!.id, side, offset: 16 * TILE, width: 4 * TILE, type: 'open', requirementId: null, direction: 'out' }));
     if (doors.length) editor.dispatch(addDoors(editor.doc, editor.activeSheetId, doors));
-    return { editor, start: (selected: string[] = []) => setUpPlay(editor.index.room(room.id)!, elements, editor.doc.settings, openingsOf(room.id, editor.index.doorsOfRoom(room.id)), new Set(selected))?.start ?? null };
+    return { editor, start: (selected: string[] = []) => setUpPlay(editor.index.room(room.id)!, elements, editor.doc, openingsOf(room.id, editor.index.doorsOfRoom(room.id)), new Set(selected))?.start ?? null };
   }
   const figure = (id: string, x: number, y: number) => ({ id, type: 'figure', x: x * TILE, y: y * TILE }) as LevelElement;
   const ground = () => box(0, 20, 40, 4);

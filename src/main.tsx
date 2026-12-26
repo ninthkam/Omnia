@@ -6,7 +6,7 @@ import { addPhotoFiles, isPhotoFile } from './editor/photos';
 import { parseClip, parsePictures, parseTerrain, serializeClip, serializeTerrain } from './editor/clipboard';
 import { deleteTerrain, placeTerrain, selectedToCopy } from './editor/levelActions';
 import { placeCopies } from './editor/paste';
-import { DEFAULT_KEYMAP, LEVEL_ACTIONS, matchAction, REPEATING_ACTIONS } from './input/keymap';
+import { DEFAULT_KEYMAP, LEVEL_ACTIONS, matchAction, REPEATING_ACTIONS, type ActionId } from './input/keymap';
 import { IS_MAC, isTypingTarget, isPressable } from './input/platform';
 import { App } from './ui/App';
 import type { CanvasView } from './view/canvasView';
@@ -48,10 +48,13 @@ window.addEventListener('beforeunload', (e) => {
 const prefs = new PrefsStore();
 let view: CanvasView | null = null;
 
+/** The shortcuts that work while a level is played. Undo there only goes back over changes to the character. */
+const PLAY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>(['file.save', 'edit.undo', 'edit.redo', 'view.character']);
+
 window.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; // a popup has the keyboard
-  // While a level is played the keys move the character. Saving still works.
-  if (view?.play.active && matchAction(e, DEFAULT_KEYMAP, IS_MAC) !== 'file.save') return;
+  // While a level is played the keys move the character, and only a few shortcuts work.
+  if (view?.play.active && !isTypingTarget(e.target) && !PLAY_ACTIONS.has(matchAction(e, DEFAULT_KEYMAP, IS_MAC, true) ?? 'cancel')) return;
   // Arrow keys on a focused slider move the slider, not the selection.
   if (e.key.startsWith('Arrow') && (e.target as HTMLInputElement | null)?.type === 'range') return;
   if (isTypingTarget(e.target)) {
