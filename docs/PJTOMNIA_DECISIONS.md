@@ -438,6 +438,10 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-24 | A picture of selected pieces has no room walls, neighbours or doors around them, only the pieces, the wires between them and a tile of margin | Claude Code, v2 step 7 |
 | 2026-12-24 | Fix to step 3b: exporting the map as SVG failed when a level shown on it had rounded ground | Claude Code, v2 step 7 |
 | 2026-12-24 | Fix to v1: PNG export sometimes stalled for one to seven seconds, because Chrome only makes PNGs in a page when nothing else is going on. A small background worker now makes the file, which does not wait | Claude Code, v2 step 7 |
+| 2026-12-26 | Play starts at the level's player figure (the selected one if there are several), or just inside a door if there is none. Clicking while playing puts the character there, and respawning returns to that spot; nothing new is saved in the file | User (answered Claude Code question, v3 step 1) |
+| 2026-12-26 | Running is held (Shift, or a trigger on a gamepad); without it the character walks, so it is clear when stamina is being spent | User (answered Claude Code question, v3 step 1) |
+| 2026-12-26 | The character stands and walks on slopes up to about 50°, and slides down steeper ones gaining speed. Downhill is faster, uphill slower, and running off the top of a ramp launches it | User (answered Claude Code question, v3 step 1) |
+| 2026-12-26 | Kill floors respawn the character from step 1, so respawning can be tested. Breakable, crumbling and bumper ground is plain solid and water does nothing until their own steps | User (answered Claude Code question, v3 step 1) |
 
 ## Open questions
 

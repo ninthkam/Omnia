@@ -1,15 +1,15 @@
 # Project Omnia
 
-Omnia is a browser-based sketchpad for drafting 2D game world maps (Hollow Knight-style metroidvania layouts) and, from v2, the side-view levels inside their rooms. It is a tool for visual ideation: quick to draw in, reliable to save, and able to handle very large worlds.
+Omnia is a browser-based sketchpad for drafting 2D game world maps (Hollow Knight-style metroidvania layouts), the side-view levels inside their rooms and, from v3, a play mode that tests those levels with a character. It is a tool for visual ideation: quick to draw in, reliable to save, and able to handle very large worlds.
 
 The master design document is `docs/PJTOMNIA_DESIGN.md`. Read it before starting any task. If this file and the design document disagree, stop and ask me.
 
 ## Scope
 
-- v1 (world maps) is built and must keep working. Build **v2 (level design)** now, as described in "Level design (v2)" in the design document.
-- Everything in the design document's Parking Lot is out of scope (shaped edges on the world map, corridor tool, links, variants, world map reference image, random map generation, jump checks, play mode, tablet/pen support, engine export, PDF export, and so on). Slopes, freehand terrain and a trace layer **inside levels** are part of v2.
+- v1 (world maps) and v2 (level design) are built and must keep working. Build **v3 (play mode)** now, as described in "Play mode (v3)" in the design document. Items marked *proposed* there are suggestions: raise them in the plan for the step that needs them.
+- Everything in the design document's Parking Lot is out of scope (shaped edges on the world map, corridor tool, links, variants, world map reference image, random map generation, reachability check, tablet/pen support, engine export, PDF export, and so on). Walking between levels and combat are **v3.1**: do not build them, but do not block them.
 - Do not build Parking Lot features, but do not block them either. See "Architecture rules".
-- Target browser: **Chrome**. Mouse and keyboard only.
+- Target browser: **Chrome**. Editing is mouse and keyboard only; play mode takes keyboard and gamepad.
 
 ## Architecture rules (do not break these)
 
@@ -33,7 +33,8 @@ A map sheet contains: layers (every item sits on exactly one), groups (editing c
 - **Overlaps:** overlapping rooms are flagged on the map and listed in the outliner, with a setting to block overlaps entirely. Parts of the same room may overlap.
 - **Grid:** the unit is abstract, with an optional project setting that maps one cell to game pixels. Two modes: guide only, or snap (full, half or quarter cell). A movable screen-frame overlay (default 16 x 9 cells) shows one camera view.
 
-- **Levels (v2):** one side-view level per room, saved in the same project file. The room outline is the level boundary and its doors are openings. Content moves with its room; anything left outside after a resize is kept and flagged. Terrain is drawn as snapped tiles or freehand (a toggle), and both can share a level. New shapes are new tagged types. Only the open level (and its neighbours in the neighbour view) is drawn.
+- **Levels (v2):** one side-view level per room, saved in the same project file. The room outline is the level boundary and its doors are openings. Content moves with its room; anything left outside after a resize is kept and flagged. Terrain is drawn as snapped tiles or freehand (a toggle), and both can share a level. New shapes are new tagged types. The world map also shows each room's ground (Show levels), and only what is in view is drawn.
+- **Play mode (v3):** runs a test character in one level. It reads the model and keeps its own runtime state, so playing never changes the saved world and is not an undo step. The simulation uses a fixed time step and is kept separate from drawing. Character profiles are saved data with a schema migration. Gamepad bindings are keymap data too.
 
 ## Saving and export
 
@@ -44,21 +45,21 @@ A map sheet contains: layers (every item sits on exactly one), groups (editing c
 ## Way of working
 
 - **Plan first.** Before writing code in a new session or a new step, state the plan and wait for my approval.
-- **Follow the v2 build order in the design document, one step at a time.** After each step: show it running, summarise what changed, and stop for my review before starting the next step.
+- **Follow the v3 build order in the design document, one step at a time.** After each step: show it running, summarise what changed, and stop for my review before starting the next step.
 - **Commit after every approved step** with a clear message, so any step can be rolled back.
-- **Test the risky parts early:** command and undo/redo behaviour, save then reopen (including migration of older files), and a large-map performance test. A step is not done until its tests pass.
+- **Test the risky parts early:** movement and collision (including freehand shapes), that playing leaves the world unchanged, command and undo/redo behaviour, save then reopen (including migration of older files), and a large-map performance test. A step is not done until its tests pass.
 - **Keep it simple.** Prefer small, readable modules. Ask before adding a new dependency, and say why it is needed.
 - **Keyboard shortcuts** are listed in the design document and are proposals; implement them as configurable keymap data, not scattered through the code.
-- **Keep a decision log in `docs/PJTOMNIA_DECISIONS.md`.** It already has two tables, *Decisions* and *Open questions*; keep adding to them. Whenever you make or change a design decision while building (a technical choice, a behaviour the design document leaves open, or any departure from it), add a row immediately. Use this row format so I can paste it straight into the master design document's decision log: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, v2 step N |`. Put anything you need me to answer in *Open questions*. At the end of every step, list the new rows in your summary. Never edit `docs/PJTOMNIA_DESIGN.md` itself; I update the master document.
+- **Keep a decision log in `docs/PJTOMNIA_DECISIONS.md`.** It already has two tables, *Decisions* and *Open questions*; keep adding to them. Whenever you make or change a design decision while building (a technical choice, a behaviour the design document leaves open, or any departure from it), add a row immediately. Use this row format so I can paste it straight into the master design document's decision log: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, v3 step N |`. Put anything you need me to answer in *Open questions*. At the end of every step, list the new rows in your summary. Never edit `docs/PJTOMNIA_DESIGN.md` itself; I update the master document.
 - Do not silently diverge from the design document. If a decision contradicts it, flag it in your summary as well as logging it.
 - If the design document is ambiguous or missing something, ask me rather than guessing.
 
-## v2 build order
+## v3 build order
 
-1. Open a level from a room and return; level grid, scale setting, boundary and door openings.
-2. Tile terrain and slopes.
-3. Freehand drawing and the toggle.
-4. Special surfaces, moving things, items and the player figure.
-5. Jump arcs, routes, numbered beats and callouts.
-6. Logic wires and camera zones.
-7. Trace layer, level presets, neighbour view, level export and a performance test.
+1. Play button and test character: walk, run and jump on all terrain, respawn, camera, keyboard and gamepad.
+2. Character panel: settings, ability toggles, profiles and fall damage.
+3. Wall slide, wall jump, climbing and stamina.
+4. Water: swimming, buoyancy, currents, air and swim dash.
+5. Level pieces come alive, including triggers, wires and door openings.
+6. Enemies and obstacles.
+7. Run trail, jump arcs and gap checks worked out from the character, the sample level and a performance test.

@@ -23,7 +23,7 @@ When two ideas conflict, these decide, in this order.
 
 ## Scope
 
-v1 delivers a complete world-map sketching tool built on rectangle-based rooms, for visual ideation only. v2 adds level design inside world rooms. Ideas for later are in the parking lot.
+v1 delivers a complete world-map sketching tool built on rectangle-based rooms, for visual ideation only. v2 adds level design inside world rooms, and v3 makes those levels playable. Ideas for later are in the parking lot.
 
 ### In scope for v1
 
@@ -268,24 +268,28 @@ The split keeps the three hard requirements cheap to meet: undo and redo (every 
 
 ## Roadmap & iteration log
 
-v1 (world maps) and v2 (level design) are committed; everything else sits in the parking lot until it is scheduled.
+v1 (world maps) and v2 (level design) are built, v3 (play mode) and v3.1 are committed; everything else sits in the parking lot until it is scheduled.
 
 **Diagram (roadmap, text version):**
 
 ```
-v1 Foundation  --[gate: core tools solid; big map stays smooth]-->  v2 Level design   |   Parking lot (not scheduled)
+v1 World maps (built) --> v2 Level design (built) --> v3 Play mode --> v3.1 Next update   |   Parking lot (not scheduled)
 
-v1 Foundation: rooms, grid, doors, icons, layers, undo, presets, saving, PNG and SVG export
+v1: rooms, grid, doors, icons, layers, undo, presets, saving, PNG and SVG export
 
-v2 Level design: levels inside rooms, tiles and freehand, jump arcs, routes, logic wires, tracing
+v2: levels inside rooms, tiles and freehand, moving things, jump arcs, routes, logic wires, tracing
+
+v3: test character, abilities, stamina, swimming, enemies and obstacles, gamepad
+
+v3.1: walking between levels; combat (idea, still open)
 
 Parking lot: shaped edges on the world map; corridor, split and notch tools;
 custom door types and icons; dashed long-distance links; global presets, legend;
 world map reference image; variants and version history; PDF and engine export;
-reachability check, random maps; jump checks, play mode
+reachability check, random maps
 ```
 
-The gate is a proposal and nothing is dated. The dashed box holds the parking-lot ideas, including those once planned as v1.1, v1.2 and v2.
+Nothing is dated. The parking lot holds ideas, including those once planned as v1.1, v1.2 and v2.
 
 ### Proposed v1 build order
 
@@ -302,6 +306,8 @@ The gate is a proposal and nothing is dated. The dashed box holds the parking-lo
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | Updated the Level design (v2) section to match what was built, and added the later build decisions in a Build log tab |
+| 2026-12-26 | Added the Play mode (v3) section with a v3.1 follow-up; moved jump checks and play mode out of the parking lot |
 | 2026-12-24 | Added the Level design (v2) section; moved level layouts out of the parking lot; parked jump checks and play mode |
 | 2026-11-30 | Added the build decisions from steps 1 to 8 to the decision log; the shortcut for Merge is now Mod+E; added Open, Save As, Export, search, minimap, tether and door-type shortcuts, the Classic Draft theme, and requirement tethers |
 | 2026-11-29 | Added room labels with an overlay option to the parking lot |
@@ -311,63 +317,162 @@ The gate is a proposal and nothing is dated. The dashed box holds the parking-lo
 
 ## Level design (v2)
 
-Level design is a second workspace in Omnia for sketching the inside of a world-map room as a side-view platformer level. Items marked *proposed* are Claude's suggestions.
+Level design is a second workspace in Omnia for sketching the inside of a world-map room as a side-view platformer level. It is built, and this section describes it as built.
 
 ### How it connects to the world map
 
 - A level is the inside of one world room, saved in the same project file.
-- *Proposed:* select a room and choose **Open level** in the inspector (double-click stays part editing). A Back button returns to the map.
-- The room's outline is the level boundary. Its doors appear as openings in the walls, with their type and requirement.
-- Keys, abilities and icons are shared. Icons in the room appear in its level as starting markers.
-- Neighbouring rooms show faintly so passages line up, and a neighbour view shows connected rooms and their levels together.
-- Changes flow both ways. Level content moves with its room. If a room shrinks, anything left outside is kept and flagged, never deleted.
-- *Proposed:* copying a room copies its level, and deleting a room deletes it (undo brings it back).
+- Select a room and choose **Open level** in the inspector, or press Enter (double-click stays part editing). The Back button or Esc returns to the map.
+- The room’s outline is the level boundary. Its doors appear as openings in the walls, with their type and requirement.
+- Keys, abilities and icons are shared. A map icon appears in its level, where it can be placed more exactly without moving on the map. A level item stays in the level unless **Show on the map** is on.
+- Neighbouring rooms show faintly so passages line up. The neighbour view (N) draws the levels of connected rooms, dimmed, and double-clicking one opens it.
+- The world map shows each room’s ground (Shift+L turns this off).
+- Level content moves with its room. If a room shrinks, anything left outside is kept and flagged, never deleted.
+- Copying a room copies its level, and deleting a room deletes it (undo brings it back). Merging and detaching keep content where it is.
 
 ### Scale and screen
 
-- A project setting fixes how many level tiles make one world-map square. *Proposed* default: 1, so the 16 × 9 screen frame is 16 × 9 tiles.
-- Changing the setting re-grids levels without moving anything drawn.
+- One world-map square is 4 level tiles by default. It is one setting for the whole world, from 1 to 16.
+- Levels have their own camera size, 32 × 18 tiles by default.
+- The player figure is 2 tiles tall by default.
 
 ### Drawing terrain
 
-A toggle switches between two ways of drawing. It changes how you draw, not what is already there, so one level can use both.
+A toggle (Shift+G) switches between two ways of drawing. It changes how you draw, not what is already there, so one level can use both.
 
-- **Tiles:** paint or drag solid blocks snapped to the grid, with slope pieces.
-- **Freehand:** draw any shape, such as ramps and rounded ledges, ignoring the grid.
+- **Tiles:** drag to fill a box of ground, hold Shift to paint tile by tile, and drag bottom to top for a slope.
+- **Freehand:** draw any outline, which is tidied into a smooth shape. The eraser becomes a round brush.
+
+Slopes and drawn shapes have points that can be moved, added, removed, rounded or left sharp. Touching pieces look like one mass but stay separate pieces.
 
 ### Elements and tools
 
-| Group | What it includes |
-| --- | --- |
-| Terrain | Solid ground, slopes, thin platforms, walls |
-| Special surfaces | Kill floors, water and currents, breakable or crumbling blocks, bumpers |
-| Moving things | Movers and their paths, rolling objects, trap doors, barrels |
-| Items and doors | Pickups, save points, locks, exits |
-| Player | Stick figure for scale, jump arcs drawn by hand |
-| Logic wires | Triggers linked to the doors, movers or spawners they set off |
-| Routes | Intended, secret and return paths with numbered beats |
-| Camera | Screen frames and camera zones |
-| Notes | Callouts with leader lines, alternative ideas |
-| Trace layer | A photo of a paper sketch to draw over |
-| Level presets | A jump puzzle or trap saved for reuse |
+| Tool | Key | What it does |
+| --- | --- | --- |
+| Ground, slope, platform, eraser | B, S, P, E | Blocks and shapes, slopes, thin jump-through platforms, and cutting |
+| Ground types | 1 to 6 | Solid, kill, water with a current, breakable, crumbling, bumper |
+| Moving things | M | Movers, rolling objects, trap doors and launch pads, shown still with their paths |
+| Items | I | Pickups, save points, locks, exits and other items |
+| Player figure | C | A stick figure for scale |
+| Jump arcs | J | Dragged from take-off to landing, showing distance and height; not checked |
+| Routes | R | Intended, secret and return paths with numbered beats |
+| Callouts | T | Notes with leader lines, and alternative ideas tagged Idea |
+| Triggers and wires | W | Levers, pressure plates and areas wired to doors, moving things and items |
+| Camera zones | Z | Follow or Fixed views |
+| Trace photos | U shows or hides | Photos of paper sketches to draw over; never shown on the map or in exports |
+| Level presets | ⌘⇧P saves | A jump puzzle or trap saved for reuse, in its own list |
+
+H hides all markup. Inside a level, **Export image** saves a picture of the level.
 
 ### Build rules
 
-v2 follows the v1 rules: every edit is an undoable command, older project files are migrated on open, themes apply to levels, and only the open level is drawn (plus its neighbours in the neighbour view).
+v2 follows the v1 rules: every edit is an undoable command, older project files are migrated on open, and themes apply to levels.
 
-### Proposed v2 build order
+### v2 build order
+
+All steps are built.
 
 1. Open a level from a room and return; level grid, scale setting, boundary and door openings.
-2. Tile terrain and slopes.
-3. Freehand drawing and the toggle.
-4. Special surfaces, moving things, items and the player figure.
+2. Tile terrain and slopes, then slopes as free shapes (added step 2b).
+3. Freehand drawing and the toggle, then levels shown on the world map (added step 3b).
+4. Special surfaces, items and the player figure (4a), then moving things (4b).
 5. Jump arcs, routes, numbered beats and callouts.
-6. Logic wires and camera zones.
-7. Trace layer, level presets, neighbour view, level export and a performance test.
+6. Triggers and wires (6a), then camera zones (6b).
+7. Trace photos (7a), level presets (7b), then neighbour view, level export and a performance test (7c).
+
+## Play mode (v3)
+
+v3 makes levels playable, so a design can be tested with a character. Items marked *proposed* are Claude’s suggestions.
+
+### Playing a level
+
+- Any level you draw can be played, and one sample level shows off every piece.
+- Play mode takes keyboard and gamepad.
+- *Proposed:* start from any spot, respawn instantly, change settings while playing, and leave a trail showing each run.
+- *Proposed:* playing never changes the map. Crumbled floors, collected items and moved platforms reset.
+- *Proposed:* the camera shows one screen and obeys the level’s Follow and Fixed camera zones.
+
+### Test character
+
+The feel is inspired by N++: momentum, slopes that launch you, wall jumps and simple controls. It is as tall as the world’s player figure, 2 tiles by default (proposed). A character panel holds the settings.
+
+| Group | Settings |
+| --- | --- |
+| Movement | Walk speed, run speed, jump height, jump distance, weight; *proposed:* acceleration and friction |
+| Water | Buoyancy |
+| Stamina | Size of the bar, drain and refill rates |
+| Damage | Fall damage on or off |
+
+- *Proposed:* jump height and distance are set in tiles, for a full jump from flat ground. Slopes and momentum can add to it.
+- *Proposed:* weight affects floating or sinking, bumpers and crumbling floors, but not jumping or falling, so tuning stays predictable.
+- *Proposed:* settings are saved as named character profiles in the project file.
+
+### Abilities
+
+The panel lists every ability with its own toggle for quick testing.
+
+- Run, jump, wall slide, wall jump, climb and swim.
+- *Proposed:* swim dash and water breath (from Ori), double jump, dash and glide.
+- *Proposed:* each can be linked to a world map ability, so a room can be tested with only what the player has at that point.
+
+### Stamina
+
+One bar serves as air under water and as energy when running. The rules below are *proposed*.
+
+- Running drains it, and an empty bar drops the character to a walk.
+- Being under water drains it, and an empty bar means drowning. Water breath stops the drain.
+- Climbing drains it too.
+- It refills out of water while not running or climbing.
+- An infinite stamina toggle is there for testing.
+- Because the bar is shared, sprinting just before a dive leaves less air.
+
+### Swimming
+
+The reference is *Ori and the Will of the Wisps*: swimming freely in any direction, a swim dash that can launch out of the water, and a fast entry carrying the character deeper. Water currents push the character.
+
+### Level pieces in play
+
+The pieces drawn in v2 come alive: every ground type, thin platforms, movers, rolling objects, trap doors, launch pads, levers, pressure plates, trigger areas, wires and items.
+
+*Proposed:* reaching a door opening says which room it leads to; walking through arrives in v3.1. Locked doors and ability gates stay shut until the character has collected what they need.
+
+New enemies and obstacles (*proposed*):
+
+| Piece | Behaviour | What it tests |
+| --- | --- | --- |
+| Mine and toggle mine | Deadly on touch, or armed by the first touch | Precision, route memory |
+| Crusher | Charges on sight; only one face kills | Timing and baiting |
+| Patrol drone | Follows a path | Rhythm |
+| Chase drone | Follows the character | Escape routes |
+| Rocket turret | Fires homing rockets once it sees the character | Constant movement |
+| Wind | Pushes the character | Air control, weight |
+
+*Proposed:* v3 has no combat; hazards are avoided.
+
+### Next update (v3.1)
+
+- Walk through a door into the next level. This must be in v3.1, and v3 is built so as not to block it.
+- Combat. It goes in as an idea; how it works is not yet decided.
+
+### Build rules
+
+- The v1 rules still apply. Character profiles and new pieces are saved data with a migration; a play session is never saved.
+- *Proposed:* the simulation runs on a fixed time step, so a jump behaves the same on any computer.
+- Play stays at a smooth 60 frames a second.
+
+### Proposed v3 build order
+
+1. Play button and test character: walk, run and jump on all terrain, respawn, camera, keyboard and gamepad.
+2. Character panel: settings, ability toggles, profiles and fall damage.
+3. Wall slide, wall jump, climbing and stamina.
+4. Water: swimming, buoyancy, currents, air and swim dash.
+5. Level pieces come alive, including triggers, wires and door openings.
+6. Enemies and obstacles.
+7. Run trail, jump arcs and gap checks worked out from the character, the sample level and a performance test.
 
 ## Decision log, open questions & parking lot
 
-Sixteen decisions are yours and two are Claude's proposals in the first table, which covers the design phase. All open questions are answered. The build decisions made by Claude Code during v1 follow in the second set of tables.
+Twenty-four decisions are yours and two are Claude's proposals in the first table, which covers the design phase. All open questions are answered. The build decisions made by Claude Code during v1 follow in the second set of tables, and later ones, including all of v2, are at the end of that section.
 
 ### Decision log
 
@@ -391,6 +496,14 @@ Sixteen decisions are yours and two are Claude's proposals in the first table, w
 | 2026-12-24 | Terrain can be drawn as snapped tiles or freehand, with a toggle between them | User |
 | 2026-12-24 | Jump arcs are drawn by hand at first; jump checks come later | User |
 | 2026-12-24 | One level per room, with a view of neighbouring rooms together | User (accepted Claude's recommendation) |
+| 2026-12-26 | v3 adds play mode: a test character inspired by N++ that can also climb and swim | User |
+| 2026-12-26 | Start with one room at a time; walking into the next level must be in the next update (v3.1) | User |
+| 2026-12-26 | Combat is undecided; include the idea in v3.1 | User |
+| 2026-12-26 | Add gamepad support | User |
+| 2026-12-26 | Fall damage is a toggle | User |
+| 2026-12-26 | The character panel lists every ability with its own toggle | User |
+| 2026-12-26 | One stamina bar: air under water, energy when running | User |
+| 2026-12-26 | Any drawn level can be played, and one sample level shows off every piece | User (accepted Claude’s recommendation) |
 
 ### Build decisions (Claude Code)
 
@@ -648,6 +761,269 @@ Decisions made while building v1, copied from the build log in `docs/PJTOMNIA_DE
 | 2026-11-30 | A transparent PNG keeps door gaps in the theme's background colour (doors are drawn as a gap cut into the wall, then the door) | Claude Code, step 8 |
 | 2026-11-30 | The minimap shows every room on shown layers as its parts in the theme's room colours, framed to the map size if set, else to everything on the sheet. It reads the saved map rather than drag previews, and reuses its picture until rooms, icons, layers, regions, map size, theme or its own size change, so it costs about 0.2 ms a frame. Click to centre the view there; drag the frame to move it from where it was grabbed; the wheel over it zooms about the middle of the view | Claude Code, step 8 |
 
+#### v1 step 8, added after review
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-11-30 | A splash screen plays each time Omnia opens (about 2 seconds, while the map loads behind it) and flows into the start menu; a click or any key skips to the menu | User (answered Claude Code question, step 8) |
+| 2026-11-30 | The tutorial is a Tour of Omnia organised by topic in chapters, not by build step | User (answered Claude Code question, step 8) |
+| 2026-11-30 | The tour opens by itself once in each browser, the first time the map is shown (after the start menu, never over it); the ? button then offers it, the shortcut table and What's new. What's new entries no longer open by themselves | User (answered Claude Code question, step 8) |
+| 2026-11-30 | The splash shows the white logo over a slow, soft cyan and green glow | User (answered Claude Code question, step 8) |
+| 2026-11-30 | The logo keeps the draft's idea (the O as an L-shaped room with a square room in its corner, then MNIA) and is drawn as SVG shapes on a 100-unit cap height, so no font file is needed: the O is a square with a 6-unit wall between its rooms, the letters share a 22-unit stroke and flat ends (the A's apex is cut flat), and spacing is evened out by eye. The O alone is the browser-tab icon | Claude Code, step 8 |
+| 2026-11-30 | Splash animation: a faint grid and the glow fade in, the O's two rooms trace their outlines and fill (as rooms are drawn in Omnia), MNIA rises in letter by letter, a light sweeps across, then the logo glides up into the start menu's header and the menu slides in. A key that skips it never reaches the map. With reduced motion turned on it is a plain fade. Tests and picture scripts turn it off | Claude Code, step 8 |
+| 2026-11-30 | The Tour of Omnia has 8 chapters and 32 slides (the map, starting with the start menu; rooms; shapes, regions and groups; layers and selection; doors and keys; icons and text; sheets, presets and saving; looks and export), a chapter list down the side, and ends with a table of every shortcut built from the keymap (a test checks every keymap action is listed). Its first slide shows the logo | Claude Code, step 8 |
+| 2026-11-30 | The ? button opens a small help menu: Tour of Omnia, Keyboard shortcuts (the tour's last slide) and What's new | Claude Code, step 8 |
+| 2026-11-30 | Every What's new and tour picture is made by scripted scenes and was retaken with the finished v1 app (minimap hidden except where it is the subject). Picture scenes use original place names only | Claude Code, step 8 |
+| 2026-11-30 | A start menu follows the splash every time Omnia opens: Continue (the autosaved world, picked first so Enter continues), New world, Load world…, Sample world, Recover…, Tour of Omnia, Keyboard shortcuts and Settings | User (answered Claude Code question, step 8) |
+| 2026-11-30 | The interface says "world" instead of "project" (World menu, New world, Load world…, Rename world, file picker descriptions, file error messages, tour and What's new text). Files stay .omnia.json and nothing in them changes | User (answered Claude Code question, step 8) |
+| 2026-11-30 | Settings holds this computer's preferences only: scroll and zoom input, minimap, all tethers, the splash animation, and showing the tour again. Map settings stay in the inspector | User (answered Claude Code question, step 8) |
+| 2026-11-30 | Add a sample world, Lantern Hollow: hand-made (not random generation), 2 sheets, 27 rooms in four regions (one nested), every door type, two keys and two abilities each given by an icon on the same sheet, and notes; original names only. Opening it keeps the world open before it in Recover, like New and Load | User (answered Claude Code question, step 8) |
+| 2026-11-30 | The start menu is a full-window modal over the map, so map shortcuts never fire while it is up. It sits over the same glow and grid as the splash; the logo glides up into its header and the items slide in one after another. Arrow keys move, Enter picks, Esc continues. A side card describes the item picked; for Continue it shows a picture of the world's sheet, its sheet and room counts, its file and when it was last saved | Claude Code, step 8 |
+| 2026-11-30 | Continue is offered when the world has anything on it, or whenever the menu was opened from the map (World menu → Main menu), so there is always a way back. On a first visit with an empty world, New world comes first | Claude Code, step 8 |
+| 2026-11-30 | With the splash animation turned off in Settings, the start menu appears at once; opening the menu from the map never replays the splash. Cancelling Load world's file picker stays on the menu quietly; a file that cannot be read says why on the menu | Claude Code, step 8 |
+| 2026-11-30 | The Input section moves from Map settings in the inspector to Settings, since it is a preference for this computer, not part of the map | Claude Code, step 8 |
+| 2026-11-30 | Small previews of a world or preset (the Continue card, preset thumbnails) leave out region titles and editing aids, which would crowd them | Claude Code, step 8 |
+
+#### Hosting
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-12-01 | The app is hosted on GitHub Pages, built and published by a GitHub Actions workflow on every push to main (after the unit tests pass). It needs no server, is served over HTTPS (which Chrome's file access needs) and lives beside the code | Claude Code, hosting |
+| 2026-12-01 | The build's base address comes from OMNIA_BASE (default '/'; the workflow sets '/<repository name>/'), and slide pictures written from the site root are prefixed with it, so the same code runs locally and under a sub-path | Claude Code, hosting |
+| 2026-12-01 | Slideshow pictures get their own element per slide and fade in once loaded, and the tour fetches all its pictures when it opens, so a slow download never leaves the previous slide's picture on screen; a picture that cannot be fetched says so. Tour pictures are 16:9 to fill the frame | Claude Code, hosting |
+
+#### v2 step 1: opening a level
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-12-24 | One world-map square is 4 level tiles by default, not the design's proposed 1: a typical room is 6 × 4 squares with 1-square doors, so at 1 there would be no space for a level; at 4, one tile is also the map's quarter-cell snap, so snapped rooms line up with the tile grid. The 16 × 9 screen frame covers 64 × 36 tiles | User (answered Claude Code question, v2 step 1) |
+| 2026-12-24 | A level opens from the Open level button in the room inspector or with Enter, and is left with the Back button or with Esc once there is nothing left to cancel (as Esc already steps out of part editing and groups). Double-click stays part editing | User (answered Claude Code question, v2 step 1) |
+| 2026-12-24 | Copying a room copies its level (paste, duplicate, Alt+drag, duplicated sheets and presets alike) as an independent copy; deleting a room deletes its level, without asking, and undo brings it back | User (answered Claude Code question, v2 step 1) |
+| 2026-12-24 | Neighbouring rooms' outlines, names and doors show faintly around an open level from v2 step 1; their level contents and the connected view come with the neighbour view in step 7 | User (answered Claude Code question, v2 step 1) |
+| 2026-12-24 | A room holds its level as an optional field that stays empty until something is drawn, so opening a level is never an edit; schema 6 adds it to rooms on sheets and in presets, with the tiles-per-cell setting. Elements are tagged by type and kept even when a build does not know the type | Claude Code, v2 step 1 |
+| 2026-12-24 | A level's contents are measured from a map point that moves with its room and stays put when the room is resized; the tile grid starts at that point (at the room's top-left corner while the level is empty), so tiles stay lined up with what is drawn | Claude Code, v2 step 1 |
+| 2026-12-24 | Tiles per map cell is a whole number from 1 to 16, set for the whole world, in Map settings and in an open level: whole tiles keep the map's cell lines on the tile grid | Claude Code, v2 step 1 |
+| 2026-12-24 | An open level is view state, not saved: reloading opens on the map. A level is fitted to the window each time it opens, and leaving it brings back the map's view with the room selected | Claude Code, v2 step 1 |
+| 2026-12-24 | Undoing or redoing something a level does not show (a map edit, a map-only setting) from inside a level returns to the map with a message, so no change happens out of sight; if the room itself goes, its level closes | Claude Code, v2 step 1 |
+| 2026-12-24 | While a level is open the layers, outliner, presets, sheet tabs, minimap and map tools are hidden, and map shortcuts, copy, cut, paste and image export are off, because they act on a map that is out of sight. Enter on a focused button still presses that button | Claude Code, v2 step 1 |
+| 2026-12-24 | Openings show even if the Doors layer is hidden, because they are part of the walls. A door on a neighbour's wall opens this room's wall too, and an incoming one-way door reads "from" its room | Claude Code, v2 step 1 |
+| 2026-12-24 | Until merging and detaching are settled (open question, step 2), a merged room keeps the first level found among its rooms, and a detached part starts with no level | Claude Code, v2 step 1 |
+
+#### v2 step 2: tiles and slopes
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-12-24 | When rooms merge or split, level contents follow the same rule as icons: everything stays where it is on the map and belongs to the room now holding that spot. Merging combines the levels; detaching a part takes the terrain inside it along. Replaces the step 1 stopgap | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | In a level, dragging the Block tool fills a box, as the Room tool does on the map; holding Shift paints tile by tile, and a click places one tile | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | Level terrain is made of pieces that fuse: touching pieces look like one solid mass, but each stroke stays a piece to click, move, resize, copy or delete, as room parts do. An eraser cuts through tile by tile | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | Slopes are drawn by dragging from bottom to top, snapped to tiles, at any length and steepness; they are solid underneath, and a key flips one into a sloped ceiling | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | Thin platforms (jump up through) arrive in v2 step 2 with blocks and slopes: the design lists them under Terrain and the build order does not say when | User (answered Claude Code, v2 step 2) |
+| 2026-12-24 | Terrain is three new tagged element types, `block` (a list of boxes), `slope` (a box and its solid corner) and `platform` (a top edge), measured from the level's origin; the file stays at schema 6, which was made to hold them | Claude Code, v2 step 2 |
+| 2026-12-24 | Touching blocks and slopes are drawn as one mass with one edge round it, in the room's colour, while staying separate pieces in the file; joining is only in the drawing, so nothing has to be split again to edit it | Claude Code, v2 step 2 |
+| 2026-12-24 | Terrain tools always fit the tiles, even in Guide only mode, so ground lines up with doors and with other pieces; Guide only still applies on the map | Claude Code, v2 step 2 |
+| 2026-12-24 | Blocks are trimmed to the room as they are drawn. Terrain that ends up outside later (room shrunk, piece moved) is kept, hatched in the overlap warning colour, counted in the inspector and selectable there | Claude Code, v2 step 2 |
+| 2026-12-24 | The eraser cuts blocks (one cut right through becomes separate pieces), shortens or splits platforms, and takes a slope whole, because part of a slope is no longer a simple slope | Claude Code, v2 step 2 |
+| 2026-12-24 | Boxes, slopes and platforms can be resized; painted or cut blocks of several boxes can be moved and erased but not resized, because stretching them has no clear meaning | Claude Code, v2 step 2 |
+| 2026-12-24 | Detaching a part cuts blocks at the join so a floor through both rooms stays in both; slopes and platforms go whole to the room holding their middle. This goes a little further than the icon rule; approved with the step 2 plan | Claude Code, v2 step 2 |
+| 2026-12-24 | Level keys: B block, S slope, P platform, E eraser, F flips a slope between floor and ceiling. They do nothing on the map | Claude Code, v2 step 2 |
+| 2026-12-24 | The map and levels each have their own tools: a level opens with Select, and leaving it brings back the tool last used on the map | Claude Code, v2 step 2 |
+| 2026-12-24 | Esc in a level steps back one thing at a time: cancel the stroke, put the tool down, clear the selection, return to the map; so it never leaves a level by surprise | Claude Code, v2 step 2 |
+| 2026-12-24 | Copied terrain pastes at the same place in another level, moved inside if the room is smaller. Terrain pastes only in levels and rooms only on the map, with a notice otherwise | Claude Code, v2 step 2 |
+| 2026-12-24 | A level whose last piece is removed becomes empty again, as if never drawn in, so opening and undoing leave no trace in the file | Claude Code, v2 step 2 |
+| 2026-12-24 | What's New opens by itself again, once per new build step, after the start menu and never over the tour (asked for by the user; replaces the v1 step 8 decision that it only opens from the ? menu). It lists every v2 step as a chapter and starts at the first one not seen; someone new gets only the tour | Claude Code, v2 step 2 |
+| 2026-12-24 | Slopes become free shapes edited by their points (drag, add, remove), as a small step of its own before step 3, because freehand needs the same shapes. Not in the design document's build order | User (accepted Claude Code's plan, v2 step 2b) |
+| 2026-12-24 | One element type, `shape` (a ring of points), replaces `slope`; a slope is a shape with three points. The file goes to schema 7, and slopes in older worlds, presets and copied terrain are converted when opened or pasted | Claude Code, v2 step 2b |
+| 2026-12-24 | The Select tool shows the points of a shape as soon as it is the only piece selected, with no separate mode to enter; points replace the resize box, so shapes are not stretched | Claude Code, v2 step 2b |
+| 2026-12-24 | Dragging the small dot in the middle of an edge adds a point there (a click adds one without moving it); Delete removes selected points, never below three; Shift+click selects several, to drag or nudge together | Claude Code, v2 step 2b |
+| 2026-12-24 | Points land on the tile grid; holding Mod while dragging places one anywhere in the room. This is the only way terrain leaves the grid until freehand (step 3) | Claude Code, v2 step 2b |
+| 2026-12-24 | A shape may not cross, touch or fold back on itself: a dragged point stays at its last good spot, and a nudge or delete that would do it is refused with a notice. This keeps later cutting and joining reliable | Claude Code, v2 step 2b |
+| 2026-12-24 | F turns a shape half round in its own box, which for a plain slope is the same floor and ceiling flip as before | Claude Code, v2 step 2b |
+| 2026-12-24 | Edit points in the inspector turns a block into a shape, one way (undo brings the block back); not offered when the block has a hole or parts that only meet at a corner, because one ring of points cannot describe it | Claude Code, v2 step 2b |
+| 2026-12-24 | The eraser still takes a shape whole, and detaching a part still sends it whole to the room holding its middle; cutting through shapes is left for step 3, where freehand needs it too | Claude Code, v2 step 2b |
+| 2026-12-24 | Esc in a level lets go of selected points before the selection | Claude Code, v2 step 2b |
+
+#### v2 step 3: freehand drawing
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-12-24 | With Freehand on, dragging with the ground tool draws the outline of a piece of ground, like a pencil; letting go joins the end to the start and fills it in | User (answered Claude Code, v2 step 3) |
+| 2026-12-24 | Hand-drawn edges are tidied into a smooth line with few points, and each point can be rounded or sharp, on slopes and blocks turned into shapes too | User (answered Claude Code, v2 step 3) |
+| 2026-12-24 | The Tiles / Freehand toggle changes every terrain tool: ground is drawn by hand, slopes, platforms and moved pieces ignore the grid, and the eraser is a round brush; holding Mod snaps to tiles for one drag | User (answered Claude Code, v2 step 3) |
+| 2026-12-24 | The polygon-clipping library (MIT, with two small helper packages) does the cutting and trimming of shapes, which is easy to get subtly wrong by hand; it is used from one module only | User (accepted Claude Code's plan, v2 step 3) |
+| 2026-12-24 | Shift+G switches Tiles / Freehand inside a level, in place of Guide only / Snap, which had almost no effect there; the map keeps its own setting | User (accepted Claude Code's plan, v2 step 3) |
+| 2026-12-24 | The eraser cuts slopes and shapes instead of removing them whole, and detaching part of a room cuts them at the join like blocks (replaces the rules from v2 steps 2 and 2b) | User (accepted Claude Code's plan, v2 step 3) |
+| 2026-12-24 | Shapes gain rounded points and holes and the file format moves to schema 8; both are optional, so older worlds open unchanged | Claude Code, v2 step 3 |
+| 2026-12-24 | A rounded point curves the edges on both sides of it, following an arc; a flat edge runs on smoothly into a round end, and rounding one corner of a long wall does not bow the whole wall | Claude Code, v2 step 3 |
+| 2026-12-24 | Hand-drawn lines are tidied by how they look on screen (to within 2 px), so zooming in gives finer shapes; clear corners stay sharp and long straight runs stay straight | Claude Code, v2 step 3 |
+| 2026-12-24 | A stroke that crosses itself is filled without the crossing, and the parts that then only meet at a point become separate pieces, because one shape cannot touch itself | Claude Code, v2 step 3 |
+| 2026-12-24 | The toggle and the eraser size are not saved with the world and are not undo steps, because they change how you draw and not what is drawn; each visit starts on Tiles with a 2-tile eraser | Claude Code, v2 step 3 |
+| 2026-12-24 | The round eraser is 0.5 to 8 tiles wide, set at the top of the level; a block it cuts becomes a shape, because a block can only have square edges | Claude Code, v2 step 3 |
+| 2026-12-24 | While dragging, nothing hand-drawn is added until the pointer is let go: only the line and a faint fill show, so long strokes stay quick | Claude Code, v2 step 3 |
+| 2026-12-24 | Rounded points are drawn as circles and sharp ones as squares, so they can be told apart without selecting them | Claude Code, v2 step 3 |
+| 2026-12-24 | If a cut cannot be worked out, the piece is left as it was and a notice says so; ground is never lost | Claude Code, v2 step 3 |
+| 2026-12-24 | The Block tool is now called Ground, since it draws both blocks and freehand shapes; its key stays B | Claude Code, v2 step 3 |
+| 2026-12-24 | The world map will show each room's level (its terrain), as its own small step 3b straight after step 3: it gives an overview of the whole world, and the neighbour view in step 7 can reuse it. This changes the design document's rule that only the open level is drawn | User (accepted Claude Code's recommendation, v2 step 3b) |
+| 2026-12-24 | Show levels is switched with Shift+L, a toolbar button and Settings; it starts on and is remembered on this computer, not in the world, like tethers | User (accepted Claude Code's plan, v2 step 3b) |
+| 2026-12-24 | Map image exports include levels when Show levels is on, so a picture matches the screen; in SVG they are shapes, not a picture | User (accepted Claude Code's plan, v2 step 3b) |
+| 2026-12-24 | On the map, levels are for looking at only: clicks still pick the room and Enter opens its level. The minimap, preset thumbnails and the start menu's picture stay plain | User (accepted Claude Code's plan, v2 step 3b) |
+| 2026-12-24 | Terrain left outside its room is not drawn on the map; the level still keeps and flags it | User (accepted Claude Code's plan, v2 step 3b) |
+| 2026-12-24 | Terrain is drawn over the room's fill and under its outline, so walls, doors, names and icons stay clear, and a room lying over another hides its level too | Claude Code, v2 step 3b |
+| 2026-12-24 | Levels fade out as a map cell goes from 3.2 to 1.6 px on screen (10% to 5% zoom at the usual cell size), and ground has an edge line from 16 px (50%): beyond that they are too small to read | Claude Code, v2 step 3b |
+| 2026-12-24 | Each level's shapes are prepared once and reused until its contents change, so moving a room costs nothing extra; small pictures of levels were not needed, as 2,000 rooms with 40,000 pieces stay within the frame budget | Claude Code, v2 step 3b |
+| 2026-12-24 | How levels look on the map is part of each theme: ground is the room's colour darkened, except in Flat Blocks, where it is lightened so it shows on solid rooms and dark names stay readable | Claude Code, v2 step 3b |
+
+#### v2 step 4: surfaces, items, moving things
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-12-24 | A room's icon has its own place in the level: it is one icon (same kind, name and what it gives) that starts where it sits on the map, but moving it in the level does not move it on the map, so levels can be exact while the map stays tidy | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | Special surfaces are ground with a type (solid, kill, water, breakable, crumbling, bumper), picked in the Ground tool like door types: they draw as tiles or freehand, keep editable points, can be erased, and any piece can change type later | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | Moving things are shown still, with their path, arrows and a faint copy at every stop; nothing animates | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | An item placed in a level stays in the level unless its Show on the map switch is on, so small pickups do not crowd the map | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | The player figure starts 2 tiles tall; its height is one setting for the whole world | User (answered Claude Code question, v2 step 4) |
+| 2026-12-24 | Step 4 is built in two parts, each reviewed and committed on its own: 4a (special surfaces, items, player figure) and 4b (moving things), because it is the largest step; the design's build order lists it as one | User (accepted Claude Code's plan, v2 step 4) |
+| 2026-12-24 | Barrels in a level launch the player, with an arrow for the direction; the design only says barrels | User (accepted Claude Code's plan, v2 step 4) |
+| 2026-12-24 | Deleting a room's map icon inside its level also deletes it from the map, because it is one icon | User (accepted Claude Code's plan, v2 step 4) |
+| 2026-12-24 | Keys inside a level: I items, C player figure, M moving things, and 1 to 6 for the ground types; on the map M is still the minimap and 1 to 6 the door types | User (accepted Claude Code's plan, v2 step 4) |
+| 2026-12-24 | A piece of ground stores its type as an optional `surface`, and water its current as `flow`; solid stores nothing, so ground drawn before this step reads the same. A type this build does not know is kept and drawn as solid | Claude Code, v2 step 4a |
+| 2026-12-24 | Where types overlap they are drawn, and picked, in one fixed order from back to front: water, solid, breakable, crumbling, bumper, kill. Hazards and springs are never hidden behind plain ground | Claude Code, v2 step 4a |
+| 2026-12-24 | Every type is told apart by a mark as well as a colour (spikes, waves or arrows, cracks, a broken outline, springs), so levels read without relying on colour; marks are left out once a tile is under 7 pixels | Claude Code, v2 step 4a |
+| 2026-12-24 | 1 to 6 pick the type of the next piece with the Ground and Platform tools, and change the selected pieces with any other tool; one key does the obvious thing in each case. The Slope tool always draws solid | Claude Code, v2 step 4a |
+| 2026-12-24 | A map icon that has not been moved in its level shows at its map spot, one tile large; its own place in the level is stored on the icon the first time it is moved or resized there, moves with the room, and is forgotten if the icon goes to another room | Claude Code, v2 step 4a |
+| 2026-12-24 | Show on the map turns a level item into a real map icon (one cell large, on the Icons layer) and back, keeping its id, name and what it gives, so there is never a second copy to keep in step | Claude Code, v2 step 4a |
+| 2026-12-24 | Items and player figures count as outside the room by their middle, and the eraser never touches them (Delete removes them); they are single things, not ground to be cut | Claude Code, v2 step 4a |
+| 2026-12-24 | Icons on a hidden layer are hidden in the level too, and ones on a locked layer show but cannot be picked, so layers mean the same in both places | Claude Code, v2 step 4a |
+| 2026-12-24 | An item in a level that gives a key or ability counts as a source of it: it clears the outliner warning, and a locked door's inspector links to that level | Claude Code, v2 step 4a |
+| 2026-12-24 | Player figures are not shown on the world map; they are there to judge scale, which cannot be seen at map size | Claude Code, v2 step 4a |
+| 2026-12-24 | I, C and 1 to 6 mean different things on the map and in a level: a key goes first to the action that works where the person is | Claude Code, v2 step 4a |
+| 2026-12-24 | Only the selected pieces in view are outlined, because outlining every selected piece took moving 4,000 at once over one frame | Claude Code, v2 step 4a |
+| 2026-12-24 | The barrel in levels becomes a Launch Pad: a pad with an arrow for where it launches the player. Replaces the barrel in the design's list of moving things | User (instruction, v2 step 4b) |
+| 2026-12-24 | Moving things are four new element types (`mover`, `roller`, `trapDoor`, `launchPad`), and the file format moves to schema 10. Older worlds open unchanged; one that is not well formed is kept and left alone | Claude Code, v2 step 4b |
+| 2026-12-24 | One drag draws a moving thing: from where it starts to its first stop, from a trap door's hinge to its other end, or from a launch pad to where it throws the player. More stops are added from the small dots, so the common case is one gesture | Claude Code, v2 step 4b |
+| 2026-12-24 | Keys 1 to 4 pick the kind while the Moving things tool (M) is active; at other times 1 to 6 still set the type of ground | Claude Code, v2 step 4b |
+| 2026-12-24 | A mover is a thin platform or a block, and can be switched in the inspector. It is drawn 3 tiles wide as a platform or 2 x 2 as a block, then resized | Claude Code, v2 step 4b |
+| 2026-12-24 | A loop needs three stops; until then it goes back and forth, which would look the same. A rolling object only goes one way, first stop to last | Claude Code, v2 step 4b |
+| 2026-12-24 | A selected path has a dot past its end to carry it on, as well as one on each leg. A thing with one stop shows no point, so dragging or deleting it acts on the whole thing | Claude Code, v2 step 4b |
+| 2026-12-24 | Resizing changes the thing where it starts and moves its path along, so its stops keep their distances and stay on the tile lines | Claude Code, v2 step 4b |
+| 2026-12-24 | Flip (F) also swaps a trap door's hinge, points a launch pad the other way and runs a path from its end | Claude Code, v2 step 4b |
+| 2026-12-24 | A moving thing counts as outside the room when the middle of any stop is. A launch pad's arrow may leave the room, because it can throw the player through an opening | Claude Code, v2 step 4b |
+| 2026-12-24 | Moving things go whole to the room holding where they start when rooms are merged or detached, and the eraser leaves them alone | Claude Code, v2 step 4b |
+| 2026-12-24 | A box selection picks moving things where they start, not by their paths, so ground under a path can be selected without them | Claude Code, v2 step 4b |
+| 2026-12-24 | All moving things share one theme colour (yellow), apart from the special surfaces' colours. They show the warning colour when outside the room | Claude Code, v2 step 4b |
+| 2026-12-24 | On the world map moving things are outlines where they start, without paths, hidden once a tile is under 1.5 screen pixels | Claude Code, v2 step 4b |
+
+#### v2 step 5: jump arcs, routes, callouts
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-12-24 | A jump arc is dragged from take-off to landing; a point at the top sets its height and lean, and it shows how far and high the jump is in tiles. Nothing checks whether it is possible | User (answered Claude Code question, v2 step 5) |
+| 2026-12-24 | A route is drawn as one stroke, tidied into a smooth line with points to edit and arrows for its direction | User (answered Claude Code question, v2 step 5) |
+| 2026-12-24 | Beats sit on a route and number themselves along it from 1, with an optional short text | User (answered Claude Code question, v2 step 5) |
+| 2026-12-24 | An alternative idea is a kind of callout with its own look and an Idea tag, not a state any piece can have | User (answered Claude Code question, v2 step 5) |
+| 2026-12-24 | Keys inside a level: J jump arc, R route, T callout, H hides or shows all markup, and 1 to 3 the kind of route. R and T stay Room and Text on the map | User (approved plan, v2 step 5) |
+| 2026-12-24 | Markup (arcs, routes, beats, callouts) is not shown on the world map; routes across the map stay in the parking lot | User (approved plan, v2 step 5) |
+| 2026-12-24 | Markup is flagged as outside only when all of it is outside its room, because routes and jumps often run out through a door | User (approved plan, v2 step 5) |
+| 2026-12-24 | Whether markup is hidden is remembered on the computer, not saved in the world, like Show levels | User (approved plan, v2 step 5) |
+| 2026-12-24 | Markup is three new element types in a level (jump arc, route, callout), and the file format moves to schema 11: older worlds open unchanged | Claude Code, v2 step 5 |
+| 2026-12-24 | A jump arc is two half parabolas that meet at its top, so it can lean. Moving an end keeps its lean and height, and the top moves sideways in half tiles, since the middle of a jump is often between two tiles | Claude Code, v2 step 5 |
+| 2026-12-24 | A beat stores how far along its route it is, never its number: numbers are worked out when shown, so they cannot go wrong | Claude Code, v2 step 5 |
+| 2026-12-24 | Routes and callouts never keep to tiles, even with Tiles on: they show the way and are not built. The ends of a route are always sharp | Claude Code, v2 step 5 |
+| 2026-12-24 | A route stroke is tidied into as few points as follow it closely, so it stays easy to edit | Claude Code, v2 step 5 |
+| 2026-12-24 | Keys 1 to 3 also change the kind of selected routes, as 1 to 6 do for ground. F turns jumps and routes round | Claude Code, v2 step 5 |
+| 2026-12-24 | Beat numbers and arrows keep their size on screen and shrink only when zoomed far out. The text of beats shows close up, so a level seen from afar is not covered in words | Claude Code, v2 step 5 |
+| 2026-12-24 | Callout text is part of the level: it zooms with it and wraps, so a callout always covers the same place | Claude Code, v2 step 5 |
+| 2026-12-24 | After typing a new callout the tool goes back to Select, and one left empty is not kept. A click without a drag puts the text beside the spot, and a double-click edits it | Claude Code, v2 step 5 |
+| 2026-12-24 | Pasting or selecting markup while it is hidden shows it again, so nothing changes unseen | Claude Code, v2 step 5 |
+| 2026-12-24 | The hide switch is also on the toolbar and in Settings | Claude Code, v2 step 5 |
+| 2026-12-24 | Edits inside a level skip the checks that move doors with rooms, and what is outside a room is remembered as a list and not a map of pieces, which grew until Chrome paused to clean it up: needed to move 4,000 pieces at once smoothly | Claude Code, v2 step 5 |
+| 2026-12-24 | Where a beat sits on a point of its route, the beat is shown and picked first; slide it along to reach the point, so its number is never covered | Claude Code, v2 step 5 |
+
+#### v2 step 6: logic wires and camera zones
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-12-24 | Triggers are new pieces in a level (a lever, a pressure plate and an area to walk into), and a wire can also start from an item, such as a boss whose defeat opens a door | User (answered Claude Code question, v2 step 6) |
+| 2026-12-24 | There is no spawner piece: a wire that ends on an item, such as an enemy or a key, means the trigger makes it appear, and the item gets a small mark | User (answered Claude Code question, v2 step 6) |
+| 2026-12-24 | A camera zone is a box with a kind: Follow (the camera follows the player and never shows past the box) or Fixed (one still view). It can have a name, and nothing moves on screen | User (answered Claude Code question, v2 step 6) |
+| 2026-12-24 | Levels have their own camera size, 32 × 18 tiles by default, as one setting for the whole world. The map's 16 × 9 cell screen frame stays as it is, since it covers 64 × 36 tiles and most rooms are smaller than that | User (answered Claude Code question, v2 step 6) |
+| 2026-12-24 | Step 6 is built in two parts, 6a (triggers and wires) and 6b (camera zones), each with its own review, because they have little to do with each other | User (approved plan, v2 step 6) |
+| 2026-12-24 | Wires stay in one level: they reach the doors in its room's own walls, but nothing inside other rooms | User (approved plan, v2 step 6) |
+| 2026-12-24 | Ground cannot be wired; a trap door or a mover does that job | User (approved plan, v2 step 6) |
+| 2026-12-24 | H also hides wires, trigger areas and camera zones. Levers and pressure plates stay, since they are real pieces | User (approved plan, v2 step 6) |
+| 2026-12-24 | A wire to a door is only a note in the level and does not change the door on the map | User (approved plan, v2 step 6) |
+| 2026-12-24 | Keys inside a level: W for triggers and wires and Z for camera zones, with 1 to 3 and 1 to 2 for the kind while the tool is active | User (approved plan, v2 step 6) |
+| 2026-12-24 | There are two new level element types, `trigger` and `wire`, and the file format moves to schema 12. Older worlds open unchanged; a kind of trigger this build does not know is treated as an area | Claude Code, v2 step 6 |
+| 2026-12-24 | A wire stores only the ids of its two ends and its text. Where it runs is worked out when it is drawn, so it always follows both ends, doors on the map included | Claude Code, v2 step 6 |
+| 2026-12-24 | Deleting something deletes its wires in the same undo step, wherever it is deleted (level or map). A wire to something this build does not know is kept | Claude Code, v2 step 6 |
+| 2026-12-24 | With the Logic tool, pressing on a trigger or an item starts a wire, a click on one selects it, and anywhere else places a trigger. A lever or plate can still be placed inside an area, since an area can cover a whole room | Claude Code, v2 step 6 |
+| 2026-12-24 | A lever is 1 tile, and a pressure plate 2 tiles wide on the bottom of a tile. Freehand places them anywhere. Plates and areas can be resized, a lever cannot | Claude Code, v2 step 6 |
+| 2026-12-24 | An area is picked by its edge, or by a click on nothing else inside it, so what is in it stays easy to pick. Once selected, dragging its inside moves it | Claude Code, v2 step 6 |
+| 2026-12-24 | The same two things cannot be wired twice in the same direction; trying selects the wire that is there | Claude Code, v2 step 6 |
+| 2026-12-24 | Wires hang a little and have their own dash, a plug where they start and an arrow where they end, so they can be told from routes and jumps without the colour. A loose wire is in the warning colour and ends in a cross | Claude Code, v2 step 6 |
+| 2026-12-24 | What a wire says shows from 10 pixels a tile, or whenever the wire is selected, so a whole level stays readable from far out | Claude Code, v2 step 6 |
+| 2026-12-24 | The plus on items that appear stays when H hides wires, because it says something about the item | Claude Code, v2 step 6 |
+| 2026-12-24 | A trigger counts as outside the room by its middle, like items. Wires are never flagged as outside, only as loose | Claude Code, v2 step 6 |
+| 2026-12-24 | Keys 1 to 3 pick the kind of trigger while the tool is active, and otherwise change selected triggers in place, keeping their wires | Claude Code, v2 step 6 |
+| 2026-12-24 | Wires of an icon on a hidden layer are not drawn, but are kept and not called loose | Claude Code, v2 step 6 |
+| 2026-12-24 | Wires are looked up by their own boxes instead of the level's spatial index, and their curves are worked out only when drawn or picked. A long wire crosses hundreds of index squares, which dropped frames when 600 of them moved | Claude Code, v2 step 6 |
+| 2026-12-24 | A wire to something in an area starts from the area's top edge when the nearest edge is too close for the line to show, as for an enemy standing on its floor | Claude Code, v2 step 6 |
+| 2026-12-24 | Camera zones are one new element type, `zone`, with a kind, a name and a box. The camera size is two numbers in the scale settings, 32 × 18 tiles to begin with and 4 to 256 allowed. The file format moves to schema 13, and older worlds gain only the camera size | Claude Code, v2 step 6 |
+| 2026-12-24 | A zone is picked by its edge or by the tag in its corner, never by its inside, because a zone often covers the whole room and would get in the way of everything in it | Claude Code, v2 step 6 |
+| 2026-12-24 | The tag shows the kind and name, keeps its size on screen, cuts long names short, and is left out when the zone is too small on screen | Claude Code, v2 step 6 |
+| 2026-12-24 | Follow zones have a single line and Fixed zones a double one, so they can be told apart without reading or relying on colour. Zones have no fill, for the same reason they are not picked by their inside | Claude Code, v2 step 6 |
+| 2026-12-24 | A click with the Camera tool places one screen round the pointer, kept inside the room where it fits and round the middle of the room where it does not. A dashed box shows it first. Clicking the edge or tag of a zone selects it instead | Claude Code, v2 step 6 |
+| 2026-12-24 | The dashed one-screen box shows only while exactly one zone is selected, to keep the level calm. It turns to the warning colour when a Follow zone is smaller than one screen | Claude Code, v2 step 6 |
+| 2026-12-24 | Only Follow zones are warned about as too small. A Fixed zone may be any size: its view is one screen on its middle, and the box is where the view applies | Claude Code, v2 step 6 |
+| 2026-12-24 | Keys 1 and 2 also change selected zones, like the kinds of triggers. A kind of zone from a later version is treated as Fixed and kept as it is | Claude Code, v2 step 6 |
+| 2026-12-24 | Detaching a room keeps each zone whole, in the room its middle is in, and pasting keeps only the middle inside the room, since zones may be larger than their room | Claude Code, v2 step 6 |
+| 2026-12-24 | Wires cannot lead to camera zones, as the plan names only doors, moving things and items | Claude Code, v2 step 6 |
+
+#### v2 step 7: trace photos, presets, neighbour view, export
+
+| Date | Decision | Source |
+| --- | --- | --- |
+| 2026-12-24 | Trace photos are kept in the world file, shrunk to about 2,000 pixels on their longer side, so they are always there, on any computer | User (answered Claude Code question, v2 step 7) |
+| 2026-12-24 | The neighbour view draws the levels of connected rooms in full but dimmed round the open one. One level is edited at a time, and double-clicking a neighbour opens it | User (answered Claude Code question, v2 step 7) |
+| 2026-12-24 | Level presets have their own list in the same library: the Presets drawer lists level pieces inside levels and rooms on the map, and one library file shares both | User (answered Claude Code question, v2 step 7) |
+| 2026-12-24 | Export image inside a level exports that level: all of it, the selected pieces or the current view, with switches for markup and wires, camera zones and neighbouring levels. One picture at a time | User (answered Claude Code question, v2 step 7) |
+| 2026-12-24 | v2 step 7 is built in three parts, 7a (trace photos), 7b (level presets) and 7c (neighbour view, level export and the final speed check), each with its own review and commit | User (approved the v2 step 7 plan) |
+| 2026-12-24 | U shows or hides trace photos and N the neighbour view, inside levels only | User (approved the v2 step 7 plan) |
+| 2026-12-24 | Trace photos are only for the person drawing: they never show on the world map or in exported pictures | User (approved the v2 step 7 plan) |
+| 2026-12-24 | Presets leave trace photos out, saved rooms too, so library files stay small. Copying or duplicating a room keeps its photos | User (approved the v2 step 7 plan) |
+| 2026-12-24 | Trace photos turn in quarter turns only | User (approved the v2 step 7 plan) |
+| 2026-12-24 | The neighbour view shows ground, items and moving things, but not the neighbours' markup, wires or camera zones | User (approved the v2 step 7 plan) |
+| 2026-12-24 | Trace photos are a new element type, `trace`, that points at a picture in a new project list, `pictures`, so copies of a room or photo store the picture once. The file format moves to schema 14; older worlds gain only the empty list | Claude Code, v2 step 7 |
+| 2026-12-24 | Photos are drawn again as WebP at 85% quality, at most 2,000 pixels on the longer side, which also leaves out details such as where they were taken. Chrome can't open iPhone HEIC files, so Omnia asks for a JPEG or PNG | Claude Code, v2 step 7 |
+| 2026-12-24 | A photo is unlocked only while it is being adjusted, and the lock is not saved: clicks, selection boxes, Select all and the eraser always ignore the others. One rule covers every way of finishing (Done, Esc, clicking elsewhere) | Claude Code, v2 step 7 |
+| 2026-12-24 | A new photo is as large as fits in the room, at 50% opacity, in the middle or where it was dropped. It never snaps to tiles, and arrows move it a quarter of a tile, because sketches rarely match the grid | Claude Code, v2 step 7 |
+| 2026-12-24 | Photos sit behind the grid lines as well as the ground, so tiles can still be counted. They are cut off at the room's edge, except while being adjusted | Claude Code, v2 step 7 |
+| 2026-12-24 | A picture no level shows is left out when saving, but kept until the world is closed so undo can bring its photo back | Claude Code, v2 step 7 |
+| 2026-12-24 | Pasting a room or photo into another world brings its pictures along, in the same undo step | Claude Code, v2 step 7 |
+| 2026-12-24 | Splitting a room keeps each photo whole, in the room its middle is in, and photos are never flagged as outside the room | Claude Code, v2 step 7 |
+| 2026-12-24 | Dropping a file on Omnia never makes Chrome leave the page to show it. On the map, a dropped or pasted picture gets a message to open a level first | Claude Code, v2 step 7 |
+| 2026-12-24 | Only pictures stored in the file are drawn, never links, so opening a world from someone else contacts no other site. A picture that can't be read shows as a dashed box | Claude Code, v2 step 7 |
+| 2026-12-24 | Level presets are a list of their own in the world, `levelPresets`, beside the room presets. The file format moves to schema 15; older worlds and library files gain only the empty list | Claude Code, v2 step 7 |
+| 2026-12-24 | ⌘⇧P works inside levels too, where it saves the selected pieces. With nothing selected it only says so | Claude Code, v2 step 7 |
+| 2026-12-24 | A level preset keeps its pieces' place on the tiles: it is measured from its first whole tile, so what was drawn off the tiles stays off them by as much | Claude Code, v2 step 7 |
+| 2026-12-24 | Dragged in, a level preset snaps by whole tiles, or goes anywhere in Freehand, with ⌘ swapping the two as for other pieces. It stays inside the room, except in a direction where it is larger than the room | Claude Code, v2 step 7 |
+| 2026-12-24 | A map icon saved in a level preset becomes an item only in the level, so placing a preset never adds icons to the map | Claude Code, v2 step 7 |
+| 2026-12-24 | Wires to doors are left out of level presets, because the doors belong to the room | Claude Code, v2 step 7 |
+| 2026-12-24 | The drawer is open or closed for the map and levels together, as one setting. Its button is in the level's top bar, because the sheet tabs are hidden there | Claude Code, v2 step 7 |
+| 2026-12-24 | Import and Export always act on both kinds of preset, and the message says how many of each, because the drawer lists one kind at a time | Claude Code, v2 step 7 |
+| 2026-12-24 | Level presets keep their size in map cells when placed in a world with another tile size, as pasting already does | Claude Code, v2 step 7 |
+| 2026-12-24 | Fix to step 7a: adding or adjusting a trace photo switches to the Select tool, and picking another tool finishes adjusting. Before, a photo added while drawing could not be moved until Select was chosen | Claude Code, v2 step 7 |
+| 2026-12-24 | The neighbour view (N, or Neighbours in the level's top bar) is off at first and is remembered by the browser, not saved in the world, because it is a way of looking, not part of the design | Claude Code, v2 step 7 |
+| 2026-12-24 | A neighbour is a room on a shown layer that a door on an outer wall leads to or from, wherever it is on the map. Rooms that only touch stay as faint outlines | Claude Code, v2 step 7 |
+| 2026-12-24 | Neighbours show levers and pressure plates as well as ground, items and moving things, as those are things in the room. Player figures, trigger areas and pieces left outside their room are not shown | Claude Code, v2 step 7 |
+| 2026-12-24 | Double-clicking a neighbour needs the Select tool, so drawing tools never change level by accident. Esc then goes to the map, not back through the levels visited | Claude Code, v2 step 7 |
+| 2026-12-24 | Pictures of a level draw a tile at 32 px at 1×, and the whole level includes space for the labels at its doors. The file is named after the world and the room | Claude Code, v2 step 7 |
+| 2026-12-24 | Pictures of a level leave out selections, warnings, pieces outside the room (ground is cut at the wall) and wires with an end missing, because they are for showing the design to others | Claude Code, v2 step 7 |
+| 2026-12-24 | The markup, camera zone and neighbour switches in Export start as the level is shown on screen, so the picture matches what you see unless you change them | Claude Code, v2 step 7 |
+| 2026-12-24 | With neighbours on, a picture of the whole level covers the whole of each neighbour beside it, but not one placed elsewhere on the map, which would make a mostly empty picture | Claude Code, v2 step 7 |
+| 2026-12-24 | A picture of selected pieces has no room walls, neighbours or doors around them, only the pieces, the wires between them and a tile of margin | Claude Code, v2 step 7 |
+| 2026-12-24 | Fix to step 3b: exporting the map as SVG failed when a level shown on it had rounded ground | Claude Code, v2 step 7 |
+| 2026-12-24 | Fix to v1: PNG export sometimes stalled for one to seven seconds, because Chrome only makes PNGs in a page when nothing else is going on. A small background worker now makes the file, which does not wait | Claude Code, v2 step 7 |
+
 ### Open questions
 
 - [x] Can rooms overlap, or should overlaps be blocked or flagged as likely mistakes?
@@ -678,5 +1054,3 @@ Ideas that are not scheduled yet.
 - Variants: snapshot a map state and compare it with another ("Layout A vs B"); version history.
 - PDF export for printing.
 - **Randomly generated maps (major feature):** generate a whole map with distinct regions, room shapes and connections, including randomly generated regions. The result opens as an ordinary map that can be edited like any other. Depends on the shape upgrade (diagonal, curved and jagged edges) for varied room shapes.
-- Jump checks: set the player's size and jump distance, and flag jumps that cannot be made.
-- Play mode: run a figure around a level to feel the jumps.
