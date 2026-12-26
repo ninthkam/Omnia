@@ -1,8 +1,9 @@
 import type { Body } from './body';
 import type { Character } from './character';
 import type { PlayWorld } from './playWorld';
-import { resetSignals, stepSignals } from './signals';
-import { openDoor, resetTravel, stepTravel, type Mover, type TrapDoor } from './travel';
+import { keepItems, resetItems, stepItems, type Touch } from './items';
+import { keepSignals, resetSignals, stateOf, stepSignals } from './signals';
+import { keepTravel, openDoor, resetTravel, stepTravel, type Mover, type TrapDoor } from './travel';
 
 /**
  * Ground that does something when it is touched: breakable, crumbling and
@@ -49,8 +50,9 @@ export function tread(world: PlayWorld, piece: Touched | null, weight: number): 
   world.changed.add(piece);
 }
 
-/** One tick of the level itself, before the character's. */
-export function stepWorld(world: PlayWorld, dt: number, at: Character, body: Body): void {
+/** One tick of the level itself, before the character's. Returns the items that were just touched. */
+export function stepWorld(world: PlayWorld, dt: number, at: Character, body: Body): readonly Touch[] {
+  const touched = stepItems(world.items, at, body, (id) => stateOf(world.signals, id) === 'waits');
   stepSignals(world.signals, at, body);
   stepTravel(world.travel, dt, at, body);
   world.solid.moving = world.travel.nearMovers;
@@ -61,13 +63,36 @@ export function stepWorld(world: PlayWorld, dt: number, at: Character, body: Bod
     // A hair of slack, so it lasts the same number of ticks however they add up.
     if (piece.left <= 1e-9) smash(world, piece);
   }
+  return touched;
 }
 
 /** Puts the level back as it was at the start. */
 export function resetWorld(world: PlayWorld): void {
   for (const piece of world.changed) [piece.gone, piece.left, piece.age] = [false, null, 0];
   world.changed.clear();
+  resetItems(world.items);
   resetSignals(world.signals);
   resetTravel(world.travel);
   world.solid.moving = world.travel.nearMovers;
+}
+
+/** Long enough ago that nothing is seen of it any more. */
+const LONG_GONE = 60;
+
+/**
+ * Remembers the level as it is now, for a save point. What it returns puts it
+ * back like that. Ground that was only shaking is whole again, and trap doors
+ * that nothing holds open are shut, so nobody comes back to a floor on its way out.
+ */
+export function keepWorld(world: PlayWorld): () => void {
+  const gone = [...world.changed].filter((p) => p.gone);
+  const back = [keepItems(world.items), keepSignals(world.signals), keepTravel(world.travel)];
+  return () => {
+    resetWorld(world);
+    for (const piece of gone) {
+      [piece.gone, piece.age] = [true, LONG_GONE];
+      world.changed.add(piece);
+    }
+    for (const put of back) put();
+  };
 }

@@ -126,12 +126,12 @@ test('abilities switch off, and follow what the player has', async ({ page }) =>
   await openRoomLevel(page, SCENE, 'Shaft', { characterInPlay: true });
   await page.keyboard.press('Enter');
   await until(page, 'c.grounded');
-  await expect(page.getByTestId('player-has').getByRole('listitem')).toHaveText(['Jump Boots']);
+  await expect(page.getByTestId('player-has').getByRole('listitem')).toHaveText(['Jump Boots', 'Moss Key']);
   await page.getByTestId('ability-jump-link').selectOption({ label: 'Jump Boots' });
   await page.keyboard.press('Space', { delay: 60 });
   await until(page, '!c.grounded');
   await until(page, 'c.grounded');
-  await page.getByTestId('player-has').getByRole('checkbox').uncheck();
+  await page.getByTestId('player-has').getByRole('checkbox', { name: 'Jump Boots' }).uncheck();
   await page.keyboard.press('Space', { delay: 60 });
   await page.waitForTimeout(100);
   expect((await character(page))!.grounded).toBe(true);
@@ -145,7 +145,7 @@ test('abilities switch off, and follow what the player has', async ({ page }) =>
   await page.keyboard.up('Shift');
   // A new ability can be made and linked from here, and play goes on.
   await page.getByTestId('ability-run-link').selectOption({ label: 'New ability…' });
-  await expect(page.getByTestId('player-has').getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByTestId('player-has').getByRole('listitem')).toHaveCount(3);
   expect(await character(page)).not.toBeNull();
 });
 

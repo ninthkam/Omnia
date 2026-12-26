@@ -6,6 +6,7 @@ import { inflateRect } from '../geometry/rect';
 import { roomOutline } from '../geometry/roomOutline';
 import type { GridSettings, LevelElement, Rect, Requirement, Room, Vec } from '../model/types';
 import { isItem } from '../model/terrain';
+import type { Items } from '../play/items';
 import { stateOf, type Signals } from '../play/signals';
 import type { Shown } from '../play/travel';
 import type { Theme } from '../themes/theme';
@@ -81,6 +82,9 @@ export interface LevelScene {
   moved?: (id: string) => Shown | null;
   /** What triggers have set off while the level is played. */
   signals?: Signals;
+  /** Its items while it is played, and the save point reached last. */
+  items?: Items;
+  savedAt?: string | null;
   /** Set for a picture of the level: nothing is flagged, `alone` leaves out everything outside the room, and the background can be left out. */
   picture?: { alone: boolean; background: boolean };
 }
@@ -192,8 +196,13 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   endGroup(ctx);
 
   const { signals } = s;
-  // Items that wait for a trigger are not there yet.
-  const visible = (s.terrain.markup ? all : all.filter((e) => !isOverlay(e))).filter((e) => !signals || !isItem(e) || stateOf(signals, e.id) !== 'waits');
+  // Items that wait for a trigger are not there yet, and what was collected or opened is gone.
+  const there = (e: LevelElement) => {
+    if (!signals || !isItem(e)) return true;
+    const item = s.items?.byId.get(e.id);
+    return stateOf(signals, e.id) !== 'waits' && !(item?.on && (item.role === 'pickup' || item.role === 'lock'));
+  };
+  const visible = (s.terrain.markup ? all : all.filter((e) => !isOverlay(e))).filter(there);
   const outside = s.picture ? NOTHING : new Set(outsideElements(room, s.contents, s.player));
   beginGroup(ctx, 'ground', 'Ground');
   drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
@@ -221,7 +230,7 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const walls = wallsWithGaps(outline, openings);
   drawWallPieces(ctx, s, walls, theme.wall?.color ?? themedRoomColors(theme, color).stroke);
   let doorsDrawn = 0;
-  const shown = openings.filter((o) => onScreen(o, view)).map((o) => openingNow(o, signals));
+  const shown = openings.filter((o) => onScreen(o, view)).map((o) => openingNow(o, s));
   for (const [o, state] of shown) if (drawOpening(ctx, s, o, state)) doorsDrawn++;
   for (const [o, state] of shown) drawOpeningLabel(ctx, s, o, state);
   endGroup(ctx);

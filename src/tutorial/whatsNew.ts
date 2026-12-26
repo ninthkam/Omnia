@@ -1339,6 +1339,44 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-5d',
+    title: "What's new: items, saves and doors",
+    slides: [
+      {
+        title: 'Pick things up',
+        body: [
+          'Touch a key, an upgrade or any other pickup to collect it. It counts for this run only, and your world stays as it is.',
+          '- An ability switches on the moves linked to it. To try that, untick it under Player has in the Character panel ({view.character}) first.',
+          '- A key that lies in the level has to be picked up there. Keys from other rooms go by Player has, which lists keys too now.',
+        ],
+        image: '/whats-new/v3-step-5d/pickup.png',
+        imageAlt: 'The character past a ledge, with a message that it got the Jump Boots and can now use Double jump',
+      },
+      {
+        title: 'Save points',
+        body: [
+          'Touch a save point, and from then on the character comes back there.',
+          '- What you did before saving is kept: things collected, ground broken and levers pulled. What came after is undone.',
+          '- A ring shows the save point in use.',
+          '- Stop and Play, or a click in the level, starts afresh.',
+        ],
+        image: '/whats-new/v3-step-5d/save.png',
+        imageAlt: 'The character at a save point with a ring round it, and the message Saved here',
+      },
+      {
+        title: 'Doors, locks and wires',
+        body: [
+          'Reach a door and it says which room it leads to, and what it needs. It shows as open once you have that. Walking through comes in a later version.',
+          '- A lock in the level opens when you touch it with its key.',
+          '- Items set off what they are wired to: a pickup when collected, a lock when opened, an enemy or boss when touched. Until there is combat, touching one counts as beating it.',
+          '- Enemies do no harm yet.',
+        ],
+        image: '/whats-new/v3-step-5d/door.png',
+        imageAlt: 'The character at a locked door, with the message To Garden: needs Red Key',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

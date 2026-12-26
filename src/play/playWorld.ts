@@ -6,6 +6,7 @@ import { subtractAreas, type Area } from '../geometry/polygonOps';
 import { combineRects } from '../geometry/rectRegion';
 import { flowSpeedOf, groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isBlock, isPlatform, isShape } from '../model/terrain';
+import { itemsOf, type Items } from './items';
 import { newPiece, type Piece, type PieceKind, type Touched } from './pieces';
 import { signalsOf, type Signals } from './signals';
 import { travelOf, type Mover, type Travel } from './travel';
@@ -108,6 +109,7 @@ export interface PlayWorld {
   travel: Travel;
   /** Triggers, and what they set off. */
   signals: Signals;
+  items: Items;
   /** The room's box. */
   bounds: Box;
   /** Whether a point is in the open: in the room, and not in the ground or a kill floor. */
@@ -122,8 +124,9 @@ export interface PlayWorld {
   current(p: Vec): Vec;
 }
 
-/** `tile` is the size of a tile in map units, `origin` where the level is measured from, and `doorIds` the doors in the room's walls. */
-export function buildWorld(room: Room, elements: readonly LevelElement[], tile: number, origin: Vec, doorIds: readonly string[] = []): PlayWorld {
+/** `tile` is the size of a tile in map units, `origin` where the level is measured from, `doorIds` the doors in the room's walls, and `keyIds` the world's keys. */
+export function buildWorld(room: Room, elements: readonly LevelElement[], tile: number, origin: Vec, doorIds: readonly string[] = [], keyIds: ReadonlySet<string> = new Set()): PlayWorld {
+  const items = itemsOf(elements, tile, keyIds);
   const rects = roomRects(room.parts, origin);
   const inside = rectAreas(combineRects(rects));
   const solids: Area[] = [];
@@ -180,7 +183,8 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     ledges,
     changed: new Set(),
     travel,
-    signals: signalsOf(elements, doorIds, travel, tile),
+    signals: signalsOf(elements, doorIds, travel, items, tile),
+    items,
     climbs: front.some((f) => f.climbable),
     isClimbable: ({ x, y }) => {
       const p = { x: x * tile, y: y * tile };

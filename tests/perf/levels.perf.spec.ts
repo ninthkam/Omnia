@@ -964,3 +964,70 @@ test('playing a level with 4,000 pieces, 400 triggers and 2,800 wires is smooth'
   expect(going).toBe(1200);
   check(r);
 });
+
+test('playing a level with 4,000 pieces and 1,300 wired items is smooth, and saving in it is quick', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const opened = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const t = 8;
+    const items: string[] = [];
+    const movers: string[] = [];
+    const change = (e: any, i: number) => {
+      const at = e.rects?.[0] ?? e.points?.[1] ?? e;
+      if (i % 3 === 1) {
+        items.push(e.id);
+        const kind = ['currency', 'save', 'enemy', 'lock', 'key'][items.length % 5];
+        return { id: e.id, type: 'item', kind, x: at.x + t, y: at.y + t, size: 3 * t, label: '', givesRequirementId: null, requirementId: null };
+      }
+      if (i % 6 === 2) {
+        movers.push(e.id);
+        return { id: e.id, type: 'mover', width: 3 * t, height: 2 * t, path: [{ x: at.x + t, y: at.y + t }, { x: at.x + 9 * t, y: at.y + t }] };
+      }
+      return e;
+    };
+    const rooms = sheet.rooms.map((r: any) => {
+      if (r.id !== id) return r;
+      const elements = r.level.elements.map(change);
+      const wires = items.map((from, i) => ({ id: `w${i}`, type: 'wire', from, to: movers[i % movers.length], text: '' }));
+      // One pickup as large as the level sets everything going.
+      const all = { id: 'all', type: 'item', kind: 'currency', x: 200 * t, y: 120 * t, size: 400 * t, label: '', givesRequirementId: null, requirementId: null };
+      const more = movers.map((to, i) => ({ id: `a${i}`, type: 'wire', from: 'all', to, text: '' }));
+      return { ...r, level: { ...r.level, elements: [...elements, all, ...wires, ...more] } };
+    });
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    const from = performance.now();
+    view.play.start();
+    const took = performance.now() - from;
+    view.play.session.place({ x: 200, y: 60 });
+    return took;
+  });
+  expect(opened).toBeLessThan(1000);
+  await startFrames(page);
+  let [going, slowest] = [0, 0];
+  for (let i = 0; i < 6; i++) {
+    const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(way);
+    await page.keyboard.press('Space', { delay: 200 });
+    await page.waitForTimeout(300);
+    await page.keyboard.up(way);
+    const now = await page.evaluate(() => {
+      const { session } = (window as any).__omnia.view.play;
+      const { items, travel } = session.setup.world;
+      const from = performance.now();
+      session.save(items.list.find((i: any) => i.role === 'save'));
+      session.respawn();
+      return [travel.movers.filter((m: any) => m.on).length, performance.now() - from];
+    });
+    [going, slowest] = [Math.max(going, now[0]!), Math.max(slowest, now[1]!)];
+  }
+  const r = await stopFrames(page);
+  report(`4,000 pieces, 1,300 wired items (opens in ${Math.round(opened)} ms, ${going} going, save and respawn ${slowest.toFixed(1)} ms)`, r);
+  expect(going).toBeGreaterThan(600);
+  // Within one frame.
+  expect(slowest).toBeLessThan(16);
+  check(r);
+});

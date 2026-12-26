@@ -7,7 +7,7 @@ import { movesOf, type Moves } from '../../src/play/profile';
 import { PlaySession } from '../../src/play/session';
 import { setCharacterNumber } from '../../src/commands/characters';
 import { createProject } from '../../src/model/project';
-import { BODY, box, MOVES, platform, Run, shape, world } from './helpers/play';
+import { BODY, box, MOVES, platform, Run, shape, world, kitWith } from './helpers/play';
 import { rng } from './helpers/rng';
 
 const ALL: Moves = { ...MOVES, stamina: null, canDash: true, canDoubleJump: true, canGlide: true, canSwimDash: true };
@@ -275,7 +275,7 @@ describe('weight', () => {
 
 describe('a run', () => {
   const level = () => [floor(), box(20, 30, 2, 10, 'breakable'), box(30, 39, 10, 1, 'crumbling'), box(45, 39, 3, 1, 'bumper')];
-  const session = () => new PlaySession({ world: world(100, 50, level()), moves: { ...ALL, runSpeed: 14 }, height: 2, screen: { width: 32, height: 18 }, zones: [], start: { x: 15, y: 40 } });
+  const session = () => new PlaySession({ world: world(100, 50, level()), kit: kitWith({ ...ALL, runSpeed: 14 }), exits: [], height: 2, screen: { width: 32, height: 18 }, zones: [], start: { x: 15, y: 40 } });
   const go = (s: PlaySession, frame: number, until = 2500) => {
     s.advance(0);
     s.control(10, { ...NO_CONTROLS, move: 1, run: true });

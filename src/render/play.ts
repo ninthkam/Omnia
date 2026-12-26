@@ -7,6 +7,7 @@ import { worldToScreen, type Camera } from '../view/camera';
 import { fontAt } from './items';
 import { renderLevel, type LevelScene } from './level';
 import { openingNow } from './openings';
+import { exitWords, lockWords, touchWords, type Names } from './playWords';
 import type { TerrainScene } from './terrain';
 
 /** Draws a level being played: the level itself, then the character, with everything outside one camera view covered. */
@@ -17,6 +18,7 @@ export interface PlayScene {
   openings: readonly Opening[];
   /** What pulls a lever, for the hint over one. */
   useKey: string;
+  names: Names;
 }
 
 export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
@@ -39,6 +41,36 @@ export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
   ctx.fill('evenodd');
   if (frame.health) drawHealth(ctx, { x, y }, frame.health, theme);
   if (frame.stamina) drawStamina(ctx, { x, y }, frame.health ? 1 : 0, frame.stamina, theme);
+  drawWords(ctx, { x, y, width, height }, wordsNow(s), theme);
+}
+
+/** What to say now, at most two lines. */
+export function wordsNow({ frame, openings, names, level }: Pick<PlayScene, 'frame' | 'openings' | 'names'> & { level: Pick<LevelScene, 'signals' | 'items'> }): string[] {
+  const { touched, lock, exit } = frame;
+  const door = exit && openings.find((o) => o.door.id === exit.id);
+  const here = lock ? lockWords(lock, names) : door ? exitWords(...openingNow(door, level), names) : null;
+  return [touched && touchWords(touched, names), here].filter((t) => t !== null);
+}
+
+/** Lines of text at the foot of the view. */
+function drawWords(ctx: CanvasRenderingContext2D, view: Rect, lines: readonly string[], theme: Theme): void {
+  if (lines.length === 0) return;
+  const size = 15;
+  const step = size + 7;
+  ctx.save();
+  ctx.font = fontAt(theme.labels.roomFont, size);
+  const w = Math.min(view.width - 16, Math.max(...lines.map((t) => ctx.measureText(t).width)) + 28);
+  const h = lines.length * step + 12;
+  const [x, y] = [view.x + (view.width - w) / 2, view.y + view.height - h - 16];
+  ctx.fillStyle = theme.measure.background;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 6);
+  ctx.fill();
+  ctx.fillStyle = theme.measure.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  lines.forEach((t, i) => ctx.fillText(t, x + w / 2, y + 6 + step * (i + 0.5) + 0.5, w - 16));
+  ctx.restore();
 }
 
 /** A key to press, just over a place. */
@@ -124,7 +156,7 @@ function drawBarriers(ctx: CanvasRenderingContext2D, s: LevelScene, openings: re
   ctx.lineWidth = 2;
   ctx.setLineDash([3, 5]);
   ctx.beginPath();
-  for (const [o, state] of openings.map((o) => openingNow(o, s.signals))) {
+  for (const [o, state] of openings.map((o) => openingNow(o, s))) {
     if (!o.onWall || o.door.type !== 'open' || state === 'shut') continue;
     const [a, b] = [worldToScreen(s.camera, o.seg.a), worldToScreen(s.camera, o.seg.b)];
     ctx.moveTo(a.x, a.y);

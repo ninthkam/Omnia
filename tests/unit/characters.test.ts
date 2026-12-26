@@ -16,7 +16,7 @@ import { PlaySession } from '../../src/play/session';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 import { rng } from './helpers/rng';
 import { upgraded } from './upgraded';
-import { BODY, box, MOVES, platform, Run, shape, world } from './helpers/play';
+import { BODY, box, MOVES, platform, Run, shape, world, kitWith } from './helpers/play';
 
 const run = (editor: Editor, make: (doc: Project, id: string) => Command | null) => editor.dispatch(make(editor.doc, currentCharacter(editor.doc).id));
 const now = (editor: Editor) => currentCharacter(editor.doc);
@@ -93,16 +93,15 @@ describe('profiles', () => {
     expect(now(editor)).toMatchObject({ safeFall: 4, deadlyFall: 5 });
   });
 
-  it('a linked move needs what it is linked to; a linked key is listed for the player too', () => {
+  it('a linked move needs what it is linked to; keys are listed for the player after abilities', () => {
     const editor = new Editor(createProject());
     const boots = createRequirement('Jump Boots', '#fff', 'ability');
     const key = createRequirement('Key', '#fff', 'key');
-    editor.dispatch(addRequirement(editor.doc, boots));
     editor.dispatch(addRequirement(editor.doc, key));
-    expect(listedForPlayer(editor.doc, now(editor)).map((r) => r.name)).toEqual(['Jump Boots']);
+    editor.dispatch(addRequirement(editor.doc, boots));
     run(editor, (d, id) => setAbility(d, id, 'run', { requirementId: boots.id }));
     run(editor, (d, id) => setAbility(d, id, 'jump', { requirementId: key.id }));
-    expect(listedForPlayer(editor.doc, now(editor)).map((r) => r.name)).toEqual(['Jump Boots', 'Key']);
+    expect(listedForPlayer(editor.doc).map((r) => r.name)).toEqual(['Jump Boots', 'Key']);
     expect(movesOf(editor.doc)).toMatchObject({ canRun: true, canJump: true });
     editor.dispatch(setPlayerHas(editor.doc, boots.id, false));
     expect(movesOf(editor.doc)).toMatchObject({ canRun: false, canJump: true });
@@ -264,7 +263,7 @@ describe('fall damage', () => {
   });
 
   it('a session respawns at no health, shows what a hit took, and forgets it when switched off', () => {
-    const at = (height: number) => new PlaySession({ world: deep(), moves: hurt, height: 2, screen: { width: 32, height: 18 }, zones: [], start: { x: 60, y: FLOOR - height } });
+    const at = (height: number) => new PlaySession({ world: deep(), kit: kitWith(hurt), exits: [], height: 2, screen: { width: 32, height: 18 }, zones: [], start: { x: 60, y: FLOOR - height } });
     const play = (s: PlaySession, ms: number, from = 0) => { for (let t = 0; t <= ms; t += 16) s.advance(from + t); };
     const fatal = at(30);
     play(fatal, 3000);
@@ -273,9 +272,9 @@ describe('fall damage', () => {
     for (let t = 0; t < 5000 && !s.character.grounded; t += 16) s.advance(t);
     expect(s.frame().health).toMatchObject({ before: 1 });
     expect(s.frame().health!.now).toBeCloseTo(0.5, 2);
-    s.setMoves(MOVES);
+    s.setKit(kitWith(MOVES));
     expect(s.frame().health).toBeNull();
-    s.setMoves(hurt);
+    s.setKit(kitWith(hurt));
     expect(s.frame().health!.now).toBe(1);
     expect(characterAt(0, 0).health).toBe(1);
   });

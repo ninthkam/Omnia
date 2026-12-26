@@ -5,7 +5,7 @@ import type { Moves } from '../../src/play/profile';
 import { PlaySession } from '../../src/play/session';
 import { DOOR_OPEN } from '../../src/play/travel';
 import { TRAVEL_SPEED, speedOf, withSpeed } from '../../src/model/moving';
-import { BODY, box, launchPad, mover, MOVES, platform, roller, Run, shape, trapDoor, world } from './helpers/play';
+import { BODY, box, launchPad, mover, MOVES, platform, roller, Run, shape, trapDoor, world, kitWith } from './helpers/play';
 import { rng } from './helpers/rng';
 
 const ALL: Moves = { ...MOVES, stamina: null, canDash: true, canDoubleJump: true, canGlide: true, canWallJump: true, canWallSlide: true };
@@ -270,7 +270,7 @@ describe('a level full of moving things', () => {
   it('starts again on every respawn, and the same controls give the same run', () => {
     const play = () => {
       const w = world(60, 50, [floor(0, 60), mover(4, 0, [[20, 40], [20, 30]]), roller(2, [[50, 39], [30, 39]]), trapDoor(5, 30, 3)]);
-      const s = new PlaySession({ world: w, moves: MOVES, height: 2, screen: { width: 32, height: 18 }, zones: [], start: { x: 20, y: 40 } });
+      const s = new PlaySession({ world: w, kit: kitWith(MOVES), exits: [], height: 2, screen: { width: 32, height: 18 }, zones: [], start: { x: 20, y: 40 } });
       const seen: number[] = [];
       s.advance(0);
       for (let t = 0; t <= 4000; t += 10) {

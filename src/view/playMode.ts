@@ -4,11 +4,12 @@ import { openingsOf, type Opening } from '../geometry/openings';
 import { combine, PAD_AT_REST, PLAY_HINTS, playAction, readPad, type PadState, type PlayAction } from '../input/playControls';
 import { isTypingTarget } from '../input/platform';
 import { cameraSize, clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model/levels';
+import { currentCharacter, movesGivenBy } from '../model/characters';
 import { isTrace } from '../model/photos';
 import { isFigure } from '../model/terrain';
 import type { LevelElement, Project, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
-import { movesOf } from '../play/profile';
+import { kitOf } from '../play/profile';
 import { PlaySession } from '../play/session';
 import { inPlay, setUpPlay } from '../play/setup';
 import { STILL } from '../render/level';
@@ -59,6 +60,7 @@ export class PlayMode {
   private lastPadActions: ReadonlySet<PlayAction> = new Set();
   private camera: Camera | null = null;
   private frameId = 0;
+  private lastUses: PlaySession['uses'] | null = null;
   private listeners = new Set<() => void>();
   private cleanup: (() => void)[] = [];
   paused = false;
@@ -112,6 +114,7 @@ export class PlayMode {
     const terrain = new LevelIndex().sync(contents, player, this.host.measureText(), editor.wireEnds);
     terrain.markup = false;
     this.now = { session: new PlaySession(setup), room, doc, tuned: doc, edits: editor.undoDepth, undone: 0, contents, terrain, openings };
+    this.lastUses = this.now.session.uses;
     this.keys = [];
     this.pad = PAD_AT_REST;
     this.stale = this.lastPadActions = heldOnPad();
@@ -145,11 +148,16 @@ export class PlayMode {
     if (editor.doc.sheets !== now.doc.sheets || editor.doc.settings !== now.doc.settings || editor.levelRoomId !== now.room.id) return this.stop();
     if (editor.displayDoc === now.tuned) return;
     now.tuned = editor.displayDoc;
-    const moves = movesOf(now.tuned);
-    const was = now.session.uses;
-    now.session.setMoves(moves);
-    const { uses } = now.session;
-    if (uses.dash !== was.dash || uses.climb !== was.climb || uses.swim !== was.swim) this.tell();
+    now.session.setKit(kitOf(now.tuned));
+    this.tellUses();
+  }
+
+  /** The bar over the level names the moves there is a use for, which may change with a setting or a pickup. */
+  private tellUses(): void {
+    const { uses } = this.now!.session;
+    const was = this.lastUses;
+    this.lastUses = uses;
+    if (was && (uses.dash !== was.dash || uses.climb !== was.climb || uses.swim !== was.swim)) this.tell();
   }
 
   /** Undoes a change to the character made since play started, and never an edit from before it. */
@@ -260,6 +268,7 @@ export class PlayMode {
     this.readGamepad(at);
     if (!this.now) return;
     if (!this.paused) this.now.session.advance(at);
+    this.tellUses();
     this.host.drawNow();
   };
 
@@ -290,6 +299,11 @@ export class PlayMode {
       frame,
       openings: now.openings,
       useKey: USE_HINT[this.usingPad ? 'pad' : 'keys'],
+      names: {
+        requirement: (id) => requirements.find((r) => r.id === id)?.name ?? null,
+        room: (id) => editor.index.room(id)?.name ?? null,
+        moves: (id) => movesGivenBy(currentCharacter(now.tuned), id),
+      },
       level: {
         ...STILL,
         room: now.room,
@@ -309,6 +323,8 @@ export class PlayMode {
         ...(frame.changed.size > 0 && { changed: new Map([...frame.changed].map((p) => [p.id, p])) }),
         moved: frame.moved,
         signals: frame.signals,
+        items: frame.items,
+        savedAt: frame.savedAt,
         player: playerHeight(settings),
         screen: cameraSize(settings),
         neighbours: [],

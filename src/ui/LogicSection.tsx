@@ -10,6 +10,7 @@ import type { LevelElement, TriggerKind, WireElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
 import { Row, Section, TextField } from './fields';
 import { Choice } from './MovingSection';
+import { roleOf, type ItemRole } from '../play/items';
 import { useSubscribe } from './useSubscribe';
 
 const KINDS = TRIGGER_KINDS.map((k) => [k, k === 'plate' ? 'Plate' : TRIGGER_LABELS[k]] as const);
@@ -41,6 +42,15 @@ export function LogicToolBar(props: { editor: Editor; view: CanvasView | null })
     </div>
   );
 }
+
+/** When an item sets off what it is wired to, while the level is played. */
+const SETS_OFF: Record<ItemRole, string> = {
+  pickup: 'It works when it is picked up.',
+  save: 'It works when the player saves here.',
+  lock: 'It works when the player touches it with its key.',
+  foe: 'It works when it is touched, which counts as beaten until there is combat.',
+  other: 'It works when it is touched.',
+};
 
 interface End {
   name: string;
@@ -92,6 +102,7 @@ export function LogicSection(props: { editor: Editor; roomId: string; selected: 
       {starts && (out.length > 0 || isTrigger(single)) && (
         <Section title={`Sets off (${out.length})`}>
           <WireList editor={editor} roomId={roomId} testId="sets-off" wires={out} other={(w) => w.to} />
+          {isItem(single) && <p class="hint" data-testid="item-sets-off">{SETS_OFF[roleOf(single.kind)]}</p>}
           <p class="hint">With the Logic tool (W), drag from here to something that moves, an item, or a door in the wall.</p>
         </Section>
       )}

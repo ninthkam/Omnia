@@ -2,7 +2,7 @@ import { bodyOf, deepest, type Body } from '../../../src/play/body';
 import { characterAt, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from '../../../src/play/character';
 import { stepWorld } from '../../../src/play/pieces';
 import { buildWorld, type PlayWorld } from '../../../src/play/playWorld';
-import { movesOf, type Moves } from '../../../src/play/profile';
+import { movesOf, type Kit, type Moves } from '../../../src/play/profile';
 import { createProject } from '../../../src/model/project';
 import { createRoom } from '../../../src/model/rooms';
 import type { BlockElement, LaunchPadElement, LevelElement, MoverElement, PlatformElement, RollerElement, ShapeElement, SurfaceKind, TrapDoorElement, TriggerElement, TriggerKind, WireElement } from '../../../src/model/types';
@@ -13,6 +13,8 @@ export const TILE = 8;
 export const BODY = bodyOf(2);
 /** How the character of a new world moves. */
 export const MOVES: Moves = movesOf(createProject());
+/** Always these moves, whatever the player has. */
+export const kitWith = (moves: Moves): Kit => ({ brings: () => true, moves: () => moves });
 let n = 0;
 const id = () => `e${++n}`;
 

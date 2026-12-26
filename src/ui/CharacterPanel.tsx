@@ -42,7 +42,7 @@ export function CharacterPanel(props: { editor: Editor; view: CanvasView | null;
   useSubscribe(editor);
   const doc = editor.displayDoc;
   const character = currentCharacter(doc);
-  const player = listedForPlayer(doc, character);
+  const player = listedForPlayer(doc);
   const tune = (name: CharacterNumber) => <TuneField key={name} editor={editor} character={character} name={name} />;
   // Once something is picked the keys go back to the canvas. Boxes to type in keep them until Enter.
   const giveBack = (e: Event) => {
@@ -108,7 +108,7 @@ export function CharacterPanel(props: { editor: Editor; view: CanvasView | null;
         <p class="hint">Running and climbing use it up, and under water it is air. It comes back on the ground, or with the head out of water.</p>
       </Section>
       <Section title="Player has">
-        {player.length === 0 && <p class="hint">Your world has no abilities yet. Add one from a link above, a door or an item.</p>}
+        {player.length === 0 && <p class="hint">Your world has no abilities or keys yet. Add one from a link above, a door or an item.</p>}
         <ul class="player-has" data-testid="player-has">
           {player.map((r) => (
             <li key={r.id}>
@@ -120,6 +120,7 @@ export function CharacterPanel(props: { editor: Editor; view: CanvasView | null;
             </li>
           ))}
         </ul>
+        {player.some((r) => r.kind === 'key') && <p class="hint">A key that lies in the level you play has to be picked up there first.</p>}
       </Section>
       <Section title="Weight">
         {(['weight', 'breakHeight'] as const).map(tune)}

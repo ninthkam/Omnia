@@ -12,10 +12,10 @@ import { aim } from '../../src/play/playCamera';
 import { PlaySession } from '../../src/play/session';
 import { setUpPlay } from '../../src/play/setup';
 import { rng } from './helpers/rng';
-import { box, MOVES, Run, shape, TILE, world } from './helpers/play';
+import { box, MOVES, Run, shape, TILE, world, kitWith } from './helpers/play';
 
 const SCREEN = { width: 32, height: 18 };
-const session = (elements: LevelElement[], start = { x: 5, y: 28 }) => new PlaySession({ world: world(60, 30, elements), moves: MOVES, height: 2, screen: SCREEN, zones: [], start });
+const session = (elements: LevelElement[], start = { x: 5, y: 28 }) => new PlaySession({ world: world(60, 30, elements), kit: kitWith(MOVES), exits: [], height: 2, screen: SCREEN, zones: [], start });
 const floor = () => box(0, 28, 60, 2);
 
 describe('the clock of a run', () => {

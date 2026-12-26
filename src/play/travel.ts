@@ -229,6 +229,18 @@ export function resetTravel(t: Travel): void {
   [t.nearMovers, t.nearRollers] = [t.movers, t.rollers];
 }
 
+/** Remembers where movers and rolling objects are. What it returns puts them back there after a reset. Trap doors are left to what holds them open. */
+export function keepTravel(t: Travel): () => void {
+  const was = [...t.movers, ...t.rollers].map((m) => [m, m.gone, m.x, m.y, m.kind === 'roller' ? m.turn : 0] as const);
+  return () => {
+    for (const [m, gone, x, y, turn] of was) {
+      [m.gone, m.x, m.y] = [gone, x, y];
+      if (m.kind === 'mover') settle(m);
+      else m.turn = turn;
+    }
+  };
+}
+
 /** Where a thing is drawn: its middle in tiles, how far it has turned, and how far open it is (0 to 1). */
 export interface Shown {
   x: number;

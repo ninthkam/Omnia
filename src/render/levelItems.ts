@@ -32,6 +32,9 @@ export function drawItems(ctx: CanvasRenderingContext2D, s: LevelScene, visible:
     const c = worldToScreen(camera, { x: e.x + origin.x, y: e.y + origin.y });
     const px = e.size * camera.zoom * theme.icon.scale;
     const color = itemColor(e, req, theme);
+    // An enemy that counts as beaten.
+    const met = s.items?.byId.get(e.id);
+    ctx.globalAlpha = met?.role === 'foe' && met.on ? 0.35 : 1;
     if (px < theme.icon.minPx) {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -41,6 +44,14 @@ export function drawItems(ctx: CanvasRenderingContext2D, s: LevelScene, visible:
     if (outside.has(e)) ring(ctx, c, Math.max(6, px * 0.75), theme);
     const label = e.label || req?.name;
     if (label && px >= 14) drawIconLabel(ctx, label, c, px, theme);
+    ctx.globalAlpha = 1;
+    if (s.savedAt === e.id) {
+      ctx.strokeStyle = theme.level.figure;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, px * 0.8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
   return drawn;
 }

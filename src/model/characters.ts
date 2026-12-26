@@ -104,16 +104,20 @@ export function currentCharacter(doc: Project): CharacterProfile {
 /** Whether the player has a key or ability of the world. Anything new counts as had until it is unticked. */
 export const playerHas = (doc: Project, requirementId: string): boolean => !doc.play.lacks.includes(requirementId);
 
-/** Whether the character can use an ability now: it is switched on, and the player has what it is linked to. */
-export function canUse(doc: Project, character: CharacterProfile, ability: AbilityId): boolean {
+/** Whether the character can use an ability: it is switched on, and the player has what it is linked to. `has` tells what that is, if not what the Player has list says. */
+export function canUse(doc: Project, character: CharacterProfile, ability: AbilityId, has = (id: string) => playerHas(doc, id)): boolean {
   const { on, requirementId } = character.abilities[ability];
-  return on && (requirementId === null || playerHas(doc, requirementId));
+  return on && (requirementId === null || has(requirementId));
 }
 
-/** What the Player has list shows: the world's abilities, and any key a move is linked to. */
-export function listedForPlayer(doc: Project, character: CharacterProfile): Requirement[] {
-  const linked = new Set(Object.values(character.abilities).map((a) => a.requirementId));
-  return doc.requirements.filter((r) => r.kind === 'ability' || linked.has(r.id) || !playerHas(doc, r.id));
+/** The names of the moves a key or ability gives the character. */
+export function movesGivenBy(character: CharacterProfile, requirementId: string): string[] {
+  return ABILITIES.filter(({ id }) => character.abilities[id].on && character.abilities[id].requirementId === requirementId).map((a) => a.label);
+}
+
+/** What the Player has list shows: the world's abilities, then its keys. */
+export function listedForPlayer(doc: Project): Requirement[] {
+  return [...doc.requirements.filter((r) => r.kind === 'ability'), ...doc.requirements.filter((r) => r.kind !== 'ability')];
 }
 
 /** "Default 2", "Heavy 2", ...: the name for a copy, skipping names already used. */

@@ -7,7 +7,7 @@ import { buildWorld } from '../../src/play/playWorld';
 import { DOOR_OPEN } from '../../src/play/travel';
 import { createProject } from '../../src/model/project';
 import { createRoom } from '../../src/model/rooms';
-import { BODY, box, launchPad, mover, MOVES, roller, Run, TILE, trapDoor, trigger, wire, world } from './helpers/play';
+import { BODY, box, launchPad, mover, MOVES, roller, Run, TILE, trapDoor, trigger, wire, world, kitWith } from './helpers/play';
 
 const floor = () => box(0, 40, 100, 10);
 const item = (x: number, y: number): LevelElement => ({ id: `item-${x}`, type: 'item', kind: 'key', x: x * TILE, y: y * TILE, size: TILE, label: '', color: null, notes: '', givesRequirementId: null, requirementId: null, onMap: false }) as unknown as LevelElement;
@@ -170,12 +170,12 @@ describe('what wires lead to', () => {
     expect(states()).toEqual(['on', 'waits', null, null]);
   });
 
-  it('what is wired only from an item or from nothing goes by itself, as nothing could set it off yet', () => {
+  it('what is wired from an item waits for it, and what is wired from nothing goes by itself', () => {
     const key = item(70, 39);
     const [m, n] = [mover(3, 0, [[50, 20], [60, 20]]), mover(3, 0, [[50, 10], [60, 10]])];
     const w = world(100, 50, [floor(), key, m, n, wire(key, m), wire({ id: 'gone' }, n)]);
     new Run(w, 20, 40).hold({}, 0.5);
-    expect(w.travel.movers.map((t) => t.x)).toEqual([expect.closeTo(52, 5), expect.closeTo(52, 5)]);
+    expect(w.travel.movers.map((t) => t.x)).toEqual([50, expect.closeTo(52, 5)]);
   });
 });
 
@@ -187,7 +187,7 @@ describe('a whole run', () => {
     const lever = trigger('lever', 20, 39);
     const [m, door] = [mover(3, 0, [[50, 20], [60, 20]]), trapDoor(60, 30, 4)];
     const w = world(100, 50, [floor(), lever, m, door, wire(lever, m), wire(lever, door)]);
-    const s = new PlaySession({ world: w, moves: MOVES, height: 2, screen: { width: 32, height: 18 }, zones: [], start: { x: 20, y: 40 } });
+    const s = new PlaySession({ world: w, kit: kitWith(MOVES), exits: [], height: 2, screen: { width: 32, height: 18 }, zones: [], start: { x: 20, y: 40 } });
     expect(s.uses.use).toBe(true);
     const use = { ...s['controls'], use: true };
     s.advance(0);

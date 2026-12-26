@@ -7,7 +7,8 @@ import { isZone, zoneKind } from '../model/zones';
 import type { LevelElement, Project, Room, Vec } from '../model/types';
 import { bodyOf, type Body } from './body';
 import { buildWorld, type PlayWorld } from './playWorld';
-import { movesOf } from './profile';
+import { exitsOf } from './exits';
+import { kitOf } from './profile';
 import { nearestFit, standingFit } from './spawn';
 import type { PlaySetup } from './session';
 
@@ -24,14 +25,15 @@ export function setUpPlay(room: Room, contents: readonly LevelElement[], doc: Pr
   const origin = levelOrigin(room);
   if (!roomBounds(room)) return null;
   const doors = openings.filter((o) => o.onWall).map((o) => o.door.id);
-  const world = buildWorld(room, inPlay(room, contents, playerHeight(settings)), tile, origin, doors);
+  const world = buildWorld(room, inPlay(room, contents, playerHeight(settings)), tile, origin, doors, new Set(doc.requirements.filter((r) => r.kind === 'key').map((r) => r.id)));
   const height = playerHeight(settings) / tile;
   const start = startOf(world, bodyOf(height), contents, openings, selected, tile, origin);
   if (!start) return null;
   const screen = cameraSize(settings);
   return {
     world,
-    moves: movesOf(doc),
+    kit: kitOf(doc),
+    exits: exitsOf(openings, tile, origin),
     height,
     start,
     screen: { width: screen.width / tile, height: screen.height / tile },

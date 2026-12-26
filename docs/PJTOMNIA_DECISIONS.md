@@ -557,6 +557,15 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | Things that wait are drawn at half colour, and trigger areas and wires stay hidden while playing | Claude Code, v3 step 5c |
 | 2026-12-26 | Wires from items, and from triggers left outside the room, count for nothing yet, so what they lead to goes by itself. Items set things off from step 5d | Claude Code, v3 step 5c |
 | 2026-12-26 | Fixed: moving things left outside the room were hidden while playing but could still be touched. They are now not there at all | Claude Code, v3 step 5c |
+| 2026-12-26 | A key that lies in the level being played is not had at the start and must be picked up there, whatever Player has says, or it would be pointless. Every other key and all abilities go by Player has. The design has locked doors shut until the key is collected; a key from another room counts as had unless it is unticked | Claude Code, v3 step 5d |
+| 2026-12-26 | Player has lists every ability, then every key, so a door can be tested without its key. Before, it only listed keys a move is linked to | Claude Code, v3 step 5d |
+| 2026-12-26 | Upgrades, health, collectibles, keys, tokens and currency are pickups and vanish when touched. Health does not heal yet, and a key is not used up by its lock | Claude Code, v3 step 5d |
+| 2026-12-26 | Any other item that is wired or gives something works when touched, such as a character who hands over a key. An enemy or boss that counts as beaten turns faint. Hazard items do nothing until step 6 | Claude Code, v3 step 5d |
+| 2026-12-26 | A lock or locked door with no key set stays shut and says so | Claude Code, v3 step 5d |
+| 2026-12-26 | A save point also keeps where moving things were. Ground that was only shaking is whole again, and trap doors that were only stood on are shut, so nobody comes back to a floor on its way out. It saves each time it is reached again | Claude Code, v3 step 5d |
+| 2026-12-26 | A click while playing starts afresh even after saving, like Stop and Play | Claude Code, v3 step 5d |
+| 2026-12-26 | A door that is wired goes by its wire alone, even if the player has its key | Claude Code, v3 step 5d |
+| 2026-12-26 | Messages show in one or two lines at the foot of the view: what was found for 2.5 seconds, and what a door or lock needs for as long as the character is at it | Claude Code, v3 step 5d |
 
 ## Open questions
 

@@ -1,5 +1,5 @@
-import { canUse, currentCharacter } from '../model/characters';
-import type { Project } from '../model/types';
+import { canUse, currentCharacter, playerHas } from '../model/characters';
+import type { AbilityId, Project } from '../model/types';
 
 /**
  * How the character moves in a run, as plain data: the numbers of its
@@ -54,12 +54,21 @@ export interface Moves {
 /** How much slower it floats up for each time its ordinary weight is added (tiles a second). */
 const HEAVY = 2;
 
-/** What the world's character in use can do now. */
-export function movesOf(doc: Project): Moves {
+/** What the player comes to a level with, and how the character moves once it has more. */
+export interface Kit {
+  brings: (id: string) => boolean;
+  moves: (has: (id: string) => boolean) => Moves;
+}
+
+export const kitOf = (doc: Project): Kit => ({ brings: (id) => playerHas(doc, id), moves: (has) => movesOf(doc, has) });
+
+/** What the world's character in use can do, with what the player has. */
+export function movesOf(doc: Project, has = (id: string) => playerHas(doc, id)): Moves {
   const c = currentCharacter(doc);
+  const can = (ability: AbilityId) => canUse(doc, c, ability, has);
   const { walkSpeed, runSpeed, jumpHeight, jumpDistance, acceleration, friction, slideSpeed, glideSpeed, doubleJumpHeight, dashLength, climbSpeed, swimSpeed, buoyancy, swimDashLength, leapHeight, weight, breakHeight } = c;
-  const canJump = canUse(doc, c, 'jump');
-  const canSwim = canUse(doc, c, 'swim');
+  const canJump = can('jump');
+  const canSwim = can('swim');
   return {
     walkSpeed,
     runSpeed,
@@ -79,17 +88,17 @@ export function movesOf(doc: Project): Moves {
     weight,
     breakHeight,
     stamina: c.infiniteStamina ? null : { size: c.stamina, run: c.runDrain, climb: c.climbDrain, air: c.airDrain, refill: c.refill },
-    canRun: canUse(doc, c, 'run'),
+    canRun: can('run'),
     canJump,
-    canWallSlide: canUse(doc, c, 'wallSlide'),
-    canWallJump: canJump && canUse(doc, c, 'wallJump'),
-    canDoubleJump: canJump && canUse(doc, c, 'doubleJump'),
-    canDash: canUse(doc, c, 'dash'),
-    canGlide: canUse(doc, c, 'glide'),
-    canClimb: canUse(doc, c, 'climb'),
+    canWallSlide: can('wallSlide'),
+    canWallJump: canJump && can('wallJump'),
+    canDoubleJump: canJump && can('doubleJump'),
+    canDash: can('dash'),
+    canGlide: can('glide'),
+    canClimb: can('climb'),
     canSwim,
-    canSwimDash: canSwim && canUse(doc, c, 'swimDash'),
-    canBreathe: canUse(doc, c, 'waterBreath'),
+    canSwimDash: canSwim && can('swimDash'),
+    canBreathe: can('waterBreath'),
     fall: c.fallDamage ? { safe: c.safeFall, deadly: c.deadlyFall } : null,
   };
 }

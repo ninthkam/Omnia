@@ -1,7 +1,7 @@
 import { isTrigger, isWire, triggerKind } from '../model/logic';
-import { isItem } from '../model/terrain';
 import type { LevelElement, TriggerKind, Vec } from '../model/types';
 import type { Body } from './body';
+import type { Items } from './items';
 import { switchDoor, type Mover, type Roller, type Travel } from './travel';
 
 /**
@@ -9,7 +9,9 @@ import { switchDoor, type Mover, type Roller, type Travel } from './travel';
  * A lever switches on and off, a plate is on while something stands on it,
  * and an area stays on once the character has been in it. What a wire leads
  * to waits until a trigger is on, and goes by the triggers from then on: any
- * one of them is enough. Items stay once they have appeared. Measured in tiles.
+ * one of them is enough. Wires can start from items too, which set things off
+ * once they are touched (see items.ts). Items stay once they have appeared.
+ * Measured in tiles.
  */
 
 export interface Trigger {
@@ -26,7 +28,8 @@ export interface Trigger {
 
 /** Something wires lead to. */
 interface Link {
-  readonly by: readonly Trigger[];
+  /** The triggers and items that set it off. */
+  readonly by: readonly { readonly on: boolean }[];
   /** It stays as it is once it was set off. */
   readonly stays: boolean;
   readonly apply: (on: boolean) => void;
@@ -46,19 +49,17 @@ const REACH = 1;
 const NEAR = 0.1;
 
 /** `tile` is the size of a tile in map units, and `doors` the ids of the doors in the room's walls. */
-export function signalsOf(elements: readonly LevelElement[], doors: readonly string[], travel: Travel, tile: number): Signals {
+export function signalsOf(elements: readonly LevelElement[], doors: readonly string[], travel: Travel, items: Items, tile: number): Signals {
   const triggers = elements.filter(isTrigger).map((e): Trigger => {
     const box = { x0: e.x / tile, y0: e.y / tile, x1: (e.x + e.width) / tile, y1: (e.y + e.height) / tile };
     const kind = triggerKind(e);
     return { id: e.id, kind, ...box, over: kind === 'plate' ? [...travel.movers.filter((m) => m.height > 0), ...travel.rollers].filter((t) => passes(t, box)) : [], on: false };
   });
   const byId = new Map(triggers.map((t) => [t.id, t]));
-  const items = new Set(elements.filter(isItem).map((e) => e.id));
   const walls = new Set(doors);
-  const by = new Map<string, Trigger[]>();
+  const by = new Map<string, { readonly on: boolean }[]>();
   for (const w of elements) {
-    // Wires that start from items wait for step 5d.
-    const from = isWire(w) ? byId.get(w.from) : undefined;
+    const from = isWire(w) ? (byId.get(w.from) ?? items.byId.get(w.from)) : undefined;
     if (!from || !isWire(w)) continue;
     const others = by.get(w.to);
     if (others) others.push(from);
@@ -66,9 +67,9 @@ export function signalsOf(elements: readonly LevelElement[], doors: readonly str
   }
   const links = new Map<string, Link>();
   for (const [id, list] of by) {
-    const apply = effectOn(id, travel) ?? (items.has(id) || walls.has(id) ? () => undefined : null);
+    const apply = effectOn(id, travel) ?? (items.byId.has(id) || walls.has(id) ? () => undefined : null);
     if (!apply) continue;
-    links.set(id, { by: list, stays: items.has(id), apply, on: false });
+    links.set(id, { by: list, stays: items.byId.has(id), apply, on: false });
     apply(false);
   }
   return { triggers, byId, links };
@@ -102,7 +103,7 @@ function presses(t: Mover | Roller, b: Box): boolean {
 
 /** One tick of the triggers. `at` is the character. */
 export function stepSignals(s: Signals, at: Vec & { grounded: boolean }, body: Body): void {
-  if (s.triggers.length === 0) return;
+  if (s.links.size === 0 && s.triggers.length === 0) return;
   const r = body.radius;
   for (const t of s.triggers) {
     if (t.kind === 'plate') t.on = (at.grounded && at.x > t.x0 - r / 2 && at.x < t.x1 + r / 2 && at.y > t.y0 - NEAR && at.y < t.y1 + NEAR) || t.over.some((e) => presses(e, t));
@@ -138,7 +139,20 @@ export function resetSignals(s: Signals): void {
   }
 }
 
-/** Whether something wires lead to is on or still waits; null if no trigger leads to it. */
+/** Remembers what is set off. What it returns puts that back after a reset. */
+export function keepSignals(s: Signals): () => void {
+  const triggers = s.triggers.filter((t) => t.on);
+  const links = [...s.links.values()].filter((l) => l.on);
+  return () => {
+    for (const t of triggers) t.on = true;
+    for (const link of links) {
+      link.on = true;
+      link.apply(true);
+    }
+  };
+}
+
+/** Whether something wires lead to is on or still waits; null if nothing in play leads to it. */
 export function stateOf(s: Signals, id: string): 'on' | 'waits' | null {
   const link = s.links.get(id);
   return link ? (link.on ? 'on' : 'waits') : null;

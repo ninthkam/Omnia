@@ -2,11 +2,13 @@ import type { Rect, Vec } from '../model/types';
 import { bodyOf, type Body } from './body';
 import { characterAt, LAST_BREATH, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from './character';
 import { aim, type CameraZone } from './playCamera';
-import { resetWorld, stepWorld, type Piece } from './pieces';
+import { exitAt, type Exit } from './exits';
+import { hasNow, type Items, type PlayItem, type Touch } from './items';
+import { keepWorld, resetWorld, stepWorld, type Piece } from './pieces';
 import type { PlayWorld } from './playWorld';
-import type { Moves } from './profile';
+import type { Kit, Moves } from './profile';
 import { leverAt, type Signals, type Trigger } from './signals';
-import { nearestFit } from './spawn';
+import { nearestFit, standingFit } from './spawn';
 import { shownAt, type Shown } from './travel';
 
 /**
@@ -25,8 +27,10 @@ const CAMERA_EASE = 9;
 
 export interface PlaySetup {
   world: PlayWorld;
-  /** How the character moves at the start; `setMoves` changes it later. */
-  moves: Moves;
+  /** What the player brings, and how the character moves with it; `setKit` changes it later. */
+  kit: Kit;
+  /** The doors in the walls. */
+  exits: readonly Exit[];
   /** The character's height. */
   height: number;
   /** One camera view. */
@@ -51,6 +55,14 @@ export interface PlayFrame {
   signals: Signals;
   /** The lever it could pull now. */
   lever: Trigger | null;
+  items: Items;
+  /** The save point it goes back to. */
+  savedAt: string | null;
+  /** The item last touched to some effect, for a moment afterwards. */
+  touched: Touch | null;
+  /** The door it has reached, and the lock it is at but has no key for. */
+  exit: Exit | null;
+  lock: PlayItem | null;
   /** Where the character last died, and how long ago (seconds), for a moment afterwards. */
   death: (Vec & { age: number }) | null;
   /** The character's health while falls can hurt, and what it was before the last hit, for a moment afterwards. */
@@ -60,6 +72,8 @@ export interface PlayFrame {
 }
 
 const DEATH_SHOWN = 0.45;
+/** How long it is said what was found. */
+const TOUCH_SHOWN = 2.5;
 /** How long the bar shows what a hit took. */
 export const HURT_SHOWN = 0.7;
 
@@ -78,13 +92,21 @@ export class PlaySession {
   /** The time the level has been played up to; null until it starts, and after a pause. */
   private clock: number | null = null;
   private ahead = 0;
+  private kit: Kit;
   private moves: Moves;
+  private readonly levers: boolean;
+  /** The save point reached last, and how to put the level back as it was then. */
+  private saved: { id: string; restore: () => void } | null = null;
+  private touched: { touch: Touch; tick: number } | null = null;
   private hurt: { before: number; tick: number } | null = null;
   private death: { x: number; y: number; tick: number } | null = null;
 
   constructor(readonly setup: PlaySetup) {
     this.body = bodyOf(setup.height);
-    this.moves = setup.moves;
+    this.kit = setup.kit;
+    setup.world.items.brings = setup.kit.brings;
+    this.moves = setup.kit.moves(this.has);
+    this.levers = setup.world.signals.triggers.some((t) => t.kind === 'lever');
     this.spawn = { ...setup.start };
     this.character = characterAt(this.spawn.x, this.spawn.y);
     this.was = { ...this.spawn };
@@ -92,8 +114,18 @@ export class PlaySession {
     this.cameraWas = this.camera;
   }
 
-  /** The character's profile or abilities changed, in the middle of a run. */
-  setMoves(moves: Moves): void {
+  /** Whether the player has a key or ability now. */
+  readonly has = (id: string): boolean => hasNow(this.setup.world.items, id);
+
+  /** The character's profile, or what the player has, changed in the middle of a run. */
+  setKit(kit: Kit): void {
+    this.kit = kit;
+    this.setup.world.items.brings = kit.brings;
+    this.retune();
+  }
+
+  private retune(): void {
+    const moves = this.kit.moves(this.has);
     // Without fall damage there is no health to lose, so it is whole again when that is switched back on.
     if (!moves.fall) {
       this.character.health = 1;
@@ -110,7 +142,7 @@ export class PlaySession {
 
   /** What the bar over the level mentions only when there is a use for it. */
   get uses(): Record<'dash' | 'climb' | 'swim' | 'use', boolean> {
-    return { dash: this.moves.canDash || (this.moves.canSwimDash && this.setup.world.wet), climb: this.moves.canClimb && this.setup.world.climbs, swim: this.moves.canSwim && this.setup.world.wet, use: this.setup.world.signals.triggers.some((t) => t.kind === 'lever') };
+    return { dash: this.moves.canDash || (this.moves.canSwimDash && this.setup.world.wet), climb: this.moves.canClimb && this.setup.world.climbs, swim: this.moves.canSwim && this.setup.world.wet, use: this.levers };
   }
 
   /** The player's controls changed. */
@@ -154,7 +186,9 @@ export class PlaySession {
     this.cameraWas = this.camera;
     this.ticks++;
     const { health } = c;
-    stepWorld(world, TICK, c, this.body);
+    const touched = stepWorld(world, TICK, c, this.body);
+    for (const touch of touched) this.touched = { touch, tick: this.ticks };
+    if (touched.some((t) => t.fresh)) this.retune();
     const outcome = stepCharacter(c, this.controls, world, this.body, this.moves);
     if (c.health < health) this.hurt = { before: health, tick: this.ticks };
     if (outcome === 'dead') {
@@ -163,14 +197,26 @@ export class PlaySession {
       this.respawn();
       return;
     }
+    const save = touched.find((t) => t.item.role === 'save');
+    if (save) this.save(save.item);
     const to = this.target();
     const share = 1 - Math.exp(-CAMERA_EASE * TICK);
     this.camera = { x: this.camera.x + (to.x - this.camera.x) * share, y: this.camera.y + (to.y - this.camera.y) * share };
   }
 
-  /** Back to where this go started, at once, with the level as it was. */
+  /** From now on it comes back here, with the level as it is now. */
+  private save(at: PlayItem): void {
+    const { world } = this.setup;
+    this.spawn = standingFit(world, this.body, { x: (at.x0 + at.x1) / 2, y: at.y1 }) ?? { x: this.character.x, y: this.character.y };
+    this.saved = { id: at.id, restore: keepWorld(world) };
+  }
+
+  /** Back to the last save point with the level as it was there, or else to where this go started with everything as it was. */
   respawn(): void {
-    resetWorld(this.setup.world);
+    if (this.saved) this.saved.restore();
+    else resetWorld(this.setup.world);
+    this.touched = null;
+    this.retune();
     const { facing, jumpHeld, upHeld, dashHeld, useHeld } = this.character;
     // A button still held does not make it jump or dash as it appears.
     this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld, upHeld, dashHeld, useHeld };
@@ -180,13 +226,14 @@ export class PlaySession {
     this.cameraWas = this.camera;
   }
 
-  /** Puts the character as near to a spot as it fits, and makes that where it respawns. Returns false if there is no room anywhere. */
+  /** Starts afresh from a spot: puts the character as near to it as it fits, and makes that where it respawns. Returns false if there is no room anywhere. */
   place(at: Vec): boolean {
     // The level is put back first, so it is not put inside ground that was broken.
     resetWorld(this.setup.world);
     const spot = nearestFit(this.setup.world, this.body, at);
     if (!spot) return false;
     this.spawn = spot;
+    this.saved = null;
     this.death = null;
     this.respawn();
     return true;
@@ -214,6 +261,11 @@ export class PlaySession {
       moved: (id) => shownAt(this.setup.world.travel, id, share),
       signals: this.setup.world.signals,
       lever: leverAt(this.setup.world.signals, c, this.body),
+      items: this.setup.world.items,
+      savedAt: this.saved?.id ?? null,
+      touched: this.touched && (this.ticks - this.touched.tick) * TICK < TOUCH_SHOWN ? this.touched.touch : null,
+      exit: exitAt(this.setup.exits, c, this.body),
+      lock: this.setup.world.items.list.find((i) => i.role === 'lock' && i.near && !i.on) ?? null,
       view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
       death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
       stamina: this.moves.stamina && (this.moves.canRun || this.uses.climb || this.setup.world.wet) ? { now: c.stamina, tired: c.tired, under: c.under && !this.moves.canBreathe, drowning: c.drowning / LAST_BREATH } : null,

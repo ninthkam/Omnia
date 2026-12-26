@@ -46,9 +46,10 @@ test('a platform carries the character over a pit, is drawn where it is, and the
   // It has left the place it started at.
   expect(alike(await colourAt(page, 9, 16.12), bar)).toBe(false);
   await page.evaluate(() => { delete (window as any).__omnia.view.play.session.advance; });
-  // On its way still: once it turns back it would pull the character away from the ground.
+  // Over the rest of the pit in one jump, with a second to spare before the platform turns back.
   await until(page, 'c.x > 18');
   await page.keyboard.down('ArrowRight');
+  await page.keyboard.press('Space', { delay: 200 });
   await until(page, 'c.grounded && !c.ride && c.x > 24.5');
   await page.keyboard.up('ArrowRight');
   await page.keyboard.press('r');
