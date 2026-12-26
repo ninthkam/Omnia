@@ -6,7 +6,7 @@ import { NO_CONTROLS, type Controls } from '../play/character';
  * layout), so A and D stay under the same fingers.
  */
 
-export type PlayAction = 'left' | 'right' | 'jump' | 'run' | 'down' | 'dash' | 'respawn' | 'stop';
+export type PlayAction = 'left' | 'right' | 'jump' | 'up' | 'run' | 'down' | 'dash' | 'grab' | 'respawn' | 'stop';
 
 export interface PlayKey {
   action: PlayAction;
@@ -16,10 +16,12 @@ export interface PlayKey {
 export const PLAY_KEYS: readonly PlayKey[] = [
   { action: 'left', keys: ['ArrowLeft', 'KeyA'] },
   { action: 'right', keys: ['ArrowRight', 'KeyD'] },
-  { action: 'jump', keys: ['Space', 'ArrowUp', 'KeyW'] },
+  { action: 'jump', keys: ['Space'] },
+  { action: 'up', keys: ['ArrowUp', 'KeyW'] }, // climbs, and jumps anywhere else
   { action: 'run', keys: ['ShiftLeft', 'ShiftRight'] },
   { action: 'down', keys: ['ArrowDown', 'KeyS'] },
   { action: 'dash', keys: ['KeyX', 'KeyJ'] }, // one for each hand
+  { action: 'grab', keys: ['KeyC', 'KeyL'] },
   { action: 'respawn', keys: ['KeyR'] },
   { action: 'stop', keys: ['Escape'] },
 ];
@@ -33,23 +35,26 @@ export interface PadButton {
 export const PLAY_BUTTONS: readonly PadButton[] = [
   { action: 'left', buttons: [14] },
   { action: 'right', buttons: [15] },
+  { action: 'up', buttons: [12] },
   { action: 'down', buttons: [13] },
   { action: 'jump', buttons: [0] }, // A, or Cross
   { action: 'run', buttons: [7] }, // right trigger
   { action: 'dash', buttons: [2] }, // X, or Square
+  { action: 'grab', buttons: [6] }, // left trigger
   { action: 'respawn', buttons: [8] }, // View, or Share
   { action: 'stop', buttons: [9] }, // Menu, or Options
 ];
 
-/** The left stick: its two axes, how far it moves before it counts, how far is all the way, and how far down is down. */
-export const PLAY_STICK = { x: 0, y: 1, dead: 0.2, full: 0.9, down: 0.6 };
+/** The left stick: its two axes, how far it moves before it counts, how far is all the way, and how far up or down is up or down. */
+export const PLAY_STICK = { x: 0, y: 1, dead: 0.2, full: 0.9, upright: 0.6 };
 
-/** What the bar over the level says, keyboard first. Some only while the character can do it. */
-export const PLAY_HINTS: readonly { label: string; keys: string; pad: string; needs?: 'canDash' }[] = [
+/** What the bar over the level says, keyboard first. Some only while the character can do it (and has something to climb). */
+export const PLAY_HINTS: readonly { label: string; keys: string; pad: string; needs?: 'dash' | 'climb' }[] = [
   { label: 'Move', keys: '← →', pad: 'Stick' },
   { label: 'Jump', keys: 'Space', pad: 'A' },
   { label: 'Run', keys: 'Shift', pad: 'RT' },
-  { label: 'Dash', keys: 'X', pad: 'X', needs: 'canDash' },
+  { label: 'Dash', keys: 'X', pad: 'X', needs: 'dash' },
+  { label: 'Grab', keys: 'C', pad: 'LT', needs: 'climb' },
   { label: 'Drop', keys: '↓', pad: '↓' },
   { label: 'Respawn', keys: 'R', pad: 'View' },
 ];
@@ -73,7 +78,8 @@ export function readPad(pad: PadLike, buttons = PLAY_BUTTONS, stick = PLAY_STICK
   const held = new Set<PlayAction>();
   for (const b of buttons) if (b.buttons.some((i) => pad.buttons[i]?.pressed || (pad.buttons[i]?.value ?? 0) > 0.4)) held.add(b.action);
   const x = pad.axes[stick.x] ?? 0;
-  if ((pad.axes[stick.y] ?? 0) > stick.down) held.add('down');
+  const y = pad.axes[stick.y] ?? 0;
+  if (Math.abs(y) > stick.upright) held.add(y > 0 ? 'down' : 'up');
   const far = Math.min(1, Math.max(0, (Math.abs(x) - stick.dead) / (stick.full - stick.dead)));
   return { held, move: far * Math.sign(x) };
 }
@@ -83,5 +89,5 @@ export function combine(keys: readonly PlayAction[], pad: PadState): Controls {
   const on = (a: PlayAction) => keys.includes(a) || pad.held.has(a);
   const side = keys.findLast((a) => a === 'left' || a === 'right');
   const padSide = pad.held.has('left') !== pad.held.has('right') ? (pad.held.has('left') ? -1 : 1) : pad.move;
-  return { ...NO_CONTROLS, move: side ? (side === 'left' ? -1 : 1) : padSide, run: on('run'), jump: on('jump'), down: on('down'), dash: on('dash') };
+  return { ...NO_CONTROLS, move: side ? (side === 'left' ? -1 : 1) : padSide, run: on('run'), jump: on('jump'), down: on('down'), dash: on('dash'), grab: on('grab'), up: on('up'), upJumps: keys.includes('up') };
 }

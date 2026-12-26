@@ -120,7 +120,7 @@ describe('wall jump', () => {
         const back = r.next() < 0.75 ? -1 : r.pick([0, 1]);
         const near = run.c.wallTime > 0;
         // Jumps when it is back at the wall, or near the top of a jump; dashes back when it can.
-        input = { move: back, run: true, down: false, jump: near || run.c.vy > -3 ? r.next() < 0.5 + greedy / 2 : input.jump, dash: back === -1 && !near && r.next() < 0.5 };
+        input = { ...NO_CONTROLS, move: back, run: true, down: false, jump: near || run.c.vy > -3 ? r.next() < 0.5 + greedy / 2 : input.jump, dash: back === -1 && !near && r.next() < 0.5 };
         run.hold(input, r.pick([1, 3, 6, 12]) * TICK);
         best = Math.max(best, FLOOR - run.c.y);
         run.hold({ ...input, jump: r.bool() && input.jump, dash: false }, TICK);
@@ -282,7 +282,8 @@ it('with every move, at the ends of every slider, it never enters the ground, le
   for (let level = 0; level < 80; level++) {
     const pieces = Array.from({ length: 14 }, () => {
       const [x, y, w, h] = [r.next() * 50, 4 + r.next() * 24, 1 + r.next() * 8, 1 + r.next() * 10];
-      return r.bool() ? box(x, y, w, h) : shape([[x, y + h], [x + w / 2, y, 1], [x + w, y + h, 1]]);
+      const kind = r.next() < 0.6 ? 'climbable' : undefined;
+      return r.bool() ? box(x, y, w, h, kind) : shape([[x, y + h], [x + w / 2, y, 1], [x + w, y + h, 1]], kind);
     });
     const w = world(60, 32, [box(0, 30, 60, 2), ...pieces, platform(5, 12, 20)]);
     const ends = level < 30 ? {} : (Object.fromEntries(KEYS.map((k) => [k, r.bool() ? CHARACTER_NUMBERS[k].min : CHARACTER_NUMBERS[k].max])) as Partial<Moves>);
@@ -292,7 +293,7 @@ it('with every move, at the ends of every slider, it never enters the ground, le
     const go = new Run(w, at.x, at.y, body, { ...ALL, ...ends });
     if (go.inGround > 0.01) continue;
     for (let i = 0; i < 90; i++) {
-      go.hold({ move: r.pick([-1, 0, 1]), run: r.bool(), jump: r.bool(), down: r.next() < 0.1, dash: r.next() < 0.3 }, r.pick([0.02, 0.1, 0.15]));
+      go.hold({ move: r.pick([-1, 0, 1]), run: r.bool(), jump: r.bool(), down: r.next() < 0.1, dash: r.next() < 0.3, grab: r.next() < 0.6, up: r.bool(), upJumps: r.bool() }, r.pick([0.02, 0.1, 0.15]));
       if (go.c.pose) poses.add(go.c.pose);
       expect(go.inGround).toBeLessThan(0.01);
       expect(go.c.x).toBeGreaterThan(0);
@@ -302,5 +303,5 @@ it('with every move, at the ends of every slider, it never enters the ground, le
       expect(Number.isFinite(go.c.x + go.c.y + go.c.vx + go.c.vy)).toBe(true);
     }
   }
-  expect([...poses].sort()).toEqual(['dash', 'glide', 'slide']);
+  expect([...poses].sort()).toEqual(['climb', 'dash', 'glide', 'slide']);
 });

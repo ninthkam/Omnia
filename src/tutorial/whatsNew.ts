@@ -1101,6 +1101,46 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-3b',
+    title: "What's new: climbing and stamina",
+    slides: [
+      {
+        title: 'Ground that can be climbed',
+        body: [
+          'Climbable is a new type of ground. Pick it with [7] in the Ground tool, or select ground and press [7].',
+          '- It works for blocks and for shapes drawn freehand.',
+          '- Plain walls still cannot be climbed, so you decide where the player can go.',
+          "- To make a room's own wall climbable, draw a strip of it along the inside.",
+        ],
+        image: '/whats-new/v3-step-3b/ground.png',
+        imageAlt: 'A level with green climbable strips on two walls and a climbable boulder, under the bar of ground types',
+      },
+      {
+        title: 'Grab and climb',
+        body: [
+          'While playing, hold [C] or [L] beside climbable ground to hold on, then press up and down to climb.',
+          '- Climb past the top and the character pulls itself on to the ledge.',
+          '- Jump kicks off the wall when Wall jump is on. Otherwise it lets go.',
+          '- On a gamepad, hold the left trigger.',
+          '- Climb is on to begin with, and has its own switch and link in the character panel ({view.character}).',
+        ],
+        image: '/whats-new/v3-step-3b/climb.png',
+        imageAlt: 'The character climbing a green strip up the side of a wall',
+      },
+      {
+        title: 'Stamina',
+        body: [
+          'Running and climbing now use up the bar in the corner. It comes back while you stand or walk on the ground.',
+          '- When it is empty the character drops to a walk or loses its grip, until the bar is back to the mark.',
+          '- Jumps, dashes and everything else in the air are free.',
+          '- Under Stamina you set the size of the bar, and how fast it empties and fills. Infinite stamina switches it off for testing.',
+        ],
+        image: '/whats-new/v3-step-3b/stamina.png',
+        imageAlt: 'The stamina bar in the corner of a level being played, with its settings beside it',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

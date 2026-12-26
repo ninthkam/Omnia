@@ -490,6 +490,17 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | Sliding and gliding restart the height a fall is measured from, once they have slowed it down; a dash does not | Claude Code, v3 step 3a |
 | 2026-12-26 | Switching off Jump also stops wall jumps and double jumps | Claude Code, v3 step 3a |
 | 2026-12-26 | Fix to step 2: with the left panel closed, playing without the character panel squeezed the level into a narrow strip. The level now fills the window whichever panels are open | Claude Code, v3 step 3a |
+| 2026-12-26 | Climbable is the seventh type of ground (key 7), for blocks and freehand shapes, in green with small upward marks. **Adds to the design**, which has no such ground; a room's own wall needs a strip of it drawn along the inside | Claude Code, v3 step 3b |
+| 2026-12-26 | Save format 18 adds climb speed, stamina, its drains and refill, infinite stamina and the Climb switch. Climb and stamina are on in every world, older ones included, so running now tires there too | Claude Code, v3 step 3b |
+| 2026-12-26 | Grab is C or L (one for each hand), and the left trigger on a gamepad. The bar over the level only mentions it when the level has climbable ground and the character can climb | Claude Code, v3 step 3b |
+| 2026-12-26 | Up and W climb where there is something to hold, and jump everywhere else, so no key had to change. On a gamepad up never jumps | Claude Code, v3 step 3b |
+| 2026-12-26 | Climbing past the top pulls the character on to the ledge, if it is no higher than its hands, there is room to stand and no kill floor | Claude Code, v3 step 3b |
+| 2026-12-26 | Climbable ground can be held wherever it is too steep to stand on, and up to 15° past upright, so rounded rocks can be climbed right over | Claude Code, v3 step 3b |
+| 2026-12-26 | Where types overlap, the one drawn in front counts, so breakable ground over climbable ground cannot be climbed | Claude Code, v3 step 3b |
+| 2026-12-26 | Kicking off and grabbing the same wall again gains one jump of height at most, so stamina still limits how high a climbable wall can be | Claude Code, v3 step 3b |
+| 2026-12-26 | Stamina: 100 points; running takes 10 a second, climbing 14, holding still 7; 33 a second come back on the ground. When it is empty the character walks and cannot hold on until a fifth is back, which is marked on the bar | Claude Code, v3 step 3b |
+| 2026-12-26 | Stamina neither falls nor comes back in the air, so whether a jump is possible does not depend on what was done before it, except for being tired at the start | Claude Code, v3 step 3b |
+| 2026-12-26 | The bar of ground types wraps on to a second line in a narrow window, as seven types no longer fit beside the panel there | Claude Code, v3 step 3b |
 
 ## Open questions
 

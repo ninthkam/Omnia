@@ -1,10 +1,11 @@
 import { canStand, deepest, footing, touchesDeadly, TOES, walls, wedged, type Body, type Contact } from './body';
+import { climb, grab } from './climb';
 import type { PlayWorld } from './playWorld';
 import { harmOf, jumpNumbers, type Moves } from './profile';
 
 /**
- * The test character: how it stands, runs, jumps, falls, slides, dashes and glides. One call
- * of `stepCharacter` is one tick of a fixed length, and depends on nothing
+ * The test character: how it stands, runs, jumps, falls, slides, dashes, glides and
+ * tires (climbing is in climb.ts). One call of `stepCharacter` is one tick of a fixed length, and depends on nothing
  * but its arguments, so the same controls always give the same run.
  * Measured in tiles and seconds; y grows downwards.
  */
@@ -17,12 +18,17 @@ export interface Controls {
   move: number;
   run: boolean;
   jump: boolean;
-  /** Lets go of thin platforms, and of walls. */
+  /** Lets go of thin platforms, and of walls. Climbs down. */
   down: boolean;
   dash: boolean;
+  /** Holds on to climbable ground. */
+  grab: boolean;
+  /** Climbs up. With `upJumps` it also jumps, except where it climbs. */
+  up: boolean;
+  upJumps: boolean;
 }
 
-export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false, dash: false };
+export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false, dash: false, grab: false, up: false, upJumps: false };
 
 export interface Character {
   /** Where the feet are. */
@@ -43,14 +49,18 @@ export interface Character {
   /** In a jump that rises further while the button is held. */
   rising: boolean;
   jumpHeld: boolean;
+  upHeld: boolean;
   /** How far it has gone along the ground, for drawing its steps. */
   stride: number;
   /** The highest it has been since it left the ground. */
   peak: number;
   /** From 1 (all of it) to 0. */
   health: number;
+  /** The share of the stamina bar left, and whether it ran out and has not come back enough yet. */
+  stamina: number;
+  tired: boolean;
   /** What it is doing in place of falling or running, for drawing it. */
-  pose: 'slide' | 'glide' | 'dash' | null;
+  pose: 'slide' | 'glide' | 'dash' | 'climb' | null;
 
   /** The wall it touches, or just left (-1 is on its left), and the time left in which it can still jump off it. */
   wallSide: Side;
@@ -73,14 +83,21 @@ export interface Character {
   dashFrom: number;
   dashWait: number;
   dashHeld: boolean;
+
+  /** The side it holds on to climbable ground on, and the ledge it is pulling itself up to. */
+  hold: Side;
+  ledge: { x: number; y: number } | null;
+  /** It let go by jumping: the grab button does nothing more until it is pressed again. */
+  letGo: boolean;
 }
 
 type Side = -1 | 0 | 1;
 
 export function characterAt(x: number, y: number, facing: 1 | -1 = 1): Character {
   return {
-    x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, stride: 0, peak: y, health: 1,
+    x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, upHeld: false, stride: 0, peak: y, health: 1, stamina: 1, tired: false,
     pose: null, wallSide: 0, wallTime: 0, lastWall: 0, kickSide: 0, kickY: 0, lock: 0, doubled: false, dashed: false, floating: false, dash: 0, dashDir: 1, dashFrom: 0, dashWait: 0, dashHeld: false,
+    hold: 0, ledge: null, letGo: false,
   };
 }
 
@@ -123,6 +140,9 @@ const GRIP = 110;
 const DASH_SPEED = 34;
 const DASH_WAIT = 0.15;
 
+/** Once the bar is empty it tires until this share of it is back. */
+export const RESTED = 0.2;
+
 const toward = (v: number, to: number, by: number) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 
 /** What happened during a tick. */
@@ -135,29 +155,49 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   const dashTicks = Math.max(1, Math.round(profile.dashLength / (DASH_SPEED * TICK)));
   const dashSpeed = profile.dashLength / (dashTicks * TICK);
   const move = Math.max(-1, Math.min(1, input.move));
-  const target = move * (input.run && profile.canRun ? profile.runSpeed : profile.walkSpeed);
+  const runs = input.run && profile.canRun && !c.tired;
+  const target = move * (runs ? profile.runSpeed : profile.walkSpeed);
 
-  const jumpPressed = input.jump && !c.jumpHeld;
+  if (!input.grab) c.letGo = false;
+  const mayHold = profile.canClimb && !c.tired;
+  if (c.hold !== 0 && !c.ledge && !(mayHold && input.grab)) c.hold = 0;
+  // From the ground it takes up as well, and on the way up in a jump it waits until that slows down.
+  else if (c.hold === 0 && mayHold && input.grab && !c.letGo && c.dash === 0 && c.lock <= 0 && (input.up || (!c.grounded && c.vy >= -profile.climbSpeed))) grab(c, world, body, move);
+  // Up is for climbing while it holds on, and may be a jump otherwise.
+  const upJumps = input.up && input.upJumps && c.hold === 0;
+  const jumping = input.jump || upJumps;
+
+  const jumpPressed = (input.jump && !c.jumpHeld) || (upJumps && !c.upHeld);
   const dashPressed = input.dash && !c.dashHeld;
   c.buffer = jumpPressed ? BUFFER : Math.max(0, c.buffer - TICK);
   c.jumpHeld = input.jump;
+  c.upHeld = input.up;
   c.dashHeld = input.dash;
   c.coyote = c.grounded ? COYOTE : Math.max(0, c.coyote - TICK);
   c.dashWait = Math.max(0, c.dashWait - TICK);
-  if (!input.jump) c.floating = false;
+  if (!jumping) c.floating = false;
 
   const beside = feelWalls(c, world, body, move);
-  if (move !== 0 && c.lock <= 0 && c.dash === 0) c.facing = move > 0 ? 1 : -1;
+  if (move !== 0 && c.lock <= 0 && c.dash === 0 && c.hold === 0) c.facing = move > 0 ? 1 : -1;
 
-  if (dashPressed && profile.canDash && c.dash === 0 && c.dashWait <= 0 && !(c.dashed && !c.grounded)) {
+  if (dashPressed && profile.canDash && !c.ledge && c.dash === 0 && c.dashWait <= 0 && !(c.dashed && !c.grounded)) {
     // From a wall it goes away from it.
-    if (!c.grounded && (c.facing === 1 ? beside.right : beside.left)) c.facing = c.facing === 1 ? -1 : 1;
+    if (c.hold !== 0 || (!c.grounded && (c.facing === 1 ? beside.right : beside.left))) c.facing = c.facing === 1 ? -1 : 1;
     c.dashDir = c.facing;
     c.dashFrom = Math.max(0, along(c) * c.dashDir);
     c.dash = dashTicks;
     c.dashed = !c.grounded;
     c.rising = c.floating = false;
     c.lock = 0;
+    c.hold = 0;
+  }
+
+  if (c.hold !== 0 && !(c.buffer > 0 && !c.ledge && profile.canJump)) {
+    const { stride } = c;
+    climb(c, input, world, body, profile, TICK);
+    c.pose = 'climb';
+    tire(c, profile, c.stride === stride ? 'hold' : 'climb');
+    return touchesDeadly(world, body, c.x, c.y) ? 'dead' : 'alive';
   }
 
   if (c.dash > 0) setSpeed(c, c.dashDir * dashSpeed);
@@ -168,19 +208,24 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     if (!over) c.vx = toward(c.vx, target, (target === 0 ? AIR_DRAG : AIR_ACCELERATION) * TICK);
   }
 
-  if (c.buffer > 0 && c.coyote > 0 && profile.canJump) {
+  if (c.hold !== 0) {
+    if (profile.canWallJump) {
+      // Holding on it can always kick off, but never higher than one jump above where it last did.
+      const above = c.kickSide === c.hold ? Math.max(0, c.kickY - c.y) : 0;
+      c.wallSide = c.hold;
+      kick(c, profile, -Math.sqrt(2 * gravity * Math.max(0, profile.jumpHeight - above)));
+    } else {
+      c.letGo = true;
+      c.buffer = 0;
+    }
+    c.hold = 0;
+  } else if (c.buffer > 0 && c.coyote > 0 && profile.canJump) {
     if (c.dash > 0) endDash(c, target);
     // On top of the speed it has, so running up a slope jumps higher; running down one does not make it lower.
     leave(c, Math.min(0, c.vy) - jumpSpeed);
   } else if (c.buffer > 0 && !c.grounded && c.wallTime > 0 && profile.canWallJump && (c.kickSide !== c.wallSide || c.y >= c.kickY - KICK_SLACK)) {
     if (c.dash > 0) endDash(c, target);
-    c.kickY = c.kickSide === c.wallSide ? Math.max(c.kickY, c.y) : c.y;
-    c.kickSide = c.wallSide;
-    c.facing = c.wallSide === 1 ? -1 : 1;
-    c.vx = c.facing * (profile.canRun ? Math.max(profile.walkSpeed, profile.runSpeed * KICK) : profile.walkSpeed);
-    c.lock = Math.min(KICK_LOCK, (profile.jumpDistance / profile.runSpeed) * KICK_SHARE);
-    c.wallTime = 0;
-    leave(c, -jumpSpeed);
+    kick(c, profile, -jumpSpeed);
   } else if (jumpPressed && !c.grounded) {
     if (profile.canDoubleJump && !c.doubled) {
       if (c.dash > 0) endDash(c, target);
@@ -196,7 +241,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   const sliding = falling && profile.canWallSlide && !input.down && ((move > HOLD && beside.right) || (move < -HOLD && beside.left));
   const gliding = falling && !sliding && profile.canGlide && c.floating;
   c.pose = c.dash > 0 ? 'dash' : sliding ? 'slide' : gliding ? 'glide' : null;
-  let pull = c.dash > 0 ? 0 : gravity * (c.vy < 0 && c.rising && !input.jump ? CUT : 1);
+  let pull = c.dash > 0 ? 0 : gravity * (c.vy < 0 && c.rising && !jumping ? CUT : 1);
   if (sliding || gliding) {
     const limit = sliding ? profile.slideSpeed : profile.glideSpeed;
     if (c.vy > limit) [c.vy, pull] = [Math.max(limit, c.vy - GRIP * TICK), 0];
@@ -218,7 +263,23 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     const blocked = along(c) * c.dashDir < dashSpeed * DASH_STOP;
     if (--c.dash === 0 || blocked) endDash(c, blocked ? null : target);
   }
+  // Running is what tires, not standing at a run button, nor being in the air.
+  if (c.grounded) tire(c, profile, runs && c.dash === 0 && Math.abs(target) > profile.walkSpeed && Math.abs(along(c)) > profile.walkSpeed / 2 ? 'run' : 'rest');
   return 'alive';
+}
+
+/** What a tick takes from the stamina bar, or gives back. */
+function tire(c: Character, p: Moves, doing: 'run' | 'climb' | 'hold' | 'rest'): void {
+  if (!p.stamina) {
+    c.stamina = 1;
+    c.tired = false;
+    return;
+  }
+  const { size, run, climb, refill } = p.stamina;
+  const change = { run: -run, climb: -climb, hold: -climb / 2, rest: refill }[doing];
+  c.stamina = Math.max(0, Math.min(1, c.stamina + (change * TICK) / size));
+  if (c.stamina === 0) c.tired = true;
+  else if (c.stamina >= RESTED) c.tired = false;
 }
 
 /** How far the stick must lean towards a wall to hold on to it. */
@@ -241,6 +302,17 @@ function endDash(c: Character, target: number | null): void {
   setSpeed(c, target === null ? 0 : c.dashDir * Math.max(c.dashFrom, target * c.dashDir));
   c.dash = 0;
   c.dashWait = DASH_WAIT;
+}
+
+/** Jumps up and away from the wall at `wallSide`. */
+function kick(c: Character, p: Moves, vy: number): void {
+  c.kickY = c.kickSide === c.wallSide ? Math.max(c.kickY, c.y) : c.y;
+  c.kickSide = c.wallSide;
+  c.facing = c.wallSide === 1 ? -1 : 1;
+  c.vx = c.facing * (p.canRun ? Math.max(p.walkSpeed, p.runSpeed * KICK) : p.walkSpeed);
+  c.lock = Math.min(KICK_LOCK, (p.jumpDistance / p.runSpeed) * KICK_SHARE);
+  c.wallTime = 0;
+  leave(c, vy);
 }
 
 /** Starts a jump of any kind. */

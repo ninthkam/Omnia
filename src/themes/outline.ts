@@ -40,6 +40,7 @@ export const OUTLINE: Theme = {
       breakable: { color: '#dcb27e', mix: 0.12, opacity: 1 },
       crumbling: { color: '#c3cad9', mix: 0.08, opacity: 1 },
       bumper: { color: '#f58fe2', mix: 0.18, opacity: 1 },
+      climbable: { color: '#7be0a2', mix: 0.14, opacity: 1 },
     },
   },
   door: { color: '#e9edf5', thickness: 4, glyph: 7, secretOpacity: 0.55 },

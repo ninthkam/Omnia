@@ -220,7 +220,7 @@ test('a level with 4,000 mixed pieces: surfaces, items and figures pan, draw, er
     const { editor, view } = (window as any).__omnia;
     const id = editor.levelRoomId;
     const sheet = editor.doc.sheets[0];
-    const kinds = ['kill', 'water', 'breakable', 'crumbling', 'bumper'];
+    const kinds = ['kill', 'water', 'breakable', 'crumbling', 'bumper', 'climbable'];
     const rooms = sheet.rooms.map((r: any) => {
       if (r.id !== id) return r;
       const elements = r.level.elements.map((e: any, i: number) => {
@@ -228,7 +228,7 @@ test('a level with 4,000 mixed pieces: surfaces, items and figures pan, draw, er
         if (i % 100 === 7) return { id: e.id, type: 'figure', x: x + 8, y: y + 16 };
         if (i % 7 === 3) return { id: e.id, type: 'item', kind: 'collectible', x, y, size: 8, label: i % 21 === 3 ? 'Coin' : '', givesRequirementId: null, requirementId: null };
         if (e.type === 'platform') return i % 2 ? { ...e, surface: 'crumbling' } : e;
-        const surface = kinds[i % 6];
+        const surface = kinds[i % 7];
         return surface ? { ...e, surface, ...(surface === 'water' && i % 4 === 1 && { flow: 'e' }) } : e;
       });
       return { ...r, level: { ...r.level, elements } };
@@ -749,12 +749,23 @@ test('playing a level with 4,000 pieces while a slider of the character is dragg
 test('playing a level with 4,000 pieces with every move on is smooth', async ({ page }) => {
   await openStress(page);
   await fillLevel(page);
-  await page.evaluate(() => (window as any).__omnia.view.play.start());
+  // Half of the ground can be climbed.
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: r.level.elements.map((e: any, i: number) => (e.type !== 'platform' && i % 2 ? { ...e, surface: 'climbable' } : e)) } } : r));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.play.start();
+  });
   await page.keyboard.press('k');
   for (const id of ['doubleJump', 'dash', 'glide']) await page.getByTestId(`ability-${id}`).check();
   await page.keyboard.press('k');
   await startFrames(page);
-  // Bounces between the walls, dashing and gliding.
+  // Bounces between the walls, dashing, gliding and climbing.
+  await page.keyboard.down('c');
+  await page.keyboard.down('ArrowUp');
   for (let i = 0; i < 6; i++) {
     const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
     await page.keyboard.down(way);

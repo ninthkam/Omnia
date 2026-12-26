@@ -45,6 +45,8 @@ export interface PlayFrame {
   death: (Vec & { age: number }) | null;
   /** The character's health while falls can hurt, and what it was before the last hit, for a moment afterwards. */
   health: { now: number; before: number; age: number } | null;
+  /** The stamina bar, unless nothing uses it. */
+  stamina: { now: number; tired: boolean } | null;
 }
 
 const DEATH_SHOWN = 0.45;
@@ -87,12 +89,18 @@ export class PlaySession {
       this.character.health = 1;
       this.hurt = null;
     }
+    if (!moves.stamina) [this.character.stamina, this.character.tired] = [1, false];
     this.moves = moves;
   }
 
   /** What the character can do now. */
   get can(): Moves {
     return this.moves;
+  }
+
+  /** What the bar over the level mentions only when there is a use for it. */
+  get uses(): { dash: boolean; climb: boolean } {
+    return { dash: this.moves.canDash, climb: this.moves.canClimb && this.setup.world.climbs };
   }
 
   /** The player's controls changed. */
@@ -121,7 +129,8 @@ export class PlaySession {
   private takeControls(now: number): void {
     while (this.queue.length > 0 && this.queue[0]!.at <= now) {
       const next = this.queue.shift()!.controls;
-      const tapped = next.jump !== this.controls.jump || next.dash !== this.controls.dash;
+      const { controls } = this;
+      const tapped = next.jump !== controls.jump || next.dash !== controls.dash || next.up !== controls.up;
       this.controls = next;
       // A tap shorter than a tick must still be seen: letting go waits for the next one.
       if (tapped) return;
@@ -150,9 +159,9 @@ export class PlaySession {
 
   /** Back to where this go started, at once. */
   respawn(): void {
-    const { facing, jumpHeld, dashHeld } = this.character;
+    const { facing, jumpHeld, upHeld, dashHeld } = this.character;
     // A button still held does not make it jump or dash as it appears.
-    this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld, dashHeld };
+    this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld, upHeld, dashHeld };
     this.was = { ...this.spawn };
     this.hurt = null;
     this.camera = this.target();
@@ -188,6 +197,7 @@ export class PlaySession {
       character: c,
       view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
       death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
+      stamina: this.moves.stamina && (this.moves.canRun || (this.moves.canClimb && this.setup.world.climbs)) ? { now: c.stamina, tired: c.tired } : null,
       health: this.moves.fall ? { now: c.health, before: hurtAge < HURT_SHOWN ? this.hurt!.before : c.health, age: hurtAge } : null,
     };
   }

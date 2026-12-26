@@ -74,7 +74,7 @@ describe('moving on the ground', () => {
 
   it('never notices the joins between tiles, at any speed', () => {
     const tiles = Array.from({ length: 200 }, (_, i) => box(i, 28, 1, 2));
-    const r = new Run(world(200, 30, tiles), 3, 28).settle();
+    const r = new Run(world(200, 30, tiles), 3, 28, BODY, { ...MOVES, stamina: null }).settle();
     r.hold({ move: 1, run: true }, 0.5);
     for (let i = 0; i < 1200; i++) {
       r.hold({ move: 1, run: true }, 1 / 120);

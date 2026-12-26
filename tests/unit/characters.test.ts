@@ -118,9 +118,12 @@ describe('the file', () => {
     const doc = parseProject(fixture);
     expect(JSON.parse(serializeProject(doc))).toEqual(upgraded(fixture));
     // The newest kind of file changes nothing at all.
-    const newest = readFileSync(new URL('../fixtures/v17-moves.omnia.json', import.meta.url), 'utf8');
+    const newest = readFileSync(new URL('../fixtures/v18-climbing.omnia.json', import.meta.url), 'utf8');
     expect(JSON.parse(serializeProject(parseProject(newest)))).toEqual(JSON.parse(newest));
-    expect(movesOf(parseProject(newest))).toMatchObject({ canDash: false, canGlide: true, canWallSlide: false, canWallJump: true, dashLength: 7.5 });
+    expect(movesOf(parseProject(newest))).toMatchObject({ canDash: false, canGlide: true, canWallSlide: false, canWallJump: true, canClimb: false, dashLength: 7.5, stamina: { climb: 14, refill: 33 } });
+    const before = readFileSync(new URL('../fixtures/v17-moves.omnia.json', import.meta.url), 'utf8');
+    expect(JSON.parse(serializeProject(parseProject(before)))).toEqual(upgraded(before));
+    expect(movesOf(parseProject(before))).toMatchObject({ canClimb: true, stamina: { size: 100 } });
     expect(currentCharacter(doc).name).toBe('Heavy');
     expect(movesOf(doc)).toMatchObject({ canRun: false, canJump: true, canWallSlide: true, canWallJump: true, canDoubleJump: false, canDash: false, canGlide: false, fall: { safe: 6, deadly: 14 } });
     const editor = new Editor(doc);

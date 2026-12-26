@@ -1,5 +1,5 @@
 import type { Opening } from '../geometry/openings';
-import type { Character } from '../play/character';
+import { RESTED, type Character } from '../play/character';
 import { HURT_SHOWN, type PlayFrame } from '../play/session';
 import type { Rect, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
@@ -33,23 +33,42 @@ export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
   ctx.rect(x, y, width, height);
   ctx.fill('evenodd');
   if (frame.health) drawHealth(ctx, { x, y }, frame.health, theme);
+  if (frame.stamina) drawStamina(ctx, { x, y }, frame.health ? 1 : 0, frame.stamina, theme);
 }
 
-/** The bar in the corner of the view, with what the last hit took fading out of it. */
-function drawHealth(ctx: CanvasRenderingContext2D, corner: Vec, health: NonNullable<PlayFrame['health']>, theme: Theme): void {
-  const [w, h, gap] = [160, 10, 16];
-  const [x, y] = [corner.x + gap, corner.y + gap];
+const BAR = { width: 160, height: 10, inset: 16, between: 10 };
+
+/** An empty bar in the corner of the view, the second one under the first. `fill` draws a stretch of it, from one share to another. */
+function drawBar(ctx: CanvasRenderingContext2D, corner: Vec, row: number, theme: Theme, draw: (fill: (from: number, to: number, color: string, opacity?: number) => void) => void): void {
+  const { width, height, inset, between } = BAR;
+  const [x, y] = [corner.x + inset, corner.y + inset + row * (height + between)];
   ctx.save();
   ctx.fillStyle = theme.icon.halo;
   ctx.globalAlpha = 0.75;
-  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
-  ctx.globalAlpha = Math.max(0, 1 - health.age / HURT_SHOWN);
-  ctx.fillStyle = theme.level.surfaces.kill.color;
-  ctx.fillRect(x + w * health.now, y, w * (health.before - health.now), h);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = theme.level.figure;
-  ctx.fillRect(x, y, w * health.now, h);
+  ctx.fillRect(x - 3, y - 3, width + 6, height + 6);
+  draw((from, to, color, opacity = 1) => {
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = color;
+    ctx.fillRect(x + width * from, y, width * (to - from), height);
+  });
   ctx.restore();
+}
+
+/** What the last hit took fades out of the bar. */
+function drawHealth(ctx: CanvasRenderingContext2D, corner: Vec, health: NonNullable<PlayFrame['health']>, theme: Theme): void {
+  drawBar(ctx, corner, 0, theme, (fill) => {
+    fill(health.now, health.before, theme.level.surfaces.kill.color, Math.max(0, 1 - health.age / HURT_SHOWN));
+    fill(0, health.now, theme.level.figure);
+  });
+}
+
+/** In the colour of climbable ground. While the character is tired it is faint, with a line where it will have rested enough. */
+function drawStamina(ctx: CanvasRenderingContext2D, corner: Vec, row: number, stamina: NonNullable<PlayFrame['stamina']>, theme: Theme): void {
+  const { color } = theme.level.surfaces.climbable;
+  drawBar(ctx, corner, row, theme, (fill) => {
+    fill(0, stamina.now, color, stamina.tired ? 0.45 : 1);
+    if (stamina.tired) fill(RESTED - 0.006, RESTED + 0.006, theme.level.figure);
+  });
 }
 
 function viewOnScreen(s: Pick<LevelScene, 'camera' | 'tile' | 'origin'>, view: Rect): Rect {
@@ -93,11 +112,12 @@ const STEP = 1.5;
 
 type Limb = readonly [number, number];
 
-/** Where hands and feet are while it slides, glides or dashes. It looks to the right here. */
-const POSES: Record<NonNullable<Character['pose']>, { legs: readonly Limb[]; arms: readonly Limb[] }> = {
+/** Where hands and feet are while it slides, glides, dashes or climbs. It looks to the right here. */
+const POSES: Record<NonNullable<Character['pose']>, { legs: readonly [Limb, Limb]; arms: readonly [Limb, Limb] }> = {
   slide: { legs: [[0.17, 0.2], [0.13, 0.03]], arms: [[0.14, 0.88], [0.15, 0.6]] },
   glide: { legs: [[0.05, 0.04], [-0.12, 0.08]], arms: [[0.36, 0.88], [-0.36, 0.88]] },
   dash: { legs: [[-0.1, 0.1], [-0.3, 0.2]], arms: [[-0.12, 0.5], [-0.24, 0.56]] },
+  climb: { legs: [[0.16, 0.18], [0.16, 0.18]], arms: [[0.17, 0.82], [0.17, 0.82]] },
 };
 
 /** The stick figure of the Player tool, with arms and legs that move. `h` is its height on screen. */
@@ -106,12 +126,15 @@ export function drawRunner(ctx: CanvasRenderingContext2D, feet: Vec, h: number, 
   const swing = c.grounded ? Math.sin((c.stride / STEP) * Math.PI) * 0.24 * moving : 0;
   const airborne = !c.grounded;
   // Leans the way it is going.
-  const lean = c.pose === 'dash' ? 0.32 * c.facing : c.pose === 'slide' ? 0.05 * c.facing : Math.max(-0.1, Math.min(0.1, c.vx * 0.007));
+  const lean = c.pose === 'dash' ? 0.32 * c.facing : c.pose === 'slide' || c.pose === 'climb' ? 0.05 * c.facing : Math.max(-0.1, Math.min(0.1, c.vx * 0.007));
   const p = (x: number, y: number): [number, number] => [feet.x + (x * c.facing + lean * y) * h, feet.y - y * h];
   const still = airborne ? 0 : 1 - moving;
   const pose = c.pose && POSES[c.pose];
-  const legs: readonly Limb[] = pose ? pose.legs : airborne ? [[0.2, 0.14], [-0.16, 0.05]] : [[0.15 * still + swing, 0.02 + Math.max(0, -swing) * 0.3], [-0.15 * still - swing, 0.02 + Math.max(0, swing) * 0.3]];
-  const arms: readonly Limb[] = pose ? pose.arms : airborne ? [[0.2, 0.72], [-0.2, 0.7]] : [[0.18 * still - swing * 0.9, 0.46], [-0.18 * still + swing * 0.9, 0.46]];
+  // Hand over hand, with the feet the other way round.
+  const reach = c.pose === 'climb' ? Math.sin((c.stride / STEP) * Math.PI * 1.5 + 0.9) * 0.15 : 0;
+  const shift = ([[x1, y1], [x2, y2]]: readonly [Limb, Limb], by: number): readonly Limb[] => [[x1, y1 + by], [x2, y2 - by]];
+  const legs: readonly Limb[] = pose ? shift(pose.legs, -reach) : airborne ? [[0.2, 0.14], [-0.16, 0.05]] : [[0.15 * still + swing, 0.02 + Math.max(0, -swing) * 0.3], [-0.15 * still - swing, 0.02 + Math.max(0, swing) * 0.3]];
+  const arms: readonly Limb[] = pose ? shift(pose.arms, reach) : airborne ? [[0.2, 0.72], [-0.2, 0.7]] : [[0.18 * still - swing * 0.9, 0.46], [-0.18 * still + swing * 0.9, 0.46]];
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

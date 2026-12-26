@@ -146,9 +146,10 @@ export class PlayMode {
     if (editor.displayDoc === now.tuned) return;
     now.tuned = editor.displayDoc;
     const moves = movesOf(now.tuned);
-    const hints = moves.canDash !== now.session.can.canDash;
+    const was = now.session.uses;
     now.session.setMoves(moves);
-    if (hints) this.tell();
+    const { uses } = now.session;
+    if (uses.dash !== was.dash || uses.climb !== was.climb) this.tell();
   }
 
   /** Undoes a change to the character made since play started, and never an edit from before it. */

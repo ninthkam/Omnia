@@ -59,6 +59,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'ground.type4',
   'ground.type5',
   'ground.type6',
+  'ground.type7',
   'terrain.flip',
   'edit.delete',
   'edit.selectAll',
@@ -100,6 +101,7 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'ground.type4',
   'ground.type5',
   'ground.type6',
+  'ground.type7',
   'terrain.flip',
 ]);
 
@@ -130,6 +132,7 @@ export type ActionId =
   | 'ground.type4'
   | 'ground.type5'
   | 'ground.type6'
+  | 'ground.type7'
   | 'terrain.flip'
   | 'view.tethers'
   | 'view.levels'
@@ -208,7 +211,7 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.logic', keys: ['W'] },
   // Camera zones (v2 step 6b). 1 and 2 pick the kind while the tool is active.
   { action: 'tool.camera', keys: ['Z'] },
-  // Types of ground in a level, in the order solid, kill, water, breakable, crumbling, bumper (door types on the map).
+  // Types of ground in a level, in the order solid, kill, water, breakable, crumbling, bumper, climbable (door types on the map).
   // In the Ground and Platform tools they pick what is drawn next; otherwise they change the selected pieces.
   { action: 'ground.type1', keys: ['1'] },
   { action: 'ground.type2', keys: ['2'] },
@@ -216,6 +219,7 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'ground.type4', keys: ['4'] },
   { action: 'ground.type5', keys: ['5'] },
   { action: 'ground.type6', keys: ['6'] },
+  { action: 'ground.type7', keys: ['7'] },
   // Show every requirement tether, or only those of the selected doors and icons.
   { action: 'view.tethers', keys: ['L'] },
   // Show or hide the levels inside rooms on the world map (an addition to the design's list).

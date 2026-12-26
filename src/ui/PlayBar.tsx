@@ -18,7 +18,7 @@ export function PlayBar(props: { view: CanvasView; prefs: PrefsStore }) {
       </button>
       <strong>{play.roomName || 'Unnamed room'}</strong>
       <span class="play-hints" data-testid="play-hints">
-        {PLAY_HINTS.filter((h) => !h.needs || play.session?.can[h.needs]).map((h) => (
+        {PLAY_HINTS.filter((h) => !h.needs || play.session?.uses[h.needs]).map((h) => (
           <span key={h.label}>
             <kbd>{play.usingPad ? h.pad : h.keys}</kbd> {h.label}
           </span>

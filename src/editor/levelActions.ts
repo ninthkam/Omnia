@@ -61,8 +61,9 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
     case 'ground.type4':
     case 'ground.type5':
     case 'ground.type6':
+    case 'ground.type7':
       if (view?.toolId === 'moving') {
-        // 5 and 6 stand for nothing here.
+        // 5 to 7 stand for nothing here.
         editor.movingKind = MOVING_KINDS[Number(id.slice(-1)) - 1] ?? editor.movingKind;
         view.refreshGesture();
       } else if (view?.toolId === 'logic' || (!busy && !drawsGround && view?.toolId !== 'route' && onlyTriggers(editor))) {

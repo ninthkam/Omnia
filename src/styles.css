@@ -863,6 +863,9 @@ kbd {
   top: 54px;
   left: 8px;
   transform: none;
+  /* In a narrow window it takes a second line, instead of covering the panel beside it. */
+  flex-wrap: wrap;
+  max-width: calc(100% - 16px);
 }
 .tool-range {
   display: flex;

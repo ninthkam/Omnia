@@ -190,3 +190,19 @@ test('surfaces and items show on the world map, in their own colours', async ({ 
   expect(Math.min(bumper[0]!, bumper[2]!)).toBeGreaterThan(bumper[1]! + 40);
   expect(item[0]).toBeGreaterThan(air[0]! + 100);
 });
+
+test('the bar of ground types stays off the panel beside it in a narrow window', async ({ page }) => {
+  await openHall(page, {});
+  await page.getByTestId('canvas').focus();
+  await page.keyboard.press('b');
+  await page.evaluate(() => (window as any).__omnia.prefs.set({ rightPanel: true }));
+  for (const width of [1600, 1200, 1000]) {
+    await page.setViewportSize({ width, height: 720 });
+    const canvas = (await page.getByTestId('canvas').boundingBox())!;
+    const bar = (await page.getByTestId('ground-toolbar').boundingBox())!;
+    expect(bar.x + bar.width, `${width}`).toBeLessThanOrEqual(canvas.x + canvas.width);
+    await expect(page.getByTestId('ground-climbable')).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByTestId('ground-climbable').click();
+  expect(await page.evaluate(() => (window as any).__omnia.editor.ground)).toBe('climbable');
+});

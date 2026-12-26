@@ -113,10 +113,10 @@ export interface LevelElement {
 
 /**
  * What ground is made of, when it is not plain solid: a kill floor (spikes,
- * lava), water, blocks that break or crumble, or a bumper that throws the
- * player off.
+ * lava), water, blocks that break or crumble, a bumper that throws the
+ * player off, or ground that can be climbed.
  */
-export type SurfaceKind = 'kill' | 'water' | 'breakable' | 'crumbling' | 'bumper';
+export type SurfaceKind = 'kill' | 'water' | 'breakable' | 'crumbling' | 'bumper' | 'climbable';
 
 /** Ground and platforms can be a special surface; without `surface` they are solid. */
 export interface Surfaced {
@@ -501,7 +501,7 @@ export interface Requirement {
 }
 
 /** Something the test character can do. Each later step of v3 adds its own. */
-export type AbilityId = 'run' | 'jump' | 'wallSlide' | 'wallJump' | 'doubleJump' | 'dash' | 'glide';
+export type AbilityId = 'run' | 'jump' | 'wallSlide' | 'wallJump' | 'doubleJump' | 'dash' | 'glide' | 'climb';
 
 export interface AbilitySetting {
   on: boolean;
@@ -524,6 +524,14 @@ export interface CharacterProfile {
   glideSpeed: number;
   doubleJumpHeight: number;
   dashLength: number;
+  climbSpeed: number;
+  /** The size of the stamina bar, and what running, climbing and rest do to it each second. */
+  stamina: number;
+  runDrain: number;
+  climbDrain: number;
+  refill: number;
+  /** Never tires, for testing. */
+  infiniteStamina: boolean;
   /** Whether a long fall takes away health. */
   fallDamage: boolean;
   safeFall: number;

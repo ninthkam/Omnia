@@ -124,6 +124,14 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       return { slideSpeed, glideSpeed, doubleJumpHeight, dashLength, ...c, abilities: { ...abilities, ...(isRaw(c.abilities) ? c.abilities : {}) } };
     }),
   }),
+  /** 17 -> 18 (v3 step 3b): characters gain stamina and climbing. Ground can be climbable, which is a new value and changes no file. */
+  17: (data) => ({
+    ...data,
+    characters: mapArray(data.characters, (c) => {
+      const { climbSpeed, stamina, runDrain, climbDrain, refill, infiniteStamina, abilities } = createCharacter(FIRST_CHARACTER);
+      return { climbSpeed, stamina, runDrain, climbDrain, refill, infiniteStamina, ...c, abilities: { climb: abilities.climb, ...(isRaw(c.abilities) ? c.abilities : {}) } };
+    }),
+  }),
 };
 
 /**

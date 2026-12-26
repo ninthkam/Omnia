@@ -41,6 +41,7 @@ export const FLAT_BLOCKS: Theme = {
       breakable: { color: '#d99a55', mix: 0.8, opacity: 1, mark: '#6d4720' },
       crumbling: { color: '#aeb6c8', mix: 0.6, opacity: 1 },
       bumper: { color: '#ff7be5', mix: 0.85, opacity: 1 },
+      climbable: { color: '#45c27a', mix: 0.75, opacity: 1, mark: '#12502d' },
     },
   },
   door: { color: '#ffffff', thickness: 5, glyph: 8, secretOpacity: 0.7 },

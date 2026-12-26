@@ -82,3 +82,61 @@ test('double jump, dash and glide switch on in the panel, with their numbers, ke
   await until(page, 'c.vy > 5 || c.grounded');
   await page.keyboard.press('Escape');
 });
+
+/** A plain wall with a climbable strip on its left side, and a plain one further right. */
+const CLIFF: Scene = {
+  requirements: [{ name: 'Wall Climb', color: '#ffd166', kind: 'ability' }],
+  rooms: [{ name: 'Cliff', color: '#5ad1ff', parts: [[10, 10, 16, 6]], terrain: { blocks: [[[0, 20, 64, 4]], [[21, 10, 6, 10]], [[40, 10, 6, 10]]], surfaces: [['climbable', 20, 10, 1, 10]], figures: [[5, 20]] } }],
+};
+
+test('climbs climbable ground on to the ledge, kicks off it, and leaves plain walls alone', async ({ page }) => {
+  const errors = await openRoomLevel(page, CLIFF, 'Cliff');
+  const before = await world(page);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('play-hints')).toContainText('Grab');
+  await place(page, 19, 20);
+  await until(page, 'c.grounded');
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('c');
+  await page.keyboard.down('ArrowUp');
+  await until(page, "c.pose === 'climb' && c.y < 16");
+  await page.keyboard.press('Space', { delay: 60 });
+  await until(page, 'c.hold === 0 && c.x < 19');
+  await until(page, 'c.grounded && c.y < 10.1 && c.x > 20');
+  for (const key of ['c', 'ArrowUp', 'ArrowRight']) await page.keyboard.up(key);
+  // Held beside a plain wall, grab does nothing.
+  await place(page, 39, 15);
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('l');
+  await until(page, 'c.grounded');
+  expect((await character(page))!.y).toBeCloseTo(20, 1);
+  await page.keyboard.up('l');
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('Escape');
+  expect(await world(page)).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('running empties the bar, and stamina and Climb are set in the panel', async ({ page }) => {
+  await openRoomLevel(page, CLIFF, 'Cliff', { characterInPlay: true });
+  await page.keyboard.press('Enter');
+  const drain = page.getByTestId('character-runDrain');
+  await drain.fill('100');
+  await drain.press('Enter');
+  await place(page, 2, 20);
+  await until(page, 'c.grounded');
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('ArrowRight');
+  await until(page, 'c.tired');
+  await until(page, 'c.stamina > 0.25 || c.vx < 6.1');
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('Shift');
+  await until(page, 'c.stamina === 1');
+  await page.getByTestId('character-infiniteStamina').check();
+  await expect(drain).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__omnia.view.play.session.frame().stamina)).toBeNull();
+  await page.getByTestId('ability-climb-link').selectOption({ label: 'Wall Climb' });
+  await page.getByTestId('player-has').getByRole('checkbox').uncheck();
+  await expect(page.getByTestId('play-hints')).not.toContainText('Grab');
+  await page.keyboard.press('Escape');
+});

@@ -4,7 +4,7 @@ import { roomRects } from '../geometry/levelTerrain';
 import { areaContains, twiceArea } from '../geometry/polygon';
 import { subtractAreas, type Area } from '../geometry/polygonOps';
 import { combineRects } from '../geometry/rectRegion';
-import { groundKind } from '../model/surfaces';
+import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isBlock, isPlatform, isShape } from '../model/terrain';
 import type { LevelElement, Room, Vec } from '../model/types';
 
@@ -91,6 +91,9 @@ export interface PlayWorld {
   bounds: { x0: number; y0: number; x1: number; y1: number };
   /** Whether a point is in the open: in the room, and not in the ground or a kill floor. */
   isOpen(p: Vec): boolean;
+  /** Whether there is climbable ground in it, and whether a point in the ground is made of it (and nothing drawn over it). */
+  climbs: boolean;
+  isClimbable(p: Vec): boolean;
 }
 
 /** `tile` is the size of a tile in map units, and `origin` where the level is measured from. */
@@ -100,12 +103,17 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
   const solids: Area[] = [];
   const kills: Area[] = [];
   const ledges: Ledge[] = [];
+  // Climbable ground, and what is drawn in front of it.
+  const front: { climbable: boolean; area: Area; box: ReturnType<typeof boxOf> }[] = [];
+  const over = (kind: GroundKind) => SURFACE_ORDER.indexOf(kind) - SURFACE_ORDER.indexOf('climbable');
   for (const e of elements) {
     if (isPlatform(e)) ledges.push({ x0: e.x / tile, x1: (e.x + e.width) / tile, y: e.y / tile });
     if (!isBlock(e) && !isShape(e)) continue;
     const kind = groundKind(e);
     if (kind === 'water') continue; // from v3 step 4
-    (kind === 'kill' ? kills : solids).push(...(isBlock(e) ? rectAreas(e.rects) : [shapeRings(e)]));
+    const areas = isBlock(e) ? rectAreas(e.rects) : [shapeRings(e)];
+    (kind === 'kill' ? kills : solids).push(...areas);
+    if (over(kind) >= 0) front.push(...areas.map((area) => ({ climbable: kind === 'climbable', area, box: boxOf(area[0]!) })));
   }
 
   const air = openSpace(inside, solids, kills);
@@ -120,6 +128,13 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     solid: new EdgeGrid([...open.flatMap((a) => edgesOf(a, true)), ...blocks.flatMap((a) => edgesOf(a, false))]),
     deadly: new EdgeGrid(deadly.flatMap((a) => edgesOf(a, false))),
     ledges,
+    climbs: front.some((f) => f.climbable),
+    isClimbable: ({ x, y }) => {
+      const p = { x: x * tile, y: y * tile };
+      const here = front.filter((f) => p.x >= f.box.x0 && p.x <= f.box.x1 && p.y >= f.box.y0 && p.y <= f.box.y1 && areaContains(f.area, p));
+      // Ground outside the room is not there.
+      return here.length > 0 && here.every((f) => f.climbable) && inside.some((a) => areaContains(a, p));
+    },
     bounds: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) },
     isOpen: (p) =>
       open.some((a) => areaContains(a, p)) &&

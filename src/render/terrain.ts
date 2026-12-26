@@ -146,7 +146,7 @@ function drawSurface(ctx: CanvasRenderingContext2D, s: Scene, kind: SurfaceKind,
     ctx.fillStyle = fill;
     ctx.fill(path, 'nonzero');
   } else drawGround(ctx, s, path, fill, color, false);
-  if (!marked || (kind !== 'water' && kind !== 'breakable')) return;
+  if (!marked || (kind !== 'water' && kind !== 'breakable' && kind !== 'climbable')) return;
   ctx.save();
   ctx.clip(path, 'nonzero');
   ctx.globalAlpha = kind === 'water' ? 0.55 : 0.85;

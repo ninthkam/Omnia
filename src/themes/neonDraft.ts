@@ -43,6 +43,7 @@ export const NEON_DRAFT: Theme = {
       breakable: { color: '#e0a868', mix: 0.42, opacity: 1 },
       crumbling: { color: '#c3cad9', mix: 0.3, opacity: 1 },
       bumper: { color: '#ff7be5', mix: 0.55, opacity: 1 },
+      climbable: { color: '#4dff9a', mix: 0.35, opacity: 1 },
     },
   },
   marquee: { stroke: '#5ad1ff', fill: 'rgba(90, 209, 255, 0.08)' },

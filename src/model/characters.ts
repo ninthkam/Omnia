@@ -9,7 +9,7 @@ import type { AbilityId, AbilitySetting, CharacterProfile, Project, Requirement 
 /** The id of the profile every world starts with. Ids only have to differ within a world. */
 export const FIRST_CHARACTER = 'character-1';
 
-export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'slideSpeed' | 'doubleJumpHeight' | 'dashLength' | 'glideSpeed' | 'safeFall' | 'deadlyFall';
+export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'slideSpeed' | 'doubleJumpHeight' | 'dashLength' | 'glideSpeed' | 'climbSpeed' | 'stamina' | 'runDrain' | 'climbDrain' | 'refill' | 'safeFall' | 'deadlyFall';
 
 export interface NumberSpec {
   label: string;
@@ -34,6 +34,11 @@ export const CHARACTER_NUMBERS: Readonly<Record<CharacterNumber, NumberSpec>> = 
   doubleJumpHeight: { label: 'Extra height', unit: 'tiles', start: 3, min: 0.5, max: 16, step: 0.25, hint: 'How high the second jump goes from where it is pressed.' },
   dashLength: { label: 'Dash length', unit: 'tiles', start: 5, min: 1, max: 20, step: 0.5, hint: 'How far one dash goes. It does not fall on the way.' },
   glideSpeed: { label: 'Fall speed', unit: 'tiles/s', start: 3, min: 0.5, max: 15, step: 0.5, hint: 'How fast it comes down while gliding.' },
+  climbSpeed: { label: 'Climb speed', unit: 'tiles/s', start: 4, min: 0.5, max: 15, step: 0.5, hint: 'How fast it goes up and down climbable ground.' },
+  stamina: { label: 'Bar size', unit: 'points', start: 100, min: 10, max: 500, step: 10, hint: 'The size of the bar.' },
+  runDrain: { label: 'Running drain', unit: '/s', start: 10, min: 0, max: 100, step: 1, hint: 'What running takes from the bar.' },
+  climbDrain: { label: 'Climbing drain', unit: '/s', start: 14, min: 0, max: 100, step: 1, hint: 'What climbing takes from the bar. Holding still takes half.' },
+  refill: { label: 'Refill', unit: '/s', start: 33, min: 1, max: 200, step: 1, hint: 'What comes back while it stands or walks.' },
   safeFall: { label: 'Safe fall', unit: 'tiles', start: 8, min: 0, max: 60, step: 1, hint: 'Falls up to this high do no harm.' },
   deadlyFall: { label: 'Deadly fall', unit: 'tiles', start: 20, min: 1, max: 100, step: 1, hint: 'A fall this high takes all of its health. In between, the harm grows evenly.' },
 };
@@ -59,6 +64,7 @@ export const ABILITIES: readonly AbilitySpec[] = [
   { id: 'doubleJump', label: 'Double jump', hint: 'Jump once more in the air. It comes back on landing, or on reaching a facing wall.', start: false, numbers: ['doubleJumpHeight'] },
   { id: 'dash', label: 'Dash', hint: 'A burst sideways. One in the air, until it lands or touches a wall.', start: false, numbers: ['dashLength'] },
   { id: 'glide', label: 'Glide', hint: 'Press jump in the air and keep holding to float down.', start: false, numbers: ['glideSpeed'] },
+  { id: 'climb', label: 'Climb', hint: 'Hold the grab button beside climbable ground to hold on to it, then go up and down. It uses stamina.', start: true, numbers: ['climbSpeed'] },
 ];
 
 export const startingNumbers = (): Record<CharacterNumber, number> => Object.fromEntries(NUMBER_KEYS.map((k) => [k, CHARACTER_NUMBERS[k].start])) as Record<CharacterNumber, number>;
@@ -69,6 +75,7 @@ export function createCharacter(id: string, name = 'Default'): CharacterProfile 
     name,
     ...startingNumbers(),
     fallDamage: false,
+    infiniteStamina: false,
     abilities: Object.fromEntries(ABILITIES.map((a) => [a.id, { on: a.start, requirementId: null }])) as Record<AbilityId, AbilitySetting>,
   };
 }

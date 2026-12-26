@@ -13,7 +13,7 @@ export function GroundSwatch(props: { editor: Editor; kind: GroundKind }) {
   return <span class="swatch-sm" style={{ background: kind === 'solid' ? 'var(--muted)' : surfaces[kind].color }} />;
 }
 
-/** While the Ground or Platform tool is active: what it draws with (keys 1 to 6). */
+/** While the Ground or Platform tool is active: what it draws with (keys 1 to 7). */
 export function GroundToolBar(props: { editor: Editor; view: CanvasView | null }) {
   const { editor, view } = props;
   useSubscribe(editor);

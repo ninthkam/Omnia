@@ -34,6 +34,10 @@ export function setFallDamage(doc: Project, id: string, fallDamage: boolean): Co
   return patchCharacter(doc, id, { fallDamage }, fallDamage ? 'Turn fall damage on' : 'Turn fall damage off');
 }
 
+export function setInfiniteStamina(doc: Project, id: string, infiniteStamina: boolean): Command | null {
+  return patchCharacter(doc, id, { infiniteStamina }, infiniteStamina ? 'Turn infinite stamina on' : 'Turn infinite stamina off');
+}
+
 export function setAbility(doc: Project, id: string, ability: AbilityId, patch: Partial<AbilitySetting>): Command | null {
   const c = doc.characters.find((x) => x.id === id);
   if (!c) return null;

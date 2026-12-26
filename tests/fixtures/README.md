@@ -65,3 +65,5 @@ old build before changing the layout, and a migration in
   player lacks), with unknown fields on it, on an ability from a later version and on the play settings.
 - `v17-moves.omnia.json`: schema version 17 (v3 step 3a): the v16 characters sample with wall slide, wall jump,
   double jump, dash and glide on both profiles, some switched on or off and one linked to an ability.
+- `v18-climbing.omnia.json`: schema version 18 (v3 step 3b): the v17 moves sample with climbing and stamina on both
+  profiles (one linked to an ability the player lacks), and climbable ground on tiles and freehand in a level.

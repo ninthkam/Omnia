@@ -4,8 +4,8 @@ import type { LevelElement, Side, SurfaceKind, Surfaced } from './types';
 /** What ground can be made of. Solid is the plain kind, stored as no type at all. */
 export type GroundKind = 'solid' | SurfaceKind;
 
-/** In the order of the keys 1 to 6. */
-export const GROUND_KINDS: readonly GroundKind[] = ['solid', 'kill', 'water', 'breakable', 'crumbling', 'bumper'];
+/** In the order of the keys 1 to 7. */
+export const GROUND_KINDS: readonly GroundKind[] = ['solid', 'kill', 'water', 'breakable', 'crumbling', 'bumper', 'climbable'];
 
 /** What a thin platform can be. */
 export const PLATFORM_KINDS: readonly GroundKind[] = ['solid', 'breakable', 'crumbling'];
@@ -17,10 +17,11 @@ export const GROUND_LABELS: Record<GroundKind, string> = {
   breakable: 'Breakable',
   crumbling: 'Crumbling',
   bumper: 'Bumper',
+  climbable: 'Climbable',
 };
 
 /** From back to front: where pieces of different types overlap, the later one is drawn over the other and picked first. */
-export const SURFACE_ORDER: readonly GroundKind[] = ['water', 'solid', 'breakable', 'crumbling', 'bumper', 'kill'];
+export const SURFACE_ORDER: readonly GroundKind[] = ['water', 'solid', 'climbable', 'breakable', 'crumbling', 'bumper', 'kill'];
 
 /** What an element is made of. A type this build does not know counts as solid (and is kept). */
 export function groundKind(e: LevelElement): GroundKind {

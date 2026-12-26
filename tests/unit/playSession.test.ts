@@ -22,7 +22,7 @@ describe('the clock of a run', () => {
   it('gives the same run at any frame rate, for controls pressed at any moment', () => {
     const r = rng(5);
     const events: { at: number; controls: Controls }[] = [];
-    for (let at = 120; at < 6000; at += 20 + r.next() * 300) events.push({ at, controls: { move: r.pick([-1, 0, 1, 1]), run: r.bool(), jump: r.bool(), down: false, dash: r.bool() } });
+    for (let at = 120; at < 6000; at += 20 + r.next() * 300) events.push({ at, controls: { ...NO_CONTROLS, move: r.pick([-1, 0, 1, 1]), run: r.bool(), jump: r.bool(), down: false, dash: r.bool() } });
     const play = (frame: () => number) => {
       const s = session([floor(), shape([[20, 28], [30, 22], [40, 28]])]);
       const queue = [...events];
@@ -158,7 +158,9 @@ describe('controls', () => {
     expect(playAction('KeyA')).toBe('left');
     expect(playAction('KeyQ')).toBeNull();
     expect(combine(['left', 'right'], PAD_AT_REST).move).toBe(1);
-    expect(combine(['right', 'left', 'run', 'jump'], PAD_AT_REST)).toEqual({ move: -1, run: true, jump: true, down: false, dash: false });
+    expect(combine(['right', 'left', 'run', 'jump'], PAD_AT_REST)).toEqual({ ...NO_CONTROLS, move: -1, run: true, jump: true });
+    // Up also jumps on a keyboard, where nothing is climbed.
+    expect(combine(['up', 'grab'], PAD_AT_REST)).toEqual({ ...NO_CONTROLS, up: true, upJumps: true, grab: true });
   });
 
   it('a gamepad: stick with a dead middle, D-pad, buttons and a half-pressed trigger', () => {
@@ -167,7 +169,9 @@ describe('controls', () => {
     expect(combine([], pad([0.55, 0])).move).toBeCloseTo(0.5);
     expect(combine([], pad([-1, 0])).move).toBe(-1);
     expect(combine([], pad([0, 0.9])).down).toBe(true);
-    expect(combine([], pad([0, 0], { 14: 1, 0: 1, 7: 0.5 }))).toEqual({ move: -1, run: true, jump: true, down: false, dash: false });
+    expect(combine([], pad([0, 0], { 14: 1, 0: 1, 7: 0.5 }))).toEqual({ ...NO_CONTROLS, move: -1, run: true, jump: true });
+    expect(combine([], pad([0, -0.9], { 6: 0.6 }))).toEqual({ ...NO_CONTROLS, up: true, grab: true });
+    expect(combine([], pad([0, 0], { 12: 1 })).up).toBe(true);
   });
 });
 

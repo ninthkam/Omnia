@@ -10,8 +10,8 @@ import type { BlockElement, LevelElement, Rect, ShapeElement, Side, Surfaced, Ve
 /**
  * The marks that tell special surfaces apart without relying on colour:
  * spikes round a kill floor, waves (or arrows along the current) in water,
- * cracks in breakable blocks, a broken outline on crumbling ones and springs
- * round a bumper. Each piece's marks are prepared once, measured from the
+ * cracks in breakable blocks, a broken outline on crumbling ones, springs
+ * round a bumper and handholds on climbable ground. Each piece's marks are prepared once, measured from the
  * level's origin, and reused until the piece or the tile size changes.
  */
 
@@ -60,6 +60,8 @@ function addMarks(p: Path2D, e: Ground, tile: number): void {
       });
     case 'breakable':
       return overTiles(e, tile * 2, tile * 2, (x, y, odd) => crack(p, x, y, tile, odd));
+    case 'climbable':
+      return overTiles(e, tile, tile, (x, y) => handhold(p, x, y, tile));
     case 'water': {
       const { flow } = e as Surfaced;
       if (flow) return evenly(e, tile * 3, tile * 2, (x, y) => arrow(p, x, y, tile, flow));
@@ -148,6 +150,13 @@ function crack(p: Path2D, x: number, y: number, t: number, odd: boolean): void {
   line([-0.8, -0.7], [-0.35, -0.3], [-0.45, 0.05], [0.1, 0.3], [0, 0.75]);
   line([-0.35, -0.3], [0.2, -0.45], [0.45, -0.8]);
   line([0.1, 0.3], [0.6, 0.25], [0.85, 0.5]);
+}
+
+/** A small peak in the middle of a tile, pointing the way up. */
+function handhold(p: Path2D, x: number, y: number, t: number): void {
+  p.moveTo(x + t * 0.27, y + t * 0.61);
+  p.lineTo(x + t * 0.5, y + t * 0.39);
+  p.lineTo(x + t * 0.73, y + t * 0.61);
 }
 
 function wave(p: Path2D, x: number, y: number, t: number): void {

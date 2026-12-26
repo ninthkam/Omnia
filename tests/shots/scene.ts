@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
  * cells), then the camera is placed and part of the window is captured.
  */
 
-export type SceneSurface = 'kill' | 'water' | 'breakable' | 'crumbling' | 'bumper';
+export type SceneSurface = 'kill' | 'water' | 'breakable' | 'crumbling' | 'bumper' | 'climbable';
 
 export interface SceneRoom {
   name: string;

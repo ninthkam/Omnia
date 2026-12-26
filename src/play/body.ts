@@ -153,7 +153,7 @@ export function wedged(world: PlayWorld, body: Body, x: number, y: number): bool
 }
 
 /** Walls are within this many degrees of upright, and count when this near (tiles). */
-const WALL = Math.sin((15.1 * Math.PI) / 180);
+export const WALL = Math.sin((15.1 * Math.PI) / 180);
 const WALL_REACH = 0.05;
 
 /** Whether there is a wall right beside the body, on its left and on its right. */
@@ -167,6 +167,39 @@ export function walls(world: PlayWorld, body: Body, x: number, y: number): { lef
     if (!c || Math.abs(c.ny) > WALL) continue;
     if (c.nx > 0) out.left = true;
     else out.right = true;
+  }
+  return out;
+}
+
+/** Ground that can be held on to counts when this near. */
+const HOLD_REACH = 0.06;
+
+/**
+ * Where the body can hold on to climbable ground on one side (1 is right):
+ * the way out of the surface there, or null. Anything too steep to stand on
+ * will do, up to a wall that leans over it a little. On an upright wall it
+ * is the hands that hold, so it stops where the climbable part does.
+ */
+export function holdAt(world: PlayWorld, body: Body, x: number, y: number, side: 1 | -1): { nx: number; ny: number } | null {
+  const { height: h, radius } = body;
+  const r = radius + HOLD_REACH;
+  let out: { nx: number; ny: number } | null = null;
+  let near = 0;
+  for (const e of world.solid.near(x - r, y - h, x + r, y)) {
+    if (e.nx * side >= 0 || e.ny > WALL || canStand(e.ny)) continue;
+    const c = touch(e, x, y - h + radius, y - radius, r);
+    if (!c || c.nx * side >= 0 || c.depth <= near) continue;
+    const { depth, nx, ny } = c;
+    // The place on the edge that is held.
+    const upright = Math.abs(e.ny) < 0.02;
+    const [low, high] = [Math.max(e.ay, e.by), Math.min(e.ay, e.by)];
+    const level = upright ? y - h * 0.65 : e.ny < 0 ? y - radius : y - h + radius;
+    const py = Math.max(high, Math.min(low, level));
+    if (upright && Math.abs(py - level) > h * 0.12) continue;
+    const t = e.by === e.ay ? 0 : (py - e.ay) / (e.by - e.ay);
+    if (!world.isClimbable({ x: e.ax + (e.bx - e.ax) * t - e.nx * 0.02, y: py - e.ny * 0.02 })) continue;
+    near = depth;
+    out = upright ? { nx: e.nx, ny: e.ny } : { nx, ny };
   }
   return out;
 }
