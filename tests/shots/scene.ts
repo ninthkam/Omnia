@@ -25,7 +25,7 @@ export interface SceneRoom {
     /** Rings of points; a third value of 1 makes a point rounded. */
     shapes?: ([number, number] | [number, number, 1])[][];
     /** Boxes of special ground; water can have a current. */
-    surfaces?: [SceneSurface, number, number, number, number, ('n' | 'e' | 's' | 'w')?][];
+    surfaces?: [SceneSurface, number, number, number, number, ('n' | 'e' | 's' | 'w')?, number?][];
     /** Special ground as rings of points. */
     surfaceShapes?: [SceneSurface, ([number, number] | [number, number, 1])[]][];
     /** Items by their centre; the last value names the requirement they give (or, for a lock, ask for). */
@@ -140,7 +140,7 @@ export async function load(
         }),
         ...(r.terrain.shapes ?? []).map((points) => ({ id: id(), type: 'shape', points: pointsOf(points) })),
         ...(r.terrain.platforms ?? []).map(([x, y, w, surface]) => ({ id: id(), type: 'platform', x: x * t, y: y * t, width: w * t, ...(surface && { surface }) })),
-        ...(r.terrain.surfaces ?? []).map(([surface, x, y, w, h, flow]) => ({ id: id(), type: 'block', rects: [{ x: x * t, y: y * t, width: w * t, height: h * t }], surface, ...(flow && { flow }) })),
+        ...(r.terrain.surfaces ?? []).map(([surface, x, y, w, h, flow, flowSpeed]) => ({ id: id(), type: 'block', rects: [{ x: x * t, y: y * t, width: w * t, height: h * t }], surface, ...(flow && { flow }), ...(flowSpeed && { flowSpeed }) })),
         ...(r.terrain.surfaceShapes ?? []).map(([surface, points]) => ({ id: id(), type: 'shape', points: pointsOf(points), surface })),
         ...(r.terrain.items ?? []).map(([kind, x, y, label = '', req]) => ({
           id: id(),

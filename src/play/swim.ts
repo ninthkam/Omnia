@@ -1,11 +1,13 @@
 import { canStand, deepest, TOES, type Body } from './body';
-import type { Character, Controls } from './character';
+import { DASH_SPEED, DASH_WAIT, TICK, type Character, type Controls } from './character';
+import type { Vec } from '../model/types';
 import type { PlayWorld } from './playWorld';
 import type { Moves } from './profile';
 
 /**
  * Swimming: in any direction under water, floating when nothing is held, and
- * resting at the surface with the head out. Measured in tiles and seconds.
+ * resting at the surface with the head out, carried by currents, and dashing.
+ * Measured in tiles and seconds.
  */
 
 /** It swims once this share of its height is under water, and until less than the other is. Between them, a shallow pool never flickers. */
@@ -27,6 +29,9 @@ const SKIN = 0.004;
 export const inDeep = (c: Character, world: PlayWorld, body: Body): boolean => world.wet && world.isWater({ x: c.x, y: c.y - body.height * (c.wet ? SHALLOW : DEEP) });
 
 export const headUnder = (c: Character, world: PlayWorld, body: Body): boolean => world.wet && world.isWater({ x: c.x, y: c.y - body.height * HEAD });
+
+/** The current it is in, felt at its middle. */
+export const currentOn = (c: Character, world: PlayWorld, body: Body): Vec => world.current({ x: c.x, y: c.y - body.height * SHALLOW });
 
 /** The height of the surface over a point in water, up to `reach` above it. Null if it is further, or under a ceiling. */
 function surfaceAbove(world: PlayWorld, x: number, y: number, reach: number): number | null {
@@ -66,15 +71,20 @@ export function atSurface(c: Character, world: PlayWorld, body: Body): boolean {
   return at !== null && c.y - at < NEAR;
 }
 
-/** One tick of swimming. `strokes` is whether jump is held, which swims up. */
-export function swim(c: Character, input: Controls, strokes: boolean, world: PlayWorld, body: Body, p: Moves, dt: number): void {
-  let mx = Math.max(-1, Math.min(1, input.move));
+/** The way it is steered, no longer than 1. `strokes` is whether jump is held, which swims up. */
+function steer(input: Controls, strokes: boolean): [number, number] {
+  const mx = Math.max(-1, Math.min(1, input.move));
   let my = strokes ? -1 : input.tilt !== 0 ? -input.tilt : input.up ? -1 : input.down ? 1 : 0;
   if (strokes && input.down) my = 0;
-  const long = Math.hypot(mx, my);
-  if (long > 1) [mx, my] = [mx / long, my / long];
-  const vx = mx * p.swimSpeed;
-  let vy = my !== 0 ? my * p.swimSpeed : -p.buoyancy;
+  const long = Math.max(1, Math.hypot(mx, my));
+  return [mx / long, my / long];
+}
+
+/** One tick of swimming, through water that itself moves with the current. */
+export function swim(c: Character, input: Controls, strokes: boolean, world: PlayWorld, body: Body, p: Moves, current: Vec, dt: number): void {
+  const [mx, my] = steer(input, strokes);
+  const vx = mx * p.swimSpeed + current.x;
+  let vy = (my !== 0 ? my * p.swimSpeed : -p.buoyancy) + current.y;
   // At the surface it comes to rest, instead of bobbing out of the water.
   const rest = floatAt(c, world, body);
   if (rest !== null) {
@@ -83,7 +93,7 @@ export function swim(c: Character, input: Controls, strokes: boolean, world: Pla
     vy = Math.max(vy, floor && canStand(floor.ny) ? 0 : (rest - c.y) * SETTLE);
   }
 
-  const fast = Math.hypot(c.vx, c.vy) > Math.max(p.swimSpeed, Math.abs(p.buoyancy)) + 0.5;
+  const fast = Math.hypot(c.vx - current.x, c.vy - current.y) > Math.max(p.swimSpeed, Math.abs(p.buoyancy)) + 0.5;
   const keep = Math.exp(-(fast ? DRAG : STROKE) * dt);
   c.vx = vx + (c.vx - vx) * keep;
   c.vy = vy + (c.vy - vy) * keep;
@@ -93,6 +103,46 @@ export function swim(c: Character, input: Controls, strokes: boolean, world: Pla
   for (let i = 0; i < n; i++) move(c, input, world, body, dt / n);
   // It treads water when it is still.
   c.stride += (speed + 1.2) * dt * 0.6;
+}
+
+/** Starts a swim dash the way it is steered, to the nearest of eight directions, or straight ahead. */
+export function startBurst(c: Character, input: Controls, strokes: boolean, p: Moves): void {
+  const [mx, my] = steer(input, strokes);
+  // From a wall it holds on to, it goes away from it.
+  if (c.hold !== 0) c.facing = c.hold === 1 ? -1 : 1;
+  const angle = Math.hypot(mx, my) > 0.1 ? Math.round(Math.atan2(my, mx) / (Math.PI / 4)) * (Math.PI / 4) : c.facing === 1 ? 0 : Math.PI;
+  c.burstX = Math.cos(angle);
+  c.burstY = Math.sin(angle);
+  if (Math.abs(c.burstX) > 0.1) c.facing = c.burstX > 0 ? 1 : -1;
+  c.burst = burstTicks(p);
+  c.hold = 0;
+  c.buffer = 0;
+}
+
+const burstTicks = (p: Moves) => Math.max(1, Math.round(p.swimDashLength / (DASH_SPEED * TICK)));
+
+/** One tick of a swim dash. Currents do not change it. Something in the way ends it. */
+export function burst(c: Character, input: Controls, world: PlayWorld, body: Body, p: Moves): void {
+  const speed = p.swimDashLength / (burstTicks(p) * TICK);
+  c.vx = c.burstX * speed;
+  c.vy = c.burstY * speed;
+  const n = Math.max(1, Math.ceil((speed * TICK) / (body.radius * STRIDE)));
+  for (let i = 0; i < n; i++) move(c, input, world, body, TICK / n);
+  const on = c.vx * c.burstX + c.vy * c.burstY;
+  c.stride += Math.max(0, on) * TICK * 0.6;
+  if (--c.burst > 0 && on > speed * 0.3) return;
+  c.burst = 0;
+  c.dashWait = DASH_WAIT;
+  // It swims on from there.
+  const slow = Math.min(1, p.swimSpeed / Math.max(1e-6, Math.hypot(c.vx, c.vy)));
+  c.vx *= slow;
+  c.vy *= slow;
+}
+
+/** The speed it leaves the water at in a swim dash: straight up, its feet get as high above the surface as the profile says. */
+export function leapSpeed(c: Character, world: PlayWorld, body: Body, p: Moves, gravity: number): number {
+  const top = world.isWater({ x: c.x, y: c.y }) ? surfaceAbove(world, c.x, c.y, body.height) : null;
+  return Math.sqrt(2 * gravity * (p.leapHeight + (top === null ? 0 : c.y - top)));
 }
 
 function move(c: Character, input: Controls, world: PlayWorld, body: Body, dt: number): void {

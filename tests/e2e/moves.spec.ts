@@ -182,3 +182,53 @@ test('without Swim the character sinks and walks the bottom, and its settings ar
   await page.evaluate(() => (window as any).__omnia.view.play.session.place({ x: 28, y: 14 }));
   await until(page, 'c.grounded && c.under && c.y > 21.9');
 });
+
+/** A pool with a strong current to the right, and a gentle one that was drawn without a strength. */
+const DRAIN: Scene = {
+  rooms: [{ name: 'Drain', color: '#5ad1ff', parts: [[10, 10, 16, 6]], terrain: { blocks: [[[0, 22, 64, 2]]], surfaces: [['water', 0, 8, 40, 14, 'e', 10], ['water', 40, 8, 24, 14, 'w']], figures: [[12, 22]] } }],
+};
+
+test('currents carry the character, and their strength is set in the inspector', async ({ page }) => {
+  await openRoomLevel(page, DRAIN, 'Drain');
+  const flows = () => page.evaluate(() => (window as any).__omnia.editor.levelContents.filter((e: any) => e.flow).map((e: any) => e.flowSpeed ?? null));
+  await page.evaluate(() => { const { editor } = (window as any).__omnia; editor.setElementSelection([editor.levelContents.find((e: any) => e.flow === 'w').id]); });
+  await expect(page.getByTestId('flow-speed')).toHaveValue('3');
+  await expect(page.getByTestId('flow-hint')).toContainText('can swim against');
+  await page.getByTestId('flow-speed').fill('8');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('flow-hint')).toContainText('Too strong');
+  expect(await flows()).toEqual([10, 8]);
+  await page.getByTestId('canvas').focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await flows()).toEqual([10, null]);
+
+  await page.evaluate(() => (window as any).__omnia.editor.setElementSelection([]));
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => (window as any).__omnia.view.play.session.place({ x: 12, y: 16 }));
+  await page.keyboard.down('ArrowLeft');
+  await until(page, 'c.x > 16');
+  await page.keyboard.up('ArrowLeft');
+});
+
+test('swim dash leaps out of the water, water breath keeps the bar full, and both are set in the panel', async ({ page }) => {
+  await openRoomLevel(page, POOL, 'Pool', { characterInPlay: true });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('play-bar')).not.toContainText('Dash');
+  await page.getByTestId('ability-swimDash').check();
+  await expect(page.getByTestId('play-bar')).toContainText('Dash');
+  await page.getByTestId('character-leapHeight').fill('8');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('ability-waterBreath').check();
+  await page.getByTestId('canvas').focus();
+  await page.evaluate(() => (window as any).__omnia.view.play.session.place({ x: 28, y: 18 }));
+  await until(page, 'c.under');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as any).__omnia.view.play.session.character.stamina)).toBe(1);
+  await page.keyboard.down('ArrowUp');
+  await until(page, 'c.y < 14');
+  await page.keyboard.press('x', { delay: 60 });
+  // 8 tiles above the surface at 11.
+  await until(page, 'c.y < 3.6');
+  await page.keyboard.up('ArrowUp');
+  await until(page, "c.pose === 'swim'");
+});

@@ -514,6 +514,14 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | The bar shows air in the colour of water, and drains at one rate under water whatever the character does. Once it is empty a red bar counts down the last second, then it drowns and respawns as from a kill floor | Claude Code, v3 step 4a |
 | 2026-12-26 | The bar also shows in any level with water. Infinite stamina means endless air too | Claude Code, v3 step 4a |
 | 2026-12-26 | Swimming numbers to start with: 7 tiles a second, buoyancy 1.5, air drain 10 a second, which is 10 seconds of a full bar | Claude Code, v3 step 4a |
+| 2026-12-26 | A current's strength is stored only once it is changed (0.5 to 30 tiles a second); without one it is a gentle 3, so water drawn before needs no change. The inspector says whether the character can swim against it | Claude Code, v3 step 4b |
+| 2026-12-26 | Stronger currents draw their arrows closer together, so strength reads without selecting the water. A gentle one looks as it did | Claude Code, v3 step 4b |
+| 2026-12-26 | Swimming is measured in water that moves: a current adds to the swim speed, so one faster than the swimmer cannot be beaten. Where pieces of water overlap, the one in front counts | Claude Code, v3 step 4b |
+| 2026-12-26 | A current pushes whoever cannot swim along the bottom, and lifts them when it runs upward faster than they sink. It never moves someone holding on to a wall, nor pushes a swimmer out through the surface | Claude Code, v3 step 4b |
+| 2026-12-26 | Save format 20: characters gain Swim dash and Water breath, both off to start, with a dash length of 5 tiles and a leap height of 6 | Claude Code, v3 step 4b |
+| 2026-12-26 | The swim dash goes the way that is held, to the nearest of eight directions, or straight ahead. It needs Swim, not Dash, has no limit but a short rest between two, and goes its full length whatever the current | Claude Code, v3 step 4b |
+| 2026-12-26 | A swim dash that breaks the surface leaps on the way it was going. Leap height is measured above the water, for a dash straight up. **Adds to the design**, which has the leap but no setting for it | Claude Code, v3 step 4b |
+| 2026-12-26 | With Water breath the bar stays in its own colour under water and fills up as on the ground; climbing there still tires. It also works for a character who cannot swim | Claude Code, v3 step 4b |
 
 ## Open questions
 

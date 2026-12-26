@@ -140,6 +140,14 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       return { swimSpeed, buoyancy, airDrain, ...c, abilities: { swim: abilities.swim, ...(isRaw(c.abilities) ? c.abilities : {}) } };
     }),
   }),
+  /** 19 -> 20 (v3 step 4b): characters gain the swim dash and water breath. Currents can say how strong they are; those that do not are gentle. */
+  19: (data) => ({
+    ...data,
+    characters: mapArray(data.characters, (c) => {
+      const { swimDashLength, leapHeight, abilities } = createCharacter(FIRST_CHARACTER);
+      return { swimDashLength, leapHeight, ...c, abilities: { swimDash: abilities.swimDash, waterBreath: abilities.waterBreath, ...(isRaw(c.abilities) ? c.abilities : {}) } };
+    }),
+  }),
 };
 
 /**

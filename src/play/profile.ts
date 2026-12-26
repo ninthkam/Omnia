@@ -24,6 +24,9 @@ export interface Moves {
   swimSpeed: number;
   /** How fast it floats up when nothing is held; below 0 it sinks. */
   buoyancy: number;
+  swimDashLength: number;
+  /** How high above the water a swim dash straight up through the surface goes. */
+  leapHeight: number;
   /** The size of the bar, and what it loses and gains a second; null when it never tires. */
   stamina: { size: number; run: number; climb: number; air: number; refill: number } | null;
   canRun: boolean;
@@ -36,6 +39,10 @@ export interface Moves {
   canGlide: boolean;
   canClimb: boolean;
   canSwim: boolean;
+  /** Needs `canSwim` too. */
+  canSwimDash: boolean;
+  /** Being under water takes no air. */
+  canBreathe: boolean;
   /** Falls up to `safe` tiles do no harm and `deadly` ones take all health; null when falls never hurt. */
   fall: { safe: number; deadly: number } | null;
 }
@@ -43,8 +50,9 @@ export interface Moves {
 /** What the world's character in use can do now. */
 export function movesOf(doc: Project): Moves {
   const c = currentCharacter(doc);
-  const { walkSpeed, runSpeed, jumpHeight, jumpDistance, acceleration, friction, slideSpeed, glideSpeed, doubleJumpHeight, dashLength, climbSpeed, swimSpeed, buoyancy } = c;
+  const { walkSpeed, runSpeed, jumpHeight, jumpDistance, acceleration, friction, slideSpeed, glideSpeed, doubleJumpHeight, dashLength, climbSpeed, swimSpeed, buoyancy, swimDashLength, leapHeight } = c;
   const canJump = canUse(doc, c, 'jump');
+  const canSwim = canUse(doc, c, 'swim');
   return {
     walkSpeed,
     runSpeed,
@@ -59,6 +67,8 @@ export function movesOf(doc: Project): Moves {
     climbSpeed,
     swimSpeed,
     buoyancy,
+    swimDashLength,
+    leapHeight,
     stamina: c.infiniteStamina ? null : { size: c.stamina, run: c.runDrain, climb: c.climbDrain, air: c.airDrain, refill: c.refill },
     canRun: canUse(doc, c, 'run'),
     canJump,
@@ -68,7 +78,9 @@ export function movesOf(doc: Project): Moves {
     canDash: canUse(doc, c, 'dash'),
     canGlide: canUse(doc, c, 'glide'),
     canClimb: canUse(doc, c, 'climb'),
-    canSwim: canUse(doc, c, 'swim'),
+    canSwim,
+    canSwimDash: canSwim && canUse(doc, c, 'swimDash'),
+    canBreathe: canUse(doc, c, 'waterBreath'),
     fall: c.fallDamage ? { safe: c.safeFall, deadly: c.deadlyFall } : null,
   };
 }

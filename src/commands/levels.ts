@@ -6,7 +6,7 @@ import { flipMarkup, isMarkup } from '../model/markup';
 import { isTrigger, isWire, withTriggerKind } from '../model/logic';
 import { isZone } from '../model/zones';
 import { layerFor } from '../model/project';
-import { withFlow, withSurface, type GroundKind } from '../model/surfaces';
+import { withFlow, withFlowSpeed, withSurface, type GroundKind } from '../model/surfaces';
 import { flipShape, isItem, isShape, translateElement } from '../model/terrain';
 import type { Icon, ItemElement, Level, LevelElement, MarkupElement, MovingElement, Project, Rect, Room, Sheet, Side, TriggerKind, ZoneElement } from '../model/types';
 import { compound, type Command } from './command';
@@ -150,6 +150,11 @@ export function setSurface(doc: Project, sheetId: string, roomId: string, ids: R
 /** Gives water a current, or none. */
 export function setFlow(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, flow: Side | null): Command | null {
   return editSome(doc, sheetId, roomId, 'Change current', (e) => (ids.has(e.id) ? withFlow(e, flow) : e));
+}
+
+/** Makes currents this strong, in tiles a second. */
+export function setFlowSpeed(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, speed: number): Command | null {
+  return editSome(doc, sheetId, roomId, 'Change current strength', (e) => (ids.has(e.id) ? withFlowSpeed(e, speed) : e));
 }
 
 /** Sets the same fields on several items. */

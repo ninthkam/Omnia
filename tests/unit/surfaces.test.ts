@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { addRequirement, deleteRequirement } from '../../src/commands/doors';
 import { addIcons, createIcon } from '../../src/commands/items';
-import { addElements, eraseTerrain, moveElements, outsideIds, removeElements, setFlow, setOnMap, setSurface, updateLevelItems } from '../../src/commands/levels';
+import { addElements, eraseTerrain, moveElements, outsideIds, removeElements, setFlow, setFlowSpeed, setOnMap, setSurface, updateLevelItems } from '../../src/commands/levels';
 import { detachParts, mergeRooms } from '../../src/commands/parts';
 import { addRooms, moveRooms } from '../../src/commands/rooms';
 import { setPlayerHeight } from '../../src/commands/settings';
@@ -14,7 +14,7 @@ import { isOnMap } from '../../src/model/levelContents';
 import { playerHeight } from '../../src/model/levels';
 import { createProject } from '../../src/model/project';
 import { createRoom } from '../../src/model/rooms';
-import { groundKind } from '../../src/model/surfaces';
+import { flowSpeedOf, groundKind } from '../../src/model/surfaces';
 import type { BlockElement, FigureElement, ItemElement, LevelElement, PlatformElement, Rect, Room, SurfaceKind } from '../../src/model/types';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 
@@ -84,6 +84,24 @@ describe('types of ground', () => {
     expect(drawn()[1]).not.toHaveProperty('flow');
     editor.dispatch(setSurface(editor.doc, sheetId, hall.id, ids, 'kill'));
     expect(drawn()[0]).not.toHaveProperty('flow');
+  });
+
+  it('a current says how strong it is only once that is changed, and keeps it when it turns', () => {
+    const { editor, sheetId, hall, drawn } = setup(block('w', 0, 10, 12, 4, 'water'), block('still', 14, 10, 4, 4, 'water'));
+    const ids = new Set(['w', 'still']);
+    expect(setFlowSpeed(editor.doc, sheetId, hall.id, ids, 5)).toBeNull();
+    editor.dispatch(setFlow(editor.doc, sheetId, hall.id, new Set(['w']), 'e'));
+    expect(drawn().map(flowSpeedOf)).toEqual([3, 0]);
+    expect(drawn()[0]).not.toHaveProperty('flowSpeed');
+    roundTrip(editor, () => editor.dispatch(setFlowSpeed(editor.doc, sheetId, hall.id, ids, 99)));
+    expect(drawn().map(flowSpeedOf)).toEqual([30, 0]);
+    editor.dispatch(setFlow(editor.doc, sheetId, hall.id, ids, 'n'));
+    expect(drawn().map(flowSpeedOf)).toEqual([30, 3]);
+    editor.dispatch(eraseTerrain(editor.doc, sheetId, hall.id, [{ x: 4 * T, y: 9 * T, width: 2 * T, height: 6 * T }]));
+    expect(drawn().map(flowSpeedOf).sort((a, b) => a - b)).toEqual([3, 30, 30]);
+    // Erasing through the middle made new pieces.
+    editor.dispatch(setFlow(editor.doc, sheetId, hall.id, new Set(drawn().map((e) => e.id)), null));
+    expect(drawn().every((e) => !('flowSpeed' in e) && !('flow' in e))).toBe(true);
   });
 
   it('an unknown type from a later version is kept, and counts as solid', () => {

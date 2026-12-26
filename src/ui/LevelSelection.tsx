@@ -1,9 +1,10 @@
 import { ICON_LABELS, iconKindLabel, ITEM_KINDS } from '../commands/items';
-import { setFlow, setOnMap, setSurface, updateLevelItems } from '../commands/levels';
+import { setFlow, setFlowSpeed, setOnMap, setSurface, updateLevelItems } from '../commands/levels';
 import type { Editor } from '../editor/editor';
+import { currentCharacter } from '../model/characters';
 import { isOnMap } from '../model/levelContents';
 import { tileSize } from '../model/levels';
-import { GROUND_KINDS, GROUND_LABELS, groundKind, kindsFor } from '../model/surfaces';
+import { FLOW_SPEED, flowSpeedOf, GROUND_KINDS, GROUND_LABELS, groundKind, kindsFor } from '../model/surfaces';
 import { isItem, isTerrain } from '../model/terrain';
 import type { ItemElement, LevelElement, Side, Surfaced } from '../model/types';
 import { NumberField, Row, Section, TextField, Toggle } from './fields';
@@ -32,6 +33,9 @@ export function GroundSection(props: { editor: Editor; roomId: string; selected:
   const offered = GROUND_KINDS.filter((k) => ground.some((e) => kindsFor(e).includes(k)));
   const water = ground.filter((e) => groundKind(e) === 'water') as (LevelElement & Surfaced)[];
   const flows = new Set(water.map((e) => e.flow ?? null));
+  const speeds = new Set(water.map(flowSpeedOf).filter((v) => v > 0));
+  const speed = Math.max(...speeds);
+  const { swimSpeed } = currentCharacter(editor.displayDoc);
   return (
     <Section title="Type">
       <div class="kind-grid" role="radiogroup" aria-label="Ground type" data-testid="surface-kind">
@@ -69,6 +73,16 @@ export function GroundSection(props: { editor: Editor; roomId: string; selected:
             ))}
           </div>
         </Row>
+      )}
+      {speeds.size > 0 && (
+        <>
+          <Row label="Strength" hint="How fast the current runs. More arrows mean a stronger one.">
+            <NumberField testId="flow-speed" value={speeds.size === 1 ? speed : null} min={FLOW_SPEED.min} max={FLOW_SPEED.max} step={FLOW_SPEED.step} suffix="tiles/s" onCommit={(v) => v !== null && editor.dispatch(setFlowSpeed(editor.doc, editor.activeSheetId, roomId, ids, v))} />
+          </Row>
+          <p class="hint" data-testid="flow-hint">
+            {speed >= swimSpeed ? `Too strong to swim against: the character swims at ${swimSpeed}.` : `The character swims at ${swimSpeed}, so it can swim against this.`}
+          </p>
+        </>
       )}
     </Section>
   );

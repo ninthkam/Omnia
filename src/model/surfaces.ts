@@ -42,13 +42,30 @@ export function surfaceFields(kind: GroundKind): Surfaced {
 /** The same piece made of something else; one that cannot be that kind is returned as it is. */
 export function withSurface<T extends LevelElement>(e: T, kind: GroundKind): T {
   if (!kindsFor(e).includes(kind) || (groundKind(e) === kind && (kind !== 'solid' || !('surface' in e)))) return e;
-  const { surface: _s, flow: _f, ...rest } = e as T & Surfaced;
+  const { surface: _s, flow: _f, flowSpeed: _v, ...rest } = e as T & Surfaced;
   return { ...rest, ...surfaceFields(kind) } as unknown as T;
 }
 
 /** Water with a current running one way, or still water. Anything else is returned as it is. */
 export function withFlow<T extends LevelElement>(e: T, flow: Side | null): T {
   if (!isTerrain(e) || groundKind(e) !== 'water' || ((e as Surfaced).flow ?? null) === flow) return e;
-  const { flow: _, ...rest } = e as T & Surfaced;
-  return { ...rest, ...(flow && { flow }) } as unknown as T;
+  const { flow: _, flowSpeed, ...rest } = e as T & Surfaced;
+  return { ...rest, ...(flow && { flow, ...(flowSpeed !== undefined && { flowSpeed }) }) } as unknown as T;
+}
+
+/** How strong a current can be, in tiles a second. One that does not say is as strong as `start`. */
+export const FLOW_SPEED = { start: 3, min: 0.5, max: 30, step: 0.5 };
+
+/** How fast the current of a piece runs; 0 in still water. */
+export function flowSpeedOf(e: LevelElement): number {
+  const { flow, flowSpeed } = e as Surfaced;
+  if (!flow || groundKind(e) !== 'water') return 0;
+  return typeof flowSpeed === 'number' && Number.isFinite(flowSpeed) ? Math.max(FLOW_SPEED.min, Math.min(FLOW_SPEED.max, flowSpeed)) : FLOW_SPEED.start;
+}
+
+/** The same water with a current this strong. Still water, and anything else, is returned as it is. */
+export function withFlowSpeed<T extends LevelElement>(e: T, speed: number): T {
+  const flowSpeed = Math.max(FLOW_SPEED.min, Math.min(FLOW_SPEED.max, speed));
+  const was = flowSpeedOf(e);
+  return was === 0 || was === flowSpeed || !Number.isFinite(speed) ? e : { ...e, flowSpeed };
 }

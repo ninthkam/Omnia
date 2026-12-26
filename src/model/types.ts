@@ -123,6 +123,8 @@ export interface Surfaced {
   surface?: SurfaceKind;
   /** Water only: the way its current runs. */
   flow?: Side;
+  /** How fast it runs, in tiles a second. Without it the current is a gentle one. */
+  flowSpeed?: number;
 }
 
 /** Ground made of rectangles that never overlap each other. One stroke is one block, whatever its shape. */
@@ -501,7 +503,7 @@ export interface Requirement {
 }
 
 /** Something the test character can do. Each later step of v3 adds its own. */
-export type AbilityId = 'run' | 'jump' | 'wallSlide' | 'wallJump' | 'doubleJump' | 'dash' | 'glide' | 'climb' | 'swim';
+export type AbilityId = 'run' | 'jump' | 'wallSlide' | 'wallJump' | 'doubleJump' | 'dash' | 'glide' | 'climb' | 'swim' | 'swimDash' | 'waterBreath';
 
 export interface AbilitySetting {
   on: boolean;
@@ -528,6 +530,9 @@ export interface CharacterProfile {
   swimSpeed: number;
   /** How fast it floats up when it lets go in water; below 0 it sinks. */
   buoyancy: number;
+  swimDashLength: number;
+  /** How high above the water a swim dash straight up through the surface goes. */
+  leapHeight: number;
   /** The size of the stamina bar, and what running, climbing and rest do to it each second. */
   stamina: number;
   runDrain: number;

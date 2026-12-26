@@ -4,9 +4,9 @@ import { roomRects } from '../geometry/levelTerrain';
 import { areaContains, twiceArea } from '../geometry/polygon';
 import { subtractAreas, type Area } from '../geometry/polygonOps';
 import { combineRects } from '../geometry/rectRegion';
-import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
+import { flowSpeedOf, groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isBlock, isPlatform, isShape } from '../model/terrain';
-import type { LevelElement, Room, Vec } from '../model/types';
+import type { LevelElement, Room, Side, Surfaced, Vec } from '../model/types';
 
 /**
  * What the character can touch in a level, worked out once when play starts.
@@ -97,6 +97,8 @@ export interface PlayWorld {
   /** Whether there is water in it, and whether an open point is in some. */
   wet: boolean;
   isWater(p: Vec): boolean;
+  /** The current at a point, in tiles a second. Where water overlaps, the piece in front counts. */
+  current(p: Vec): Vec;
 }
 
 /** `tile` is the size of a tile in map units, and `origin` where the level is measured from. */
@@ -107,7 +109,7 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
   const kills: Area[] = [];
   const ledges: Ledge[] = [];
   // Climbable ground, and what is drawn in front of it.
-  const water: { area: Area; box: ReturnType<typeof boxOf> }[] = [];
+  const water: { current: Vec; area: Area; box: ReturnType<typeof boxOf> }[] = [];
   const front: { climbable: boolean; area: Area; box: ReturnType<typeof boxOf> }[] = [];
   const over = (kind: GroundKind) => SURFACE_ORDER.indexOf(kind) - SURFACE_ORDER.indexOf('climbable');
   for (const e of elements) {
@@ -116,7 +118,9 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     const kind = groundKind(e);
     const areas = isBlock(e) ? rectAreas(e.rects) : [shapeRings(e)];
     if (kind === 'water') {
-      water.push(...areas.map((area) => ({ area, box: boxOf(area[0]!) })));
+      const [x, y] = WAY[(e as Surfaced).flow ?? 'e'] ?? [0, 0];
+      const current = { x: x * flowSpeedOf(e), y: y * flowSpeedOf(e) };
+      water.push(...areas.map((area) => ({ current, area, box: boxOf(area[0]!) })));
       continue;
     }
     (kind === 'kill' ? kills : solids).push(...areas);
@@ -146,6 +150,10 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     isWater: ({ x, y }) => {
       const p = { x: x * tile, y: y * tile };
       return water.some((w) => inBox(w.box, p) && areaContains(w.area, p));
+    },
+    current: ({ x, y }) => {
+      const p = { x: x * tile, y: y * tile };
+      return water.findLast((w) => inBox(w.box, p) && areaContains(w.area, p))?.current ?? STILL;
     },
     bounds: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) },
     isOpen: (p) =>
@@ -181,6 +189,9 @@ function edgesOf(rings: Area, into: boolean): Edge[] {
     });
   });
 }
+
+const STILL: Vec = { x: 0, y: 0 };
+const WAY: Record<Side, readonly [number, number]> = { e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1] };
 
 const inBox = (b: ReturnType<typeof boxOf>, p: Vec) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
 

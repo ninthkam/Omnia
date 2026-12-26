@@ -69,3 +69,5 @@ old build before changing the layout, and a migration in
   profiles (one linked to an ability the player lacks), and climbable ground on tiles and freehand in a level.
 - `v19-swimming.omnia.json`: schema version 19 (v3 step 4a): the v18 climbing sample with swimming and air on both
   profiles (the one in use sinks, and has Swim linked to an ability the player lacks).
+- `v20-currents.omnia.json`: schema version 20 (v3 step 4b): the v19 swimming sample with the swim dash and water breath
+  on both profiles (on in the one in use, which cannot swim), and a strong current in the level's water.

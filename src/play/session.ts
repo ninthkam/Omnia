@@ -100,7 +100,7 @@ export class PlaySession {
 
   /** What the bar over the level mentions only when there is a use for it. */
   get uses(): { dash: boolean; climb: boolean; swim: boolean } {
-    return { dash: this.moves.canDash, climb: this.moves.canClimb && this.setup.world.climbs, swim: this.moves.canSwim && this.setup.world.wet };
+    return { dash: this.moves.canDash || (this.moves.canSwimDash && this.setup.world.wet), climb: this.moves.canClimb && this.setup.world.climbs, swim: this.moves.canSwim && this.setup.world.wet };
   }
 
   /** The player's controls changed. */
@@ -197,7 +197,7 @@ export class PlaySession {
       character: c,
       view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
       death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
-      stamina: this.moves.stamina && (this.moves.canRun || this.uses.climb || this.setup.world.wet) ? { now: c.stamina, tired: c.tired, under: c.under, drowning: c.drowning / LAST_BREATH } : null,
+      stamina: this.moves.stamina && (this.moves.canRun || this.uses.climb || this.setup.world.wet) ? { now: c.stamina, tired: c.tired, under: c.under && !this.moves.canBreathe, drowning: c.drowning / LAST_BREATH } : null,
       health: this.moves.fall ? { now: c.health, before: hurtAge < HURT_SHOWN ? this.hurt!.before : c.health, age: hurtAge } : null,
     };
   }

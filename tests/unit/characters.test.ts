@@ -118,10 +118,15 @@ describe('the file', () => {
     const doc = parseProject(fixture);
     expect(JSON.parse(serializeProject(doc))).toEqual(upgraded(fixture));
     // The newest kind of file changes nothing at all.
-    const newest = readFileSync(new URL('../fixtures/v19-swimming.omnia.json', import.meta.url), 'utf8');
+    const newest = readFileSync(new URL('../fixtures/v20-currents.omnia.json', import.meta.url), 'utf8');
     expect(JSON.parse(serializeProject(parseProject(newest)))).toEqual(JSON.parse(newest));
     expect(movesOf(parseProject(newest))).toMatchObject({ canDash: false, canGlide: true, canWallSlide: false, canWallJump: true, canClimb: false, dashLength: 7.5, stamina: { climb: 14, refill: 33 } });
     expect(movesOf(parseProject(newest))).toMatchObject({ canSwim: false, swimSpeed: 9, buoyancy: -2, stamina: { air: 20 } });
+    // The swim dash needs Swim, which this player lacks.
+    expect(movesOf(parseProject(newest))).toMatchObject({ canSwimDash: false, canBreathe: true, swimDashLength: 8, leapHeight: 3.5 });
+    const still = readFileSync(new URL('../fixtures/v19-swimming.omnia.json', import.meta.url), 'utf8');
+    expect(JSON.parse(serializeProject(parseProject(still)))).toEqual(upgraded(still));
+    expect(movesOf(parseProject(still))).toMatchObject({ canSwimDash: false, canBreathe: false, swimDashLength: 5, leapHeight: 6 });
     const dry = readFileSync(new URL('../fixtures/v18-climbing.omnia.json', import.meta.url), 'utf8');
     expect(JSON.parse(serializeProject(parseProject(dry)))).toEqual(upgraded(dry));
     expect(movesOf(parseProject(dry))).toMatchObject({ canSwim: true, swimSpeed: 7, buoyancy: 1.5, stamina: { air: 10 } });

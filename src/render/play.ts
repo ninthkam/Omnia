@@ -166,6 +166,12 @@ export function drawRunner(ctx: CanvasRenderingContext2D, feet: Vec, h: number, 
     ctx.moveTo(...p(-0.42, 0.86));
     ctx.quadraticCurveTo(...p(0, 1.4), ...p(0.42, 0.86));
   }
+  if (c.pose === 'swim' && c.burst > 0) {
+    for (const [x, long] of [[0.18, 0.5], [0, 0.75], [-0.18, 0.55]] as const) {
+      ctx.moveTo(...p(x, -0.12));
+      ctx.lineTo(...p(x, -0.12 - long));
+    }
+  }
   if (c.pose === 'dash') {
     for (const [y, long] of [[0.75, 0.5], [0.5, 0.75], [0.25, 0.55]] as const) {
       ctx.moveTo(...p(-0.35, y));

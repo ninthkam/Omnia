@@ -1,4 +1,4 @@
 /** Version of the .omnia.json file layout written by this build. */
-export const CURRENT_SCHEMA_VERSION = 19;
+export const CURRENT_SCHEMA_VERSION = 20;
 
 export const FILE_FORMAT = 'omnia-project';

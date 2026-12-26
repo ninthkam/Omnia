@@ -2,7 +2,7 @@ import { shapeRings } from '../geometry/curves';
 import { blockRings } from '../geometry/levelTerrain';
 import { areaContains } from '../geometry/polygon';
 import { rectContains } from '../geometry/rect';
-import { groundKind } from '../model/surfaces';
+import { FLOW_SPEED, flowSpeedOf, groundKind } from '../model/surfaces';
 import { elementBounds, isBlock, isShape } from '../model/terrain';
 import { isRecording, newPath } from './paths';
 import type { BlockElement, LevelElement, Rect, ShapeElement, Side, Surfaced, Vec } from '../model/types';
@@ -64,7 +64,11 @@ function addMarks(p: Path2D, e: Ground, tile: number): void {
       return overTiles(e, tile, tile, (x, y) => handhold(p, x, y, tile));
     case 'water': {
       const { flow } = e as Surfaced;
-      if (flow) return evenly(e, tile * 3, tile * 2, (x, y) => arrow(p, x, y, tile, flow));
+      if (flow) {
+        // The stronger the current, the closer together.
+        const apart = Math.max(0.5, Math.min(1.4, (FLOW_SPEED.start / flowSpeedOf(e)) ** 0.4)) * tile;
+        return evenly(e, apart * 3, apart * 2, (x, y) => arrow(p, x, y, tile, flow));
+      }
       return evenly(e, tile * 3, tile * 1.5, (x, y) => wave(p, x - tile * 0.7, y, tile));
     }
   }

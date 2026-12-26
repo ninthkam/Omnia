@@ -9,7 +9,7 @@ import type { AbilityId, AbilitySetting, CharacterProfile, Project, Requirement 
 /** The id of the profile every world starts with. Ids only have to differ within a world. */
 export const FIRST_CHARACTER = 'character-1';
 
-export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'slideSpeed' | 'doubleJumpHeight' | 'dashLength' | 'glideSpeed' | 'climbSpeed' | 'swimSpeed' | 'buoyancy' | 'stamina' | 'runDrain' | 'climbDrain' | 'airDrain' | 'refill' | 'safeFall' | 'deadlyFall';
+export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'slideSpeed' | 'doubleJumpHeight' | 'dashLength' | 'glideSpeed' | 'climbSpeed' | 'swimSpeed' | 'buoyancy' | 'swimDashLength' | 'leapHeight' | 'stamina' | 'runDrain' | 'climbDrain' | 'airDrain' | 'refill' | 'safeFall' | 'deadlyFall';
 
 export interface NumberSpec {
   label: string;
@@ -37,6 +37,8 @@ export const CHARACTER_NUMBERS: Readonly<Record<CharacterNumber, NumberSpec>> = 
   climbSpeed: { label: 'Climb speed', unit: 'tiles/s', start: 4, min: 0.5, max: 15, step: 0.5, hint: 'How fast it goes up and down climbable ground.' },
   swimSpeed: { label: 'Swim speed', unit: 'tiles/s', start: 7, min: 1, max: 30, step: 0.5, hint: 'How fast it swims, in any direction.' },
   buoyancy: { label: 'Buoyancy', unit: 'tiles/s', start: 1.5, min: -8, max: 8, step: 0.5, hint: 'How fast it floats up when you let go in water. At 0 it hangs still, and below 0 it sinks.' },
+  swimDashLength: { label: 'Dash length', unit: 'tiles', start: 5, min: 1, max: 20, step: 0.5, hint: 'How far one dash under water goes.' },
+  leapHeight: { label: 'Leap height', unit: 'tiles', start: 6, min: 0.5, max: 20, step: 0.5, hint: 'How high above the water it goes when it dashes straight up through the surface.' },
   stamina: { label: 'Bar size', unit: 'points', start: 100, min: 10, max: 500, step: 10, hint: 'The size of the bar.' },
   runDrain: { label: 'Running drain', unit: '/s', start: 10, min: 0, max: 100, step: 1, hint: 'What running takes from the bar.' },
   climbDrain: { label: 'Climbing drain', unit: '/s', start: 14, min: 0, max: 100, step: 1, hint: 'What climbing takes from the bar. Holding still takes half.' },
@@ -69,6 +71,8 @@ export const ABILITIES: readonly AbilitySpec[] = [
   { id: 'glide', label: 'Glide', hint: 'Press jump in the air and keep holding to float down.', start: false, numbers: ['glideSpeed'] },
   { id: 'climb', label: 'Climb', hint: 'Hold the grab button beside climbable ground to hold on to it, then go up and down. It uses stamina.', start: true, numbers: ['climbSpeed'] },
   { id: 'swim', label: 'Swim', hint: 'Swim in any direction, and leap out at the surface. Off: it sinks and walks along the bottom.', start: true, numbers: ['swimSpeed', 'buoyancy'] },
+  { id: 'swimDash', label: 'Swim dash', hint: 'The dash button under water: a burst the way you hold, in eight directions. Through the surface it leaps out. It needs Swim, but not Dash.', start: false, numbers: ['swimDashLength', 'leapHeight'] },
+  { id: 'waterBreath', label: 'Water breath', hint: 'Its air never runs out under water.', start: false, numbers: [] },
 ];
 
 export const startingNumbers = (): Record<CharacterNumber, number> => Object.fromEntries(NUMBER_KEYS.map((k) => [k, CHARACTER_NUMBERS[k].start])) as Record<CharacterNumber, number>;
