@@ -538,6 +538,16 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | A click while playing also puts the level back, as it starts a new go from there | Claude Code, v3 step 5a |
 | 2026-12-26 | Save format 21: characters gain a weight (1) and a break height (6 tiles) | Claude Code, v3 step 5a |
 | 2026-12-26 | The character panel has a new Weight section with both settings | Claude Code, v3 step 5a |
+| 2026-12-26 | Step 5b starting values: movers go 4 tiles a second and set their own speed, being crushed against ground is deadly, a rolling object starts its path again at the end and kills on touch, trap doors close after 2 seconds, and launch pads throw to the tip of their arrow | User (approved plan, v3 step 5) |
+| 2026-12-26 | Rolling objects have their own speed too, starting at 8 tiles a second, as one at walking pace is no danger. Speeds run from 0.5 to 30. **Adds to the design** | Claude Code, v3 step 5b |
+| 2026-12-26 | Save format 22: movers and rolling objects can have a speed. Those already drawn have none and go at the usual one | Claude Code, v3 step 5b |
+| 2026-12-26 | While riding, walking is measured from the mover, and a jump or a step off takes its speed along. A lift going down does not make a jump lower | Claude Code, v3 step 5b |
+| 2026-12-26 | Blocks push the character aside, and squeezing it by more than 0.15 tiles is deadly. A thin platform never crushes: it lets go of the character under a ceiling, and picks up whoever it passes on its way up | Claude Code, v3 step 5b |
+| 2026-12-26 | Movers and rolling objects pass through ground and through each other, as their paths are drawn by hand and say where they go | Claude Code, v3 step 5b |
+| 2026-12-26 | A shut trap door holds from both sides, and one that is open waits to close while the character is in the way | Claude Code, v3 step 5b |
+| 2026-12-26 | A launch pad works out the throw from the character's own gravity, so the feet reach the tip whatever its settings. It rises at least 1 tile, and at least a quarter of the way across. It cannot steer until it gets there; a dash, a double jump or a wall ends the flight early. Weight makes no difference | Claude Code, v3 step 5b |
+| 2026-12-26 | While playing, moving things are drawn where they are, with a faint line for their path and no copies at the stops, which could be taken for platforms | Claude Code, v3 step 5b |
+| 2026-12-26 | Until step 5c, things that are wired to a trigger move by themselves like the rest, as nothing could set them off yet | Claude Code, v3 step 5b |
 
 ## Open questions
 

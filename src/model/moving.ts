@@ -63,6 +63,21 @@ export function isLoop(e: MoverElement | RollerElement): boolean {
   return e.type === 'mover' && e.loop === true && e.path.length > 2;
 }
 
+/** How fast things travel, in tiles a second. One that does not say goes at the usual speed of its kind. */
+export const TRAVEL_SPEED = { mover: 4, roller: 8, min: 0.5, max: 30, step: 0.5 };
+
+const inRange = (v: number) => Math.max(TRAVEL_SPEED.min, Math.min(TRAVEL_SPEED.max, v));
+
+export function speedOf(e: MoverElement | RollerElement): number {
+  return typeof e.speed === 'number' && Number.isFinite(e.speed) ? inRange(e.speed) : TRAVEL_SPEED[e.type];
+}
+
+/** The same thing going this fast. Anything without a path is returned as it is. */
+export function withSpeed<T extends MovingElement>(e: T, speed: number): T {
+  if (!hasPath(e) || !Number.isFinite(speed) || speedOf(e) === inRange(speed)) return e;
+  return { ...e, speed: inRange(speed) };
+}
+
 /** The box of the thing itself when it is centred on `at` (by default, where it starts). */
 export function bodyBox(e: MovingElement, at?: Vec): Rect {
   if (e.type === 'mover' || e.type === 'roller') {

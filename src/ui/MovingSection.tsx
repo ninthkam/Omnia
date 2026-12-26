@@ -3,7 +3,7 @@ import { updateMoving } from '../commands/levels';
 import type { Editor } from '../editor/editor';
 import { deletePoints } from '../editor/levelActions';
 import { tileSize } from '../model/levels';
-import { bodyBox, hasPath, isLaunchPad, isMover, isMoving, isRoller, isTrapDoor, MOVING_KINDS, MOVING_LABELS, resizeMoving } from '../model/moving';
+import { bodyBox, hasPath, isLaunchPad, isMover, isMoving, isRoller, isTrapDoor, MOVING_KINDS, MOVING_LABELS, resizeMoving, speedOf, TRAVEL_SPEED, withSpeed } from '../model/moving';
 import { withoutPoints } from '../model/points';
 import type { LevelElement, MovingElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
@@ -78,6 +78,7 @@ export function MovingSection(props: { editor: Editor; roomId: string; selected:
   const shared = <E, T>(list: readonly E[], of: (e: E) => T): T | null => (list.length > 0 && list.every((e) => of(e) === of(list[0]!)) ? of(list[0]!) : null);
   const movers = things.filter(isMover);
   const doors = things.filter(isTrapDoor);
+  const travellers = things.filter(hasPath);
   const blocks = movers.filter((e) => e.height > 0);
   const kind = shared(things, (e) => e.type);
   const width = shared(things, (e) => bodyBox(e).width);
@@ -135,6 +136,11 @@ export function MovingSection(props: { editor: Editor; roomId: string; selected:
                 })
               }
             />
+          </Row>
+        )}
+        {travellers.length > 0 && (
+          <Row label="Speed" hint="How fast it goes while you play.">
+            <NumberField testId="moving-speed" value={shared(travellers, speedOf)} min={TRAVEL_SPEED.min} max={TRAVEL_SPEED.max} step={TRAVEL_SPEED.step} suffix="tiles/s" onCommit={(v) => v !== null && change('Change speed', (e) => withSpeed(e, v))} />
           </Row>
         )}
         {movers.some((e) => e.loop === true && e.path.length < 3) && <p class="hint">A loop needs three stops. Until then it goes back and forth.</p>}

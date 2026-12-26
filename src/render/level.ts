@@ -5,6 +5,7 @@ import { openingsOf, wallsWithGaps } from '../geometry/openings';
 import { inflateRect } from '../geometry/rect';
 import { roomOutline } from '../geometry/roomOutline';
 import type { GridSettings, LevelElement, Rect, Requirement, Room, Vec } from '../model/types';
+import type { Shown } from '../play/travel';
 import type { Theme } from '../themes/theme';
 import { visibleWorldRect, type Camera } from '../view/camera';
 import { drawDoors } from './doors';
@@ -74,6 +75,8 @@ export interface LevelScene {
   photos: PhotoSource | null;
   /** The levels of the rooms its doors lead to, in the neighbour view. */
   neighbours: readonly NeighbourLevel[];
+  /** Where moving things are while the level is played, in tiles. Without it they are where they start, with their paths. */
+  moved?: (id: string) => Shown | null;
   /** Set for a picture of the level: nothing is flagged, `alone` leaves out everything outside the room, and the background can be left out. */
   picture?: { alone: boolean; background: boolean };
 }

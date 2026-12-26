@@ -5,7 +5,7 @@ import { buildWorld, type PlayWorld } from '../../../src/play/playWorld';
 import { movesOf, type Moves } from '../../../src/play/profile';
 import { createProject } from '../../../src/model/project';
 import { createRoom } from '../../../src/model/rooms';
-import type { BlockElement, LevelElement, PlatformElement, ShapeElement, SurfaceKind } from '../../../src/model/types';
+import type { BlockElement, LaunchPadElement, LevelElement, MoverElement, PlatformElement, RollerElement, ShapeElement, SurfaceKind, TrapDoorElement } from '../../../src/model/types';
 
 /** Levels and runs for testing play mode, in tiles. */
 
@@ -20,6 +20,14 @@ export const box = (x: number, y: number, width: number, height: number, surface
 /** Points as [x, y], or [x, y, 1] for a rounded one. */
 export const shape = (points: readonly (readonly number[])[], surface?: SurfaceKind): ShapeElement => ({ id: id(), type: 'shape', points: points.map(([x, y, smooth]) => ({ x: x! * TILE, y: y! * TILE, ...(smooth && { smooth: true }) })), ...(surface && { surface }) });
 export const platform = (x: number, y: number, width: number, surface?: SurfaceKind): PlatformElement => ({ id: id(), type: 'platform', x: x * TILE, y: y * TILE, width: width * TILE, ...(surface && { surface }) });
+
+type At = readonly [number, number];
+const pathOf = (stops: readonly At[]) => stops.map(([x, y]) => ({ x: x * TILE, y: y * TILE }));
+/** Its middle goes along `stops`. A height of 0 makes it a thin platform. */
+export const mover = (width: number, height: number, stops: readonly At[], more: Pick<MoverElement, 'speed' | 'loop'> = {}): MoverElement => ({ id: id(), type: 'mover', width: width * TILE, height: height * TILE, path: pathOf(stops), ...more });
+export const roller = (size: number, stops: readonly At[], speed?: number): RollerElement => ({ id: id(), type: 'roller', size: size * TILE, path: pathOf(stops), ...(speed && { speed }) });
+export const trapDoor = (x: number, y: number, width: number): TrapDoorElement => ({ id: id(), type: 'trapDoor', x: x * TILE, y: y * TILE, width: width * TILE, hinge: 'left' });
+export const launchPad = (x: number, y: number, width: number, aimX: number, aimY: number): LaunchPadElement => ({ id: id(), type: 'launchPad', x: x * TILE, y: y * TILE, width: width * TILE, aim: { x: aimX * TILE, y: aimY * TILE } });
 
 export function world(width: number, height: number, elements: LevelElement[]): PlayWorld {
   return buildWorld(createRoom({ x: 0, y: 0, width: width * TILE, height: height * TILE }, 'layer', 'Room'), elements, TILE, { x: 0, y: 0 });
@@ -43,7 +51,7 @@ export class Run {
   hold(input: Partial<Controls>, seconds: number, until?: (c: Character) => boolean): boolean {
     for (let i = 0; i < Math.round(seconds / TICK); i++) {
       this.ticks++;
-      stepWorld(this.w, TICK);
+      stepWorld(this.w, TICK, this.c, this.body);
       if (stepCharacter(this.c, { ...NO_CONTROLS, ...input }, this.w, this.body, this.moves) === 'dead') this.dead = true;
       if (this.dead) return false;
       if (until?.(this.c)) return true;

@@ -118,7 +118,9 @@ describe('the file', () => {
     const doc = parseProject(fixture);
     expect(JSON.parse(serializeProject(doc))).toEqual(upgraded(fixture));
     // The newest kind of file changes nothing at all.
-    const newest = readFileSync(new URL('../fixtures/v21-weight.omnia.json', import.meta.url), 'utf8');
+    const heavy = readFileSync(new URL('../fixtures/v21-weight.omnia.json', import.meta.url), 'utf8');
+    expect(JSON.parse(serializeProject(parseProject(heavy)))).toEqual(upgraded(heavy));
+    const newest = readFileSync(new URL('../fixtures/v22-speeds.omnia.json', import.meta.url), 'utf8');
     expect(JSON.parse(serializeProject(parseProject(newest)))).toEqual(JSON.parse(newest));
     expect(movesOf(parseProject(newest))).toMatchObject({ canDash: false, canGlide: true, canWallSlide: false, canWallJump: true, canClimb: false, dashLength: 7.5, stamina: { climb: 14, refill: 33 } });
     expect(movesOf(parseProject(newest))).toMatchObject({ canSwim: false, swimSpeed: 9, buoyancy: -5, weight: 2.5, breakHeight: 3, stamina: { air: 20 } });

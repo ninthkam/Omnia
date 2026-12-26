@@ -6,7 +6,8 @@ import { subtractAreas, type Area } from '../geometry/polygonOps';
 import { combineRects } from '../geometry/rectRegion';
 import { flowSpeedOf, groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isBlock, isPlatform, isShape } from '../model/terrain';
-import { newPiece, type Piece, type PieceKind } from './pieces';
+import { newPiece, type Piece, type PieceKind, type Touched } from './pieces';
+import { travelOf, type Mover, type Travel } from './travel';
 import type { LevelElement, Room, Side, Surfaced, Vec } from '../model/types';
 
 /**
@@ -29,8 +30,8 @@ export interface Edge {
   by: number;
   nx: number;
   ny: number;
-  /** The piece it is part of, if that is not plain ground. */
-  piece: Piece | null;
+  /** What it is part of, if that is not plain ground. */
+  piece: Touched | null;
 }
 
 /** A thin platform: solid only to something landing on it. */
@@ -38,7 +39,7 @@ export interface Ledge {
   x0: number;
   x1: number;
   y: number;
-  piece: Piece | null;
+  piece: Piece | Mover | null;
 }
 
 /** Straight edges, found by where they are. */
@@ -48,6 +49,8 @@ export class EdgeGrid {
   private stamps: Uint32Array;
   private stamp = 0;
   private found: Edge[] = [];
+  /** Movers whose edges count too, wherever they are now. */
+  moving: readonly Mover[] = [];
 
   constructor(edges: readonly Edge[]) {
     this.edges = edges;
@@ -73,10 +76,11 @@ export class EdgeGrid {
         if (stamps[i] === stamp) continue;
         stamps[i] = stamp;
         const e = this.edges[i]!;
-        if (e.piece?.gone) continue;
-        if (Math.min(e.ax, e.bx) <= x1 && Math.max(e.ax, e.bx) >= x0 && Math.min(e.ay, e.by) <= y1 && Math.max(e.ay, e.by) >= y0) found.push(e);
+        if (e.piece !== null && isAway(e.piece)) continue;
+        if (touchesBox(e, x0, y0, x1, y1)) found.push(e);
       }
     });
+    for (const m of this.moving) for (const e of m.edges) if (touchesBox(e, x0, y0, x1, y1)) found.push(e);
     return found;
   }
 
@@ -84,6 +88,9 @@ export class EdgeGrid {
     for (let i = Math.floor(x0 / BUCKET); i <= Math.floor(x1 / BUCKET); i++) for (let j = Math.floor(y0 / BUCKET); j <= Math.floor(y1 / BUCKET); j++) fn((i + 0x100000) * 0x200000 + (j + 0x100000));
   }
 }
+
+const touchesBox = (e: Edge, x0: number, y0: number, x1: number, y1: number) => Math.min(e.ax, e.bx) <= x1 && Math.max(e.ax, e.bx) >= x0 && Math.min(e.ay, e.by) <= y1 && Math.max(e.ay, e.by) >= y0;
+const isAway = (p: Touched) => (p.kind === 'mover' ? false : p.kind === 'trapDoor' ? p.open : p.gone);
 
 /** Side of a bucket, in tiles. */
 const BUCKET = 2;
@@ -96,6 +103,8 @@ export interface PlayWorld {
   ledges: readonly Ledge[];
   /** Pieces that are shaking, or gone. */
   changed: Set<Piece>;
+  /** What moves. */
+  travel: Travel;
   /** The room's box. */
   bounds: Box;
   /** Whether a point is in the open: in the room, and not in the ground or a kill floor. */
@@ -154,11 +163,20 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
   const xs = rects.flatMap((r) => [r.x / tile, (r.x + r.width) / tile]);
   const ys = rects.flatMap((r) => [r.y / tile, (r.y + r.height) / tile]);
   const boxes = deadly.map((rings) => boxOf(rings[0]!));
+  const travel = travelOf(elements, tile);
+  ledges.push(...travel.movers.flatMap((m) => m.ledge ?? []));
+  const doors = travel.doors.flatMap((d): Edge[] => [
+    { ax: d.x0, ay: d.y, bx: d.x1, by: d.y, nx: 0, ny: -1, piece: d },
+    { ax: d.x1, ay: d.y, bx: d.x0, by: d.y, nx: 0, ny: 1, piece: d },
+  ]);
+  const solid = new EdgeGrid([...open.flatMap((a) => edgesOf(a, true)), ...blocks.flatMap((a) => edgesOf(a, false)), ...pieces.flatMap((p) => edgesOf(p.area, false, p.piece)), ...doors]);
+  solid.moving = travel.movers;
   return {
-    solid: new EdgeGrid([...open.flatMap((a) => edgesOf(a, true)), ...blocks.flatMap((a) => edgesOf(a, false)), ...pieces.flatMap((p) => edgesOf(p.area, false, p.piece))]),
+    solid,
     deadly: new EdgeGrid(deadly.flatMap((a) => edgesOf(a, false))),
     ledges,
     changed: new Set(),
+    travel,
     climbs: front.some((f) => f.climbable),
     isClimbable: ({ x, y }) => {
       const p = { x: x * tile, y: y * tile };
@@ -180,7 +198,8 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
       open.some((a) => areaContains(a, p)) &&
       !blocks.some((a) => areaContains(a, p)) &&
       !deadly.some((a, i) => inBox(boxes[i]!, p) && areaContains(a, p)) &&
-      !pieces.some((q) => !q.piece.gone && inBox(q.box, p) && areaContains(q.area, p)),
+      !pieces.some((q) => !q.piece.gone && inBox(q.box, p) && areaContains(q.area, p)) &&
+      !travel.movers.some((m) => m.height > 0 && Math.abs(p.x - m.x) < m.width / 2 && Math.abs(p.y - m.y) < m.height / 2),
   };
 }
 

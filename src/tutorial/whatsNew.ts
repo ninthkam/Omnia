@@ -1260,6 +1260,46 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-5b',
+    title: "What's new: movers, rolling objects, trap doors and launch pads",
+    slides: [
+      {
+        title: 'Ride the movers',
+        body: [
+          'Movers now travel along their paths while you play, and carry the character.',
+          '- A jump takes the speed of the mover along, so a lift on its way up helps you jump higher.',
+          '- Blocks push the character aside. Being crushed against ground is deadly.',
+          '- Thin platforms pick up whoever they pass on their way up. [↓] drops through them.',
+          '- Select a mover and change its Speed on the right: 4 tiles a second to start with.',
+        ],
+        image: '/whats-new/v3-step-5b/ride.png',
+        imageAlt: 'The character riding a moving platform over a red pit, with a faint line showing its path',
+      },
+      {
+        title: 'Rolling objects and trap doors',
+        body: [
+          'Rolling objects follow their path, then start again from the beginning. Touching one is deadly, so jump over it.',
+          '- They have a Speed too: 8 tiles a second to start with.',
+          '- Trap doors drop open as soon as they are stood on, and close again after 2 seconds.',
+          '- A shut trap door also holds from below.',
+        ],
+        image: '/whats-new/v3-step-5b/danger.png',
+        imageAlt: 'The character falling through an open trap door as a large ball rolls towards it',
+      },
+      {
+        title: 'Launch pads',
+        body: [
+          'Step on a launch pad and it throws the character to the tip of its arrow. Drag that tip in the level to aim.',
+          '- It cannot be steered until it gets there, but a dash or a double jump breaks off the flight.',
+          '- [R] puts everything back where it started.',
+          '- Things joined to a trigger by a wire run by themselves for now. Triggers come to life in the next step.',
+        ],
+        image: '/whats-new/v3-step-5b/launch.png',
+        imageAlt: 'The character in the air on its way from a launch pad to a high ledge',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

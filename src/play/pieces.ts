@@ -1,10 +1,13 @@
+import type { Vec } from '../model/types';
+import type { Body } from './body';
 import type { PlayWorld } from './playWorld';
+import { openDoor, resetTravel, stepTravel, type Mover, type TrapDoor } from './travel';
 
 /**
  * Ground that does something when it is touched: breakable, crumbling and
  * bumper pieces. They are kept apart from the fused ground, so one can go
- * without anything being worked out again. This is all of a level that
- * changes while it is played; the document never does. Times are in seconds.
+ * without anything being worked out again. With what moves (travel.ts) this is
+ * all of a level that changes while it is played; the document never does. Times are in seconds.
  */
 
 export type PieceKind = 'breakable' | 'crumbling' | 'bumper';
@@ -21,6 +24,9 @@ export interface Piece {
   age: number;
 }
 
+/** Anything but plain ground that the character can meet. */
+export type Touched = Piece | Mover | TrapDoor;
+
 export const newPiece = (id: string, kind: PieceKind): Piece => ({ id, kind, gone: false, left: null, age: 0 });
 
 /** How long crumbling ground lasts under a character of ordinary weight. */
@@ -33,16 +39,19 @@ export function smash(world: PlayWorld, piece: Piece): void {
   world.changed.add(piece);
 }
 
-/** Something is stood on. Only crumbling ground minds, and only the first time. */
-export function tread(world: PlayWorld, piece: Piece | null, weight: number): void {
+/** Something is stood on. Trap doors drop open, and crumbling ground minds the first time. */
+export function tread(world: PlayWorld, piece: Touched | null, weight: number): void {
+  if (piece?.kind === 'trapDoor') return openDoor(world.travel, piece);
   if (piece?.kind !== 'crumbling' || piece.left !== null) return;
   piece.left = CRUMBLE / weight;
   piece.age = 0;
   world.changed.add(piece);
 }
 
-/** One tick of the level itself. */
-export function stepWorld(world: PlayWorld, dt: number): void {
+/** One tick of the level itself, before the character's. `at` is where its feet are. */
+export function stepWorld(world: PlayWorld, dt: number, at: Vec, body: Body): void {
+  stepTravel(world.travel, dt, at, body);
+  world.solid.moving = world.travel.nearMovers;
   for (const piece of world.changed) {
     piece.age += dt;
     if (piece.gone || piece.left === null) continue;
@@ -56,4 +65,6 @@ export function stepWorld(world: PlayWorld, dt: number): void {
 export function resetWorld(world: PlayWorld): void {
   for (const piece of world.changed) [piece.gone, piece.left, piece.age] = [false, null, 0];
   world.changed.clear();
+  resetTravel(world.travel);
+  world.solid.moving = world.travel.nearMovers;
 }

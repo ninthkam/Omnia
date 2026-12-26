@@ -1,4 +1,4 @@
-import type { Piece } from './pieces';
+import type { Touched } from './pieces';
 import type { Edge, Ledge, PlayWorld } from './playWorld';
 
 /**
@@ -33,7 +33,7 @@ export interface Contact {
   nx: number;
   ny: number;
   /** The special ground it is, if it is any. */
-  piece: Piece | null;
+  piece: Touched | null;
 }
 
 /** The deepest place where a body at (x, y) is in the ground by more than `slack`, or null. */
@@ -98,7 +98,7 @@ export interface Footing {
   nx: number;
   ny: number;
   ledge: boolean;
-  piece: Piece | null;
+  piece: Touched | null;
 }
 
 /** How far to the side of a thin platform's end the feet still hold, as a share of the body's radius. */
@@ -111,7 +111,7 @@ export function footing(world: PlayWorld, body: Body, x: number, y: number, reac
   let drop = Infinity;
   let [nx, ny] = [0, -1];
   let ledge = false;
-  let piece: Piece | null = null;
+  let piece: Touched | null = null;
   for (const e of world.solid.near(x - r, cy, x + r, y + reach)) {
     if (e.ny < 0) {
       // On to the edge itself: the round foot meets it where its normal points.
@@ -137,7 +137,7 @@ export function footing(world: PlayWorld, body: Body, x: number, y: number, reac
   }
   if (ledges) {
     for (const l of world.ledges) {
-      if (l.piece?.gone) continue;
+      if (hasGone(l)) continue;
       const d = l.y - y;
       if (d < drop && d > -0.03 && x > l.x0 - r * TOES && x < l.x1 + r * TOES) [drop, nx, ny, ledge, piece] = [d, 0, -1, true, l.piece];
     }
@@ -145,11 +145,13 @@ export function footing(world: PlayWorld, body: Body, x: number, y: number, reac
   return drop <= reach ? { drop, nx, ny, ledge, piece } : null;
 }
 
+const hasGone = (l: Ledge) => l.piece !== null && l.piece.kind !== 'mover' && l.piece.gone;
+
 /** The first thin platform that catches feet on their way down from one height to another. */
 export function catching(world: PlayWorld, body: Body, x: number, from: number, to: number): Ledge | null {
   let first: Ledge | null = null;
   for (const l of world.ledges) {
-    if (l.piece?.gone || from > l.y + 1e-6 || to < l.y || x <= l.x0 - body.radius * TOES || x >= l.x1 + body.radius * TOES) continue;
+    if (hasGone(l) || from > l.y + 1e-6 || to < l.y || x <= l.x0 - body.radius * TOES || x >= l.x1 + body.radius * TOES) continue;
     if (first === null || l.y < first.y) first = l;
   }
   return first;
@@ -224,11 +226,16 @@ export function holdAt(world: PlayWorld, body: Body, x: number, y: number, side:
 /** A near miss is not a hit: the body is this much smaller for kill floors (a share of its radius). */
 const MERCY = 0.2;
 
-/** Whether the body touches a kill floor. */
+/** Whether the body touches a kill floor, or a rolling object. */
 export function touchesDeadly(world: PlayWorld, body: Body, x: number, y: number): boolean {
-  if (world.deadly.edges.length === 0) return false;
   const give = body.radius * MERCY;
   const r = body.radius - give;
+  for (const ball of world.travel.nearRollers) {
+    // From its middle to the nearest place on the line the body is round.
+    const near = Math.max(y - body.height + body.radius, Math.min(y - body.radius, ball.y));
+    if (Math.hypot(ball.x - x, ball.y - near) < ball.radius + r) return true;
+  }
+  if (world.deadly.edges.length === 0) return false;
   for (const e of world.deadly.near(x - r, y - body.height + give, x + r, y - give)) if (touch(e, x, y - body.height + body.radius, y - body.radius, r)) return true;
   return false;
 }

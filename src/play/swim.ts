@@ -161,7 +161,7 @@ function move(c: Character, input: Controls, world: PlayWorld, body: Body, p: Mo
     const hit = deepest(world, body, c.x, c.y, 1e-4);
     if (!hit) break;
     if (charges(c, hit)) {
-      smash(world, hit.piece!);
+      smash(world, hit.piece);
       continue;
     }
     c.x += hit.nx * hit.depth;

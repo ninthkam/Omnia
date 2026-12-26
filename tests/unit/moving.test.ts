@@ -9,7 +9,7 @@ import { Editor } from '../../src/editor/editor';
 import { planExport, renderSvg, type ExportOptions } from '../../src/export/exportMap';
 import { edgeDots, hitPoint } from '../../src/geometry/pointHandles';
 import { DEFAULT_KEYMAP, matchAction } from '../../src/input/keymap';
-import { aimPoint, bodyBox, isLoop, isMoving, legsOf, movingBounds, resizeMoving } from '../../src/model/moving';
+import { aimPoint, bodyBox, isLoop, isMoving, legsOf, movingBounds, resizeMoving, withSpeed } from '../../src/model/moving';
 import { handleBox, isSound, withMovedPoints, withNewPoint, withoutPoints } from '../../src/model/points';
 import { createProject } from '../../src/model/project';
 import { createRoom } from '../../src/model/rooms';
@@ -110,6 +110,14 @@ describe('moving things', () => {
     roundTrip(editor, () => editor.dispatch(updateMoving(editor.doc, sheetId, hall.id, new Set(['m', 't']), (e) => resizeMoving(e, { ...bodyBox(e), width: 4 * T }), 'Resize')));
     expect(drawn().map((e) => bodyBox(e as MoverElement).width)).toEqual([4 * T, 4 * T]);
     expect(updateMoving(editor.doc, sheetId, hall.id, new Set(['m']), (e) => e, 'Resize')).toBeNull();
+  });
+
+  it('the speed of what travels changes in one step', () => {
+    const { editor, sheetId, hall, drawn } = setup(mover('m', [[4, 4], [8, 4]]), roller('r', [[4, 4]]), trap('t', 2, 8));
+    const go = (speed: number) => updateMoving(editor.doc, sheetId, hall.id, new Set(['m', 'r', 't']), (e) => withSpeed(e, speed), 'Change speed');
+    roundTrip(editor, () => editor.dispatch(go(9)));
+    expect(drawn().map((e) => (e as MoverElement).speed)).toEqual([9, 9, undefined]);
+    expect(go(9)).toBeNull();
   });
 });
 

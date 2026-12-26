@@ -9,7 +9,9 @@ import { platformPx } from './terrain';
 /**
  * Moving things in an open level, shown still: each where it starts, with its
  * path as a dashed line, arrows for the way it goes, and a faint copy at
- * every stop. Things of one colour share their paths, so thousands stay quick.
+ * every stop. While the level is played they are where they are now, with only
+ * a faint line for the path. Things of one colour share their paths, so
+ * thousands stay quick.
  */
 
 /** Tiles smaller than this on screen show only the things themselves. */
@@ -51,13 +53,14 @@ function drawSet(ctx: CanvasRenderingContext2D, s: LevelScene, things: readonly 
   ctx.globalAlpha = 0.5;
   ctx.lineWidth = 1;
   ctx.stroke(p.ghosts);
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = s.moved ? 0.35 : 0.85;
   ctx.lineWidth = 1.5;
   ctx.setLineDash([5, 4]);
   ctx.stroke(p.lines);
   ctx.setLineDash([]);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = s.moved ? 0.5 : 1;
   ctx.fill(p.arrows);
+  ctx.globalAlpha = 1;
   ctx.fill(p.bars);
   ctx.fillStyle = mixColor(s.theme.canvas.background, color, s.theme.level.movingMix);
   ctx.lineWidth = 2;
@@ -78,6 +81,15 @@ function boxOnScreen(s: LevelScene, r: Rect): Rect {
 function addTravel(p: Paths, s: LevelScene, e: MovingElement): void {
   const zoom = s.camera.zoom;
   const size = Math.max(4, Math.min(9, s.tile * zoom * 0.4));
+  if (s.moved && e.type === 'trapDoor') return;
+  if (s.moved && hasPath(e)) {
+    for (const [a, b] of legsOf(e)) {
+      const [from, to] = [place(s, a), place(s, b)];
+      p.lines.moveTo(from.x, from.y);
+      p.lines.lineTo(to.x, to.y);
+    }
+    return;
+  }
   if (hasPath(e)) {
     const both = e.type === 'mover' && !isLoop(e);
     for (const [a, b] of legsOf(e)) addLeg(p, place(s, a), place(s, b), size, both);
@@ -146,7 +158,9 @@ function addShape(p: Path2D, s: LevelScene, e: MovingElement, at?: Vec): void {
 }
 
 function addBody(p: Paths, s: LevelScene, e: MovingElement): void {
-  const r = boxOnScreen(s, bodyBox(e));
+  const now = s.moved?.(e.id) ?? null;
+  const at = now && hasPath(e) ? { x: now.x * s.tile, y: now.y * s.tile } : undefined;
+  const r = boxOnScreen(s, bodyBox(e, at));
   if (e.type === 'launchPad') {
     const inset = r.width * 0.14;
     p.bodies.moveTo(r.x, r.y + r.height);
@@ -158,7 +172,8 @@ function addBody(p: Paths, s: LevelScene, e: MovingElement): void {
     p.bars.rect(r.x + inset * 0.4, r.y - plate, r.width - inset * 0.8, plate);
     return;
   }
-  addShape(isThin(e) ? p.bars : p.bodies, s, e);
+  if (now && e.type === 'trapDoor') addSwung(p.bars, r, platformPx(s), e.hinge === 'right', now.open);
+  else addShape(isThin(e) ? p.bars : p.bodies, s, e, at);
   if (e.type === 'trapDoor') {
     const x = e.hinge === 'right' ? r.x + r.width : r.x;
     const radius = Math.max(2.5, platformPx(s) * 0.7);
@@ -166,11 +181,26 @@ function addBody(p: Paths, s: LevelScene, e: MovingElement): void {
     p.bodies.arc(x, r.y + platformPx(s) / 2, radius, 0, Math.PI * 2);
   } else if (e.type === 'roller') {
     const [cx, cy, k] = [r.x + r.width / 2, r.y + r.height / 2, r.width * 0.3];
-    p.marks.moveTo(cx - k, cy);
-    p.marks.lineTo(cx + k, cy);
-    p.marks.moveTo(cx, cy - k);
-    p.marks.lineTo(cx, cy + k);
+    const turn = now?.turn ?? 0;
+    const [dx, dy] = [Math.cos(turn) * k, Math.sin(turn) * k];
+    p.marks.moveTo(cx - dx, cy - dy);
+    p.marks.lineTo(cx + dx, cy + dy);
+    p.marks.moveTo(cx + dy, cy - dx);
+    p.marks.lineTo(cx - dy, cy + dx);
   }
+}
+
+/** A trap door some of the way open, hanging down inside the hole when it is all the way. `r` is where it is when shut. */
+function addSwung(p: Path2D, r: Rect, thick: number, right: boolean, open: number): void {
+  const way = right ? -1 : 1;
+  const [cos, sin] = [Math.cos((open * Math.PI) / 2), Math.sin((open * Math.PI) / 2)];
+  const [x, y] = [(right ? r.x + r.width : r.x) + thick * sin * way, r.y];
+  const [lx, ly, tx, ty] = [cos * r.width * way, sin * r.width, -sin * thick * way, cos * thick];
+  p.moveTo(x, y);
+  p.lineTo(x + lx, y + ly);
+  p.lineTo(x + lx + tx, y + ly + ty);
+  p.lineTo(x + tx, y + ty);
+  p.closePath();
 }
 
 /** The outline of a moving thing on the world map: just where it starts. `at` places a point of the level. */

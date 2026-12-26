@@ -1,0 +1,1748 @@
+{
+  "format": "omnia-project",
+  "schemaVersion": 22,
+  "id": "project-6",
+  "name": "Shapes sample",
+  "settings": {
+    "themeId": "neon-draft",
+    "grid": {
+      "visible": true,
+      "cellSize": 32,
+      "majorEvery": 4,
+      "style": "lines",
+      "color": null,
+      "opacity": null,
+      "mode": "snap",
+      "snapDivision": 1
+    },
+    "scale": {
+      "tilesPerCell": 8,
+      "gamePixelsPerCell": 16,
+      "playerHeight": 2.5,
+      "cameraWidth": 40,
+      "cameraHeight": 22
+    },
+    "overlapPolicy": "flag",
+    "showRoomNames": true,
+    "doorResize": "stay"
+  },
+  "requirements": [
+    {
+      "id": "req-red-key",
+      "name": "Red Key",
+      "color": "#ff6b9e",
+      "kind": "key"
+    },
+    {
+      "id": "req-dash",
+      "name": "Dash",
+      "color": "#5ef0e0",
+      "kind": "ability"
+    }
+  ],
+  "characters": [
+    {
+      "id": "character-1",
+      "name": "Default",
+      "walkSpeed": 6,
+      "runSpeed": 12,
+      "jumpHeight": 4,
+      "jumpDistance": 10,
+      "acceleration": 60,
+      "friction": 55,
+      "fallDamage": false,
+      "safeFall": 8,
+      "deadlyFall": 20,
+      "abilities": {
+        "run": {
+          "on": true,
+          "requirementId": null
+        },
+        "jump": {
+          "on": true,
+          "requirementId": null
+        },
+        "wallSlide": {
+          "on": true,
+          "requirementId": null
+        },
+        "wallJump": {
+          "on": true,
+          "requirementId": null
+        },
+        "doubleJump": {
+          "on": false,
+          "requirementId": null
+        },
+        "dash": {
+          "on": false,
+          "requirementId": null
+        },
+        "glide": {
+          "on": false,
+          "requirementId": null
+        },
+        "climb": {
+          "on": true,
+          "requirementId": null
+        },
+        "swim": {
+          "on": true,
+          "requirementId": null
+        },
+        "swimDash": {
+          "on": false,
+          "requirementId": null
+        },
+        "waterBreath": {
+          "on": false,
+          "requirementId": null
+        }
+      },
+      "slideSpeed": 4,
+      "glideSpeed": 3,
+      "doubleJumpHeight": 3,
+      "dashLength": 5,
+      "climbSpeed": 4,
+      "stamina": 100,
+      "runDrain": 10,
+      "climbDrain": 14,
+      "refill": 33,
+      "infiniteStamina": false,
+      "swimSpeed": 7,
+      "buoyancy": 1.5,
+      "airDrain": 10,
+      "swimDashLength": 5,
+      "leapHeight": 6,
+      "weight": 1,
+      "breakHeight": 6
+    },
+    {
+      "id": "character-heavy",
+      "name": "Heavy",
+      "walkSpeed": 4.5,
+      "runSpeed": 9,
+      "jumpHeight": 2.75,
+      "jumpDistance": 6.5,
+      "acceleration": 60,
+      "friction": 55,
+      "fallDamage": true,
+      "safeFall": 6,
+      "deadlyFall": 14,
+      "abilities": {
+        "run": {
+          "on": false,
+          "requirementId": "req-dash"
+        },
+        "jump": {
+          "on": true,
+          "requirementId": null
+        },
+        "futureMove": {
+          "on": true,
+          "requirementId": null,
+          "futureField": "kept"
+        },
+        "wallSlide": {
+          "on": false,
+          "requirementId": null
+        },
+        "wallJump": {
+          "on": true,
+          "requirementId": null
+        },
+        "doubleJump": {
+          "on": false,
+          "requirementId": null
+        },
+        "dash": {
+          "on": true,
+          "requirementId": "req-dash"
+        },
+        "glide": {
+          "on": true,
+          "requirementId": null
+        },
+        "climb": {
+          "on": true,
+          "requirementId": "req-dash"
+        },
+        "swim": {
+          "on": true,
+          "requirementId": "req-dash"
+        },
+        "swimDash": {
+          "on": true,
+          "requirementId": null
+        },
+        "waterBreath": {
+          "on": true,
+          "requirementId": null
+        }
+      },
+      "futureNumber": 3,
+      "slideSpeed": 2,
+      "glideSpeed": 3,
+      "doubleJumpHeight": 3,
+      "dashLength": 7.5,
+      "climbSpeed": 2.5,
+      "stamina": 250,
+      "runDrain": 20,
+      "climbDrain": 14,
+      "refill": 33,
+      "infiniteStamina": false,
+      "swimSpeed": 9,
+      "buoyancy": -2,
+      "airDrain": 20,
+      "swimDashLength": 8,
+      "leapHeight": 3.5,
+      "weight": 2.5,
+      "breakHeight": 3
+    }
+  ],
+  "play": {
+    "characterId": "character-heavy",
+    "lacks": [
+      "req-dash"
+    ],
+    "futurePlay": true
+  },
+  "presets": [
+    {
+      "name": "Arena and corridor",
+      "id": "preset-arena",
+      "rooms": [
+        {
+          "id": "room-1",
+          "name": "Mantis Arena",
+          "layerId": "layer-rooms",
+          "regionId": "region-upper",
+          "groupId": "group-1",
+          "color": null,
+          "tags": [
+            "boss",
+            "save"
+          ],
+          "notes": "Arena with a save bench nearby.",
+          "parts": [
+            {
+              "id": "part-1",
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "width": 256,
+              "height": 128
+            },
+            {
+              "id": "part-2",
+              "type": "rect",
+              "x": 192,
+              "y": 128,
+              "width": 64,
+              "height": 96
+            }
+          ],
+          "level": {
+            "x": 0,
+            "y": 0,
+            "elements": [
+              {
+                "id": "element-2",
+                "type": "futureShape",
+                "x": 16,
+                "y": 32,
+                "futurePoints": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              {
+                "id": "element-2-b",
+                "type": "futureShape",
+                "x": 200,
+                "y": 180
+              },
+              {
+                "id": "preset-terrain-floor",
+                "type": "block",
+                "rects": [
+                  {
+                    "x": 0,
+                    "y": 96,
+                    "width": 128,
+                    "height": 16
+                  },
+                  {
+                    "x": 0,
+                    "y": 112,
+                    "width": 64,
+                    "height": 16
+                  }
+                ]
+              },
+              {
+                "id": "preset-terrain-se",
+                "type": "shape",
+                "futureSlopeField": "kept",
+                "points": [
+                  {
+                    "x": 64,
+                    "y": 96
+                  },
+                  {
+                    "x": 16,
+                    "y": 96
+                  },
+                  {
+                    "x": 64,
+                    "y": 64
+                  }
+                ]
+              },
+              {
+                "id": "preset-terrain-sw",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 64,
+                    "y": 96
+                  },
+                  {
+                    "x": 64,
+                    "y": 64
+                  },
+                  {
+                    "x": 96,
+                    "y": 96
+                  }
+                ]
+              },
+              {
+                "id": "preset-terrain-nw",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 40,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 24
+                  }
+                ]
+              },
+              {
+                "id": "preset-terrain-ne",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 128,
+                    "y": 0
+                  },
+                  {
+                    "x": 128,
+                    "y": 24
+                  },
+                  {
+                    "x": 88,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "id": "preset-terrain-ledge",
+                "type": "platform",
+                "x": 40,
+                "y": 48,
+                "width": 32
+              },
+              {
+                "id": "terrain-round",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 20,
+                    "y": 60,
+                    "smooth": true,
+                    "futurePointField": "kept"
+                  },
+                  {
+                    "x": 36,
+                    "y": 50,
+                    "smooth": true
+                  },
+                  {
+                    "x": 52,
+                    "y": 60,
+                    "smooth": true
+                  },
+                  {
+                    "x": 36,
+                    "y": 70,
+                    "smooth": true
+                  }
+                ]
+              },
+              {
+                "id": "terrain-ring",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 100,
+                    "y": 30
+                  },
+                  {
+                    "x": 124,
+                    "y": 30
+                  },
+                  {
+                    "x": 124,
+                    "y": 54
+                  },
+                  {
+                    "x": 100,
+                    "y": 54
+                  }
+                ],
+                "holes": [
+                  [
+                    {
+                      "x": 106,
+                      "y": 36
+                    },
+                    {
+                      "x": 106,
+                      "y": 48
+                    },
+                    {
+                      "x": 118,
+                      "y": 48,
+                      "smooth": true
+                    },
+                    {
+                      "x": 118,
+                      "y": 36
+                    }
+                  ]
+                ]
+              },
+              {
+                "id": "p-mv-lift",
+                "type": "mover",
+                "width": 24,
+                "height": 0,
+                "path": [
+                  {
+                    "x": 20,
+                    "y": 40
+                  },
+                  {
+                    "x": 20,
+                    "y": 16,
+                    "pause": 2
+                  },
+                  {
+                    "x": 44,
+                    "y": 16
+                  }
+                ],
+                "speed": 9
+              },
+              {
+                "id": "p-mv-ring",
+                "type": "mover",
+                "width": 16,
+                "height": 8,
+                "path": [
+                  {
+                    "x": 60,
+                    "y": 20
+                  },
+                  {
+                    "x": 80,
+                    "y": 20
+                  },
+                  {
+                    "x": 80,
+                    "y": 36
+                  }
+                ],
+                "loop": true
+              },
+              {
+                "id": "p-mv-ball",
+                "type": "roller",
+                "size": 16,
+                "path": [
+                  {
+                    "x": 16,
+                    "y": 24
+                  },
+                  {
+                    "x": 48,
+                    "y": 40
+                  }
+                ],
+                "speed": 2.5
+              },
+              {
+                "id": "p-mv-trap",
+                "type": "trapDoor",
+                "x": 32,
+                "y": 48,
+                "width": 16,
+                "hinge": "right"
+              },
+              {
+                "id": "p-mv-pad",
+                "type": "launchPad",
+                "x": 8,
+                "y": 48,
+                "width": 16,
+                "aim": {
+                  "x": 12,
+                  "y": -32
+                }
+              },
+              {
+                "id": "pmk-route",
+                "type": "route",
+                "kind": "intended",
+                "name": "",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 8
+                  },
+                  {
+                    "x": 32,
+                    "y": 8
+                  }
+                ],
+                "beats": [
+                  {
+                    "id": "pmk-b",
+                    "at": 0.5,
+                    "text": ""
+                  }
+                ]
+              },
+              {
+                "id": "pl-plate",
+                "type": "trigger",
+                "kind": "plate",
+                "x": 40,
+                "y": 107,
+                "width": 8,
+                "height": 1
+              },
+              {
+                "id": "pw-1",
+                "type": "wire",
+                "from": "pl-plate",
+                "to": "p-mv-lift",
+                "text": ""
+              },
+              {
+                "id": "pcz",
+                "type": "zone",
+                "kind": "fixed",
+                "name": "",
+                "x": 0,
+                "y": 0,
+                "width": 64,
+                "height": 64
+              }
+            ],
+            "futureLevelField": "kept"
+          }
+        },
+        {
+          "id": "room-2",
+          "name": "Corridor",
+          "layerId": "layer-rooms",
+          "regionId": "region-forest",
+          "groupId": "group-1",
+          "color": "#ffd166",
+          "tags": [],
+          "notes": "",
+          "parts": [
+            {
+              "id": "part-3",
+              "type": "rect",
+              "x": 256,
+              "y": 32,
+              "width": 192,
+              "height": 64
+            }
+          ],
+          "level": null
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "name": "Group 1"
+        }
+      ],
+      "doors": [
+        {
+          "type": "locked",
+          "requirementId": "req-red-key",
+          "direction": "out",
+          "toRoomId": null,
+          "offset": 32,
+          "width": 32,
+          "id": "door-exit",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "n"
+        },
+        {
+          "type": "gate",
+          "requirementId": "req-dash",
+          "direction": "out",
+          "toRoomId": null,
+          "offset": 0,
+          "width": 32,
+          "id": "door-gate",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "w"
+        },
+        {
+          "type": "open",
+          "requirementId": null,
+          "direction": "out",
+          "toRoomId": null,
+          "offset": 48,
+          "width": 32,
+          "id": "door-link",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "e"
+        }
+      ],
+      "icons": [
+        {
+          "kind": "key",
+          "x": 304,
+          "y": 64,
+          "size": 32,
+          "color": null,
+          "label": "Red Key",
+          "roomId": "room-2",
+          "givesRequirementId": "req-red-key",
+          "id": "icon-key",
+          "layerId": "layer-icons"
+        },
+        {
+          "kind": "boss",
+          "x": 64,
+          "y": 64,
+          "size": 48,
+          "color": "#ff8fab",
+          "label": "Mantis Lords",
+          "roomId": "room-1",
+          "givesRequirementId": null,
+          "id": "icon-boss",
+          "layerId": "layer-icons"
+        }
+      ],
+      "notes": [
+        {
+          "kind": "sticky",
+          "x": 96,
+          "y": 32,
+          "text": "Arena needs\na second exit",
+          "size": 12,
+          "width": 128,
+          "height": 64,
+          "color": "#7cf29c",
+          "roomId": "room-1",
+          "id": "note-sticky",
+          "layerId": "layer-annotations"
+        }
+      ],
+      "regions": [
+        {
+          "id": "region-forest",
+          "name": "Forest",
+          "parentId": null,
+          "color": "#7cf29c"
+        },
+        {
+          "id": "region-upper",
+          "name": "Upper Forest",
+          "parentId": "region-forest",
+          "color": null
+        }
+      ],
+      "requirements": [
+        {
+          "id": "req-red-key",
+          "name": "Red Key",
+          "color": "#ff6b9e",
+          "kind": "key"
+        },
+        {
+          "id": "req-dash",
+          "name": "Dash",
+          "color": "#5ef0e0",
+          "kind": "ability"
+        }
+      ],
+      "futurePresetField": {
+        "pinned": true
+      }
+    }
+  ],
+  "sheets": [
+    {
+      "id": "sheet-1",
+      "name": "World",
+      "mapBounds": null,
+      "screenFrame": {
+        "visible": true,
+        "x": 0,
+        "y": 0,
+        "widthCells": 16,
+        "heightCells": 9
+      },
+      "layers": [
+        {
+          "id": "layer-reference",
+          "name": "Reference",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-rooms",
+          "name": "Rooms",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-doors",
+          "name": "Doors",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-icons",
+          "name": "Icons",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "layer-annotations",
+          "name": "Annotations",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        }
+      ],
+      "groups": [
+        {
+          "id": "group-1",
+          "name": "Group 1"
+        }
+      ],
+      "regions": [
+        {
+          "id": "region-forest",
+          "name": "Forest",
+          "parentId": null,
+          "color": "#7cf29c"
+        },
+        {
+          "id": "region-upper",
+          "name": "Upper Forest",
+          "parentId": "region-forest",
+          "color": null
+        }
+      ],
+      "rooms": [
+        {
+          "id": "room-1",
+          "name": "Mantis Arena",
+          "layerId": "layer-rooms",
+          "regionId": "region-upper",
+          "groupId": "group-1",
+          "color": null,
+          "tags": [
+            "boss",
+            "save"
+          ],
+          "notes": "Arena with a save bench nearby.",
+          "parts": [
+            {
+              "id": "part-1",
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "width": 256,
+              "height": 128
+            },
+            {
+              "id": "part-2",
+              "type": "rect",
+              "x": 192,
+              "y": 128,
+              "width": 64,
+              "height": 96
+            }
+          ],
+          "level": {
+            "x": 0,
+            "y": 0,
+            "elements": [
+              {
+                "id": "element-1",
+                "type": "futureShape",
+                "x": 16,
+                "y": 32,
+                "futurePoints": [
+                  0,
+                  1,
+                  2
+                ]
+              },
+              {
+                "id": "element-1-b",
+                "type": "futureShape",
+                "x": 200,
+                "y": 180
+              },
+              {
+                "id": "terrain-floor",
+                "type": "block",
+                "rects": [
+                  {
+                    "x": 0,
+                    "y": 96,
+                    "width": 128,
+                    "height": 16
+                  },
+                  {
+                    "x": 0,
+                    "y": 112,
+                    "width": 64,
+                    "height": 16
+                  }
+                ]
+              },
+              {
+                "id": "terrain-se",
+                "type": "shape",
+                "futureSlopeField": "kept",
+                "points": [
+                  {
+                    "x": 64,
+                    "y": 96
+                  },
+                  {
+                    "x": 16,
+                    "y": 96
+                  },
+                  {
+                    "x": 64,
+                    "y": 64
+                  }
+                ]
+              },
+              {
+                "id": "terrain-sw",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 64,
+                    "y": 96
+                  },
+                  {
+                    "x": 64,
+                    "y": 64
+                  },
+                  {
+                    "x": 96,
+                    "y": 96
+                  }
+                ]
+              },
+              {
+                "id": "terrain-nw",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 40,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 24
+                  }
+                ]
+              },
+              {
+                "id": "terrain-ne",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 128,
+                    "y": 0
+                  },
+                  {
+                    "x": 128,
+                    "y": 24
+                  },
+                  {
+                    "x": 88,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "id": "terrain-ledge",
+                "type": "platform",
+                "x": 40,
+                "y": 48,
+                "width": 32
+              },
+              {
+                "id": "terrain-hill",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 70,
+                    "y": 96
+                  },
+                  {
+                    "x": 78,
+                    "y": 70
+                  },
+                  {
+                    "x": 90.5,
+                    "y": 66.25
+                  },
+                  {
+                    "x": 104,
+                    "y": 72
+                  },
+                  {
+                    "x": 112,
+                    "y": 96
+                  }
+                ],
+                "futureShapeField": "kept"
+              },
+              {
+                "id": "terrain-round",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 20,
+                    "y": 60,
+                    "smooth": true,
+                    "futurePointField": "kept"
+                  },
+                  {
+                    "x": 36,
+                    "y": 50,
+                    "smooth": true
+                  },
+                  {
+                    "x": 52,
+                    "y": 60,
+                    "smooth": true
+                  },
+                  {
+                    "x": 36,
+                    "y": 70,
+                    "smooth": true
+                  }
+                ]
+              },
+              {
+                "id": "terrain-ring",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 100,
+                    "y": 30
+                  },
+                  {
+                    "x": 124,
+                    "y": 30
+                  },
+                  {
+                    "x": 124,
+                    "y": 54
+                  },
+                  {
+                    "x": 100,
+                    "y": 54
+                  }
+                ],
+                "holes": [
+                  [
+                    {
+                      "x": 106,
+                      "y": 36
+                    },
+                    {
+                      "x": 106,
+                      "y": 48
+                    },
+                    {
+                      "x": 118,
+                      "y": 48,
+                      "smooth": true
+                    },
+                    {
+                      "x": 118,
+                      "y": 36
+                    }
+                  ]
+                ]
+              },
+              {
+                "id": "surface-kill",
+                "type": "block",
+                "rects": [
+                  {
+                    "x": 40,
+                    "y": 112,
+                    "width": 24,
+                    "height": 8
+                  }
+                ],
+                "surface": "kill"
+              },
+              {
+                "id": "surface-water",
+                "type": "block",
+                "rects": [
+                  {
+                    "x": 80,
+                    "y": 104,
+                    "width": 32,
+                    "height": 16
+                  }
+                ],
+                "surface": "water",
+                "flow": "e",
+                "flowSpeed": 9.5
+              },
+              {
+                "id": "surface-crack",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 120,
+                    "y": 96
+                  },
+                  {
+                    "x": 136,
+                    "y": 96
+                  },
+                  {
+                    "x": 136,
+                    "y": 112
+                  },
+                  {
+                    "x": 120,
+                    "y": 112
+                  }
+                ],
+                "surface": "breakable"
+              },
+              {
+                "id": "surface-crumble",
+                "type": "platform",
+                "x": 136,
+                "y": 72,
+                "width": 24,
+                "surface": "crumbling"
+              },
+              {
+                "id": "surface-bump",
+                "type": "block",
+                "rects": [
+                  {
+                    "x": 168,
+                    "y": 112,
+                    "width": 8,
+                    "height": 8
+                  }
+                ],
+                "surface": "bumper"
+              },
+              {
+                "id": "surface-later",
+                "type": "block",
+                "rects": [
+                  {
+                    "x": 176,
+                    "y": 112,
+                    "width": 8,
+                    "height": 8
+                  }
+                ],
+                "surface": "futureIce",
+                "futureSurfaceField": {
+                  "grip": 0.1
+                }
+              },
+              {
+                "id": "item-dash",
+                "type": "item",
+                "kind": "upgrade",
+                "x": 20,
+                "y": 20,
+                "size": 8,
+                "label": "Dash shrine",
+                "givesRequirementId": "req-dash",
+                "requirementId": null,
+                "futureItemField": 1
+              },
+              {
+                "id": "item-lock",
+                "type": "item",
+                "kind": "lock",
+                "x": 60,
+                "y": 20,
+                "size": 8,
+                "label": "",
+                "givesRequirementId": null,
+                "requirementId": "req-red-key"
+              },
+              {
+                "id": "figure-1",
+                "type": "figure",
+                "x": 28,
+                "y": 96
+              },
+              {
+                "id": "mv-lift",
+                "type": "mover",
+                "width": 24,
+                "height": 0,
+                "path": [
+                  {
+                    "x": 20,
+                    "y": 40
+                  },
+                  {
+                    "x": 20,
+                    "y": 16,
+                    "pause": 2
+                  },
+                  {
+                    "x": 44,
+                    "y": 16
+                  }
+                ],
+                "speed": 3
+              },
+              {
+                "id": "mv-ring",
+                "type": "mover",
+                "width": 16,
+                "height": 8,
+                "path": [
+                  {
+                    "x": 60,
+                    "y": 20
+                  },
+                  {
+                    "x": 80,
+                    "y": 20
+                  },
+                  {
+                    "x": 80,
+                    "y": 36
+                  }
+                ],
+                "loop": true,
+                "speed": 9
+              },
+              {
+                "id": "mv-ball",
+                "type": "roller",
+                "size": 16,
+                "path": [
+                  {
+                    "x": 16,
+                    "y": 24
+                  },
+                  {
+                    "x": 48,
+                    "y": 40
+                  }
+                ]
+              },
+              {
+                "id": "mv-trap",
+                "type": "trapDoor",
+                "x": 32,
+                "y": 48,
+                "width": 16,
+                "hinge": "right"
+              },
+              {
+                "id": "mv-pad",
+                "type": "launchPad",
+                "x": 8,
+                "y": 48,
+                "width": 16,
+                "aim": {
+                  "x": 12,
+                  "y": -32
+                }
+              },
+              {
+                "id": "mk-arc",
+                "type": "arc",
+                "from": {
+                  "x": 16,
+                  "y": 64
+                },
+                "top": {
+                  "x": 40,
+                  "y": 40
+                },
+                "to": {
+                  "x": 64,
+                  "y": 64
+                },
+                "airtime": 1.5
+              },
+              {
+                "id": "mk-route",
+                "type": "route",
+                "kind": "secret",
+                "name": "Back way",
+                "points": [
+                  {
+                    "x": 8,
+                    "y": 80
+                  },
+                  {
+                    "x": 48,
+                    "y": 72,
+                    "smooth": true,
+                    "wait": 2
+                  },
+                  {
+                    "x": 96,
+                    "y": 88
+                  }
+                ],
+                "beats": [
+                  {
+                    "id": "mk-b2",
+                    "at": 1.5,
+                    "text": "Drop down"
+                  },
+                  {
+                    "id": "mk-b1",
+                    "at": 0.25,
+                    "text": "Break the wall",
+                    "mood": "tense"
+                  }
+                ]
+              },
+              {
+                "id": "mk-return",
+                "type": "route",
+                "kind": "return",
+                "name": "",
+                "points": [
+                  {
+                    "x": 96,
+                    "y": 88
+                  },
+                  {
+                    "x": 8,
+                    "y": 88
+                  }
+                ],
+                "beats": []
+              },
+              {
+                "id": "mk-note",
+                "type": "callout",
+                "x": 64,
+                "y": 64,
+                "to": {
+                  "x": 96,
+                  "y": 40
+                },
+                "text": "A shortcut opens\nfrom this side",
+                "size": 4.8
+              },
+              {
+                "id": "mk-idea",
+                "type": "callout",
+                "x": 24,
+                "y": 80,
+                "to": {
+                  "x": 40,
+                  "y": 104
+                },
+                "text": "Try spikes here?",
+                "size": 4.8,
+                "idea": true
+              },
+              {
+                "id": "lg-lever",
+                "type": "trigger",
+                "kind": "lever",
+                "x": 16,
+                "y": 104,
+                "width": 4,
+                "height": 4,
+                "sound": "clunk"
+              },
+              {
+                "id": "lg-plate",
+                "type": "trigger",
+                "kind": "plate",
+                "x": 40,
+                "y": 107,
+                "width": 8,
+                "height": 1
+              },
+              {
+                "id": "lg-area",
+                "type": "trigger",
+                "kind": "area",
+                "x": 96,
+                "y": 48,
+                "width": 32,
+                "height": 40
+              },
+              {
+                "id": "lg-later",
+                "type": "trigger",
+                "kind": "tripwire",
+                "x": 60,
+                "y": 60,
+                "width": 8,
+                "height": 8
+              },
+              {
+                "id": "w-lift",
+                "type": "wire",
+                "from": "lg-lever",
+                "to": "mv-lift",
+                "text": "after 3 seconds",
+                "delay": 3
+              },
+              {
+                "id": "w-gate",
+                "type": "wire",
+                "from": "icon-boss",
+                "to": "door-gate",
+                "text": "when defeated"
+              },
+              {
+                "id": "w-item",
+                "type": "wire",
+                "from": "lg-area",
+                "to": "item-dash",
+                "text": ""
+              },
+              {
+                "id": "cz-follow",
+                "type": "zone",
+                "kind": "follow",
+                "name": "",
+                "x": 0,
+                "y": 0,
+                "width": 256,
+                "height": 128
+              },
+              {
+                "id": "cz-fixed",
+                "type": "zone",
+                "kind": "fixed",
+                "name": "Boss view",
+                "x": 192,
+                "y": 128,
+                "width": 64,
+                "height": 96,
+                "easing": "slow"
+              },
+              {
+                "id": "cz-later",
+                "type": "zone",
+                "kind": "rails",
+                "name": "",
+                "x": 16,
+                "y": 16,
+                "width": 80,
+                "height": 40
+              },
+              {
+                "id": "ph-1",
+                "type": "trace",
+                "pictureId": "pic-1",
+                "x": 0,
+                "y": 0,
+                "width": 128,
+                "height": 96,
+                "turns": 0,
+                "opacity": 0.5,
+                "front": false,
+                "blend": "multiply"
+              },
+              {
+                "id": "ph-2",
+                "type": "trace",
+                "pictureId": "pic-2",
+                "x": 64,
+                "y": 0,
+                "width": 128,
+                "height": 96,
+                "turns": 1,
+                "opacity": 0.3,
+                "front": true
+              },
+              {
+                "id": "climbable-1",
+                "type": "block",
+                "rects": [
+                  {
+                    "x": 0,
+                    "y": 64,
+                    "width": 8,
+                    "height": 32
+                  }
+                ],
+                "surface": "climbable",
+                "futureField": "kept"
+              },
+              {
+                "id": "climbable-2",
+                "type": "shape",
+                "points": [
+                  {
+                    "x": 40,
+                    "y": 96
+                  },
+                  {
+                    "x": 48,
+                    "y": 56,
+                    "smooth": true
+                  },
+                  {
+                    "x": 64,
+                    "y": 96
+                  }
+                ],
+                "surface": "climbable"
+              }
+            ],
+            "futureLevelField": "kept"
+          }
+        },
+        {
+          "id": "room-2",
+          "name": "Corridor",
+          "layerId": "layer-rooms",
+          "regionId": "region-forest",
+          "groupId": "group-1",
+          "color": "#ffd166",
+          "tags": [],
+          "notes": "",
+          "parts": [
+            {
+              "id": "part-3",
+              "type": "rect",
+              "x": 256,
+              "y": 32,
+              "width": 192,
+              "height": 64
+            }
+          ],
+          "level": null
+        }
+      ],
+      "doors": [
+        {
+          "type": "locked",
+          "requirementId": "req-red-key",
+          "direction": "out",
+          "toRoomId": null,
+          "offset": 32,
+          "width": 32,
+          "id": "door-exit",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "n"
+        },
+        {
+          "type": "gate",
+          "requirementId": "req-dash",
+          "direction": "out",
+          "toRoomId": null,
+          "offset": 0,
+          "width": 32,
+          "id": "door-gate",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "w"
+        },
+        {
+          "type": "open",
+          "requirementId": null,
+          "direction": "out",
+          "toRoomId": "room-2",
+          "offset": 48,
+          "width": 32,
+          "id": "door-link",
+          "layerId": "layer-doors",
+          "roomId": "room-1",
+          "partId": "part-1",
+          "side": "e"
+        }
+      ],
+      "icons": [
+        {
+          "kind": "key",
+          "x": 304,
+          "y": 64,
+          "size": 32,
+          "color": null,
+          "label": "Red Key",
+          "roomId": "room-2",
+          "givesRequirementId": "req-red-key",
+          "id": "icon-key",
+          "layerId": "layer-icons"
+        },
+        {
+          "kind": "boss",
+          "x": 64,
+          "y": 64,
+          "size": 48,
+          "color": "#ff8fab",
+          "label": "Mantis Lords",
+          "roomId": "room-1",
+          "givesRequirementId": null,
+          "id": "icon-boss",
+          "layerId": "layer-icons",
+          "inLevel": {
+            "x": 100,
+            "y": 84,
+            "size": 16
+          }
+        },
+        {
+          "kind": "save",
+          "x": -80,
+          "y": 48,
+          "size": 32,
+          "color": null,
+          "label": "",
+          "roomId": null,
+          "givesRequirementId": null,
+          "id": "icon-save",
+          "layerId": "layer-icons",
+          "futureIconField": {
+            "sound": "chime"
+          }
+        }
+      ],
+      "notes": [
+        {
+          "kind": "label",
+          "x": 0,
+          "y": -48,
+          "text": "Upper Forest",
+          "size": 20,
+          "width": 0,
+          "height": 0,
+          "color": null,
+          "roomId": null,
+          "id": "note-label",
+          "layerId": "layer-annotations"
+        },
+        {
+          "kind": "sticky",
+          "x": 96,
+          "y": 32,
+          "text": "Arena needs\na second exit",
+          "size": 12,
+          "width": 128,
+          "height": 64,
+          "color": "#7cf29c",
+          "roomId": "room-1",
+          "id": "note-sticky",
+          "layerId": "layer-annotations"
+        }
+      ]
+    },
+    {
+      "id": "sheet-2",
+      "name": "Underground",
+      "mapBounds": null,
+      "screenFrame": {
+        "visible": true,
+        "x": 0,
+        "y": 0,
+        "widthCells": 16,
+        "heightCells": 9
+      },
+      "layers": [
+        {
+          "id": "8dbbcbb0-c549-49e4-a0f8-03620100e826",
+          "name": "Reference",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "b50e8ab4-f3f0-4dc8-91a0-52dca22d3d36",
+          "name": "Rooms",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "a93fe5d5-5a9f-400b-9a4d-ca28a3d726ec",
+          "name": "Doors",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "730e4c2c-c757-4865-a74e-19b43036f9ba",
+          "name": "Icons",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        },
+        {
+          "id": "dd232515-4200-45aa-bae2-950a47db8463",
+          "name": "Annotations",
+          "visible": true,
+          "locked": false,
+          "opacity": 1
+        }
+      ],
+      "groups": [],
+      "regions": [],
+      "rooms": [],
+      "doors": [],
+      "icons": [],
+      "notes": []
+    }
+  ],
+  "pictures": [
+    {
+      "id": "pic-1",
+      "name": "Sketch",
+      "width": 4,
+      "height": 3,
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "camera": "phone"
+    },
+    {
+      "id": "pic-2",
+      "name": "Page two",
+      "width": 3,
+      "height": 4,
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==#2"
+    }
+  ],
+  "levelPresets": [
+    {
+      "id": "lp-1",
+      "name": "Lift puzzle",
+      "mood": "calm",
+      "elements": [
+        {
+          "id": "lpe-floor",
+          "type": "block",
+          "rects": [
+            {
+              "x": 0,
+              "y": 32,
+              "width": 64,
+              "height": 8
+            }
+          ]
+        },
+        {
+          "id": "lpe-lever",
+          "type": "trigger",
+          "kind": "lever",
+          "x": 8,
+          "y": 24,
+          "width": 8,
+          "height": 8,
+          "sound": "clunk"
+        },
+        {
+          "id": "lpe-key",
+          "type": "item",
+          "kind": "key",
+          "x": 48,
+          "y": 24,
+          "size": 8,
+          "label": "",
+          "givesRequirementId": "lpr-key",
+          "requirementId": null
+        },
+        {
+          "id": "lpe-wire",
+          "type": "wire",
+          "from": "lpe-lever",
+          "to": "lpe-key",
+          "text": "drops in"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "lpr-key",
+          "name": "Brass Key",
+          "kind": "key",
+          "color": "#ffcc55"
+        }
+      ]
+    },
+    {
+      "id": "lp-2",
+      "name": "Step",
+      "elements": [
+        {
+          "id": "lpe-step",
+          "type": "platform",
+          "x": 0,
+          "y": 0,
+          "width": 24
+        }
+      ],
+      "requirements": []
+    }
+  ]
+}

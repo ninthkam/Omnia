@@ -6,6 +6,7 @@ import { resetWorld, stepWorld, type Piece } from './pieces';
 import type { PlayWorld } from './playWorld';
 import type { Moves } from './profile';
 import { nearestFit } from './spawn';
+import { shownAt, type Shown } from './travel';
 
 /**
  * One go at playing a level. It holds everything that changes while playing
@@ -44,6 +45,8 @@ export interface PlayFrame {
   view: Rect;
   /** Ground that is shaking or gone. */
   changed: ReadonlySet<Piece>;
+  /** Where a moving thing is, by its id. */
+  moved: (id: string) => Shown | null;
   /** Where the character last died, and how long ago (seconds), for a moment afterwards. */
   death: (Vec & { age: number }) | null;
   /** The character's health while falls can hurt, and what it was before the last hit, for a moment afterwards. */
@@ -147,7 +150,7 @@ export class PlaySession {
     this.cameraWas = this.camera;
     this.ticks++;
     const { health } = c;
-    stepWorld(world, TICK);
+    stepWorld(world, TICK, c, this.body);
     const outcome = stepCharacter(c, this.controls, world, this.body, this.moves);
     if (c.health < health) this.hurt = { before: health, tick: this.ticks };
     if (outcome === 'dead') {
@@ -195,7 +198,8 @@ export class PlaySession {
   frame(): PlayFrame {
     const { width, height } = this.setup.screen;
     const c = this.character;
-    const mix = (a: number, b: number) => a + (b - a) * Math.min(1, this.ahead);
+    const share = Math.min(1, this.ahead);
+    const mix = (a: number, b: number) => a + (b - a) * share;
     const hurtAge = this.hurt ? (this.ticks - this.hurt.tick) * TICK : Infinity;
     const age = this.death ? (this.ticks - this.death.tick) * TICK : Infinity;
     return {
@@ -203,6 +207,7 @@ export class PlaySession {
       y: mix(this.was.y, c.y),
       character: c,
       changed: this.setup.world.changed,
+      moved: (id) => shownAt(this.setup.world.travel, id, share),
       view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
       death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
       stamina: this.moves.stamina && (this.moves.canRun || this.uses.climb || this.setup.world.wet) ? { now: c.stamina, tired: c.tired, under: c.under && !this.moves.canBreathe, drowning: c.drowning / LAST_BREATH } : null,

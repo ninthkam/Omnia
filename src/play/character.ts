@@ -1,8 +1,9 @@
 import { canStand, catching, deepest, footing, touchesDeadly, walls, wedged, type Body, type Contact } from './body';
 import { climb, grab } from './climb';
-import { smash, tread, type Piece } from './pieces';
+import { smash, tread, type Piece, type Touched } from './pieces';
 import type { PlayWorld } from './playWorld';
 import { harmOf, jumpNumbers, type Moves } from './profile';
+import { settle, type Mover } from './travel';
 import { atSurface, burst, currentOn, headUnder, inDeep, leapSpeed, startBurst, swim } from './swim';
 
 /**
@@ -95,6 +96,11 @@ export interface Character {
   /** It let go by jumping: the grab button does nothing more until it is pressed again. */
   letGo: boolean;
 
+  /** The mover it stands on. Its speed is then measured from there. */
+  ride: Mover | null;
+  /** Time left of the way a launch pad throws it, which it cannot steer. */
+  thrown: number;
+
   /** Whether it is deep enough in water to swim, and whether its head is under. */
   wet: boolean;
   under: boolean;
@@ -115,6 +121,7 @@ export function characterAt(x: number, y: number, facing: 1 | -1 = 1): Character
     x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, upHeld: false, stride: 0, peak: y, health: 1, stamina: 1, tired: false,
     pose: null, wallSide: 0, wallTime: 0, lastWall: 0, kickSide: 0, kickY: 0, lock: 0, doubled: false, dashed: false, floating: false, dash: 0, dashDir: 1, dashFrom: 0, dashWait: 0, dashHeld: false,
     hold: 0, ledge: null, letGo: false,
+    ride: null, thrown: 0,
     wet: false, under: false, leaping: false, drowning: 0, burst: 0, burstX: 0, burstY: 0,
   };
 }
@@ -165,6 +172,12 @@ const BREAK_KEEP = 0.5;
 /** A fall may be this much short of the break height, as a place on a ledge is never exact. */
 const BREAK_SLACK = 0.05;
 
+/** Squeezed by more than this many tiles, it is crushed. */
+const CRUSH = 0.15;
+/** A launch pad throws at least this high, and at least this share of how far it throws. */
+const RISE = 1;
+const RISE_SHARE = 0.25;
+
 /** Once the bar is empty it tires until this share of it is back. */
 export const RESTED = 0.2;
 
@@ -192,6 +205,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   const move = Math.max(-1, Math.min(1, input.move));
   const runs = input.run && profile.canRun && !c.tired;
 
+  if (!carry(c, input, world, body, profile)) return 'dead';
   c.wet = inDeep(c, world, body);
   c.under = headUnder(c, world, body);
   if (c.leaping && (!c.wet || c.vy >= 0)) c.leaping = false;
@@ -203,6 +217,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     c.doubled = c.dashed = false;
     c.lastWall = c.kickSide = 0;
   }
+  if (!c.wet && c.hold === 0) launch(c, world, gravity);
   // A current carries along whoever cannot swim, and lifts them when it is strong enough.
   const current = c.wet ? currentOn(c, world, body) : null;
   const drift = wades && current ? current : null;
@@ -241,7 +256,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     c.dash = dashTicks;
     c.dashed = !c.grounded;
     c.rising = c.floating = false;
-    c.lock = 0;
+    c.lock = c.thrown = 0;
     c.hold = 0;
   }
 
@@ -282,6 +297,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   if (c.dash > 0) setSpeed(c, c.dashDir * dashSpeed);
   else if (c.grounded) walk(c, target, profile);
   else if (c.lock > 0) c.lock = Math.max(0, c.lock - TICK);
+  else if (c.thrown > 0) c.thrown = Math.max(0, c.thrown - TICK);
   else {
     const over = !wades && target !== 0 && Math.sign(target) === Math.sign(c.vx) && Math.abs(c.vx) > Math.abs(target);
     if (!over) c.vx = toward(c.vx, target, (target === 0 ? AIR_DRAG : AIR_ACCELERATION) * TICK);
@@ -313,6 +329,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     }
     c.floating = true;
   }
+  if (!c.grounded) dismount(c);
   if (c.vy >= 0 || c.grounded) c.rising = false;
 
   // Down a wall, or on the air, it falls no faster than so much.
@@ -335,7 +352,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     else pull = Math.min(pull, (sink - c.vy) / TICK);
   }
 
-  const top = Math.max(MAX_SPEED, Math.hypot(profile.runSpeed, jumpSpeed, profile.canDoubleJump ? secondSpeed : 0) * 1.25, Math.hypot(profile.runSpeed, bumpSpeed(profile)), profile.canSwimDash ? Math.sqrt(2 * gravity * (profile.leapHeight + body.height)) : 0, c.dash > 0 ? dashSpeed : 0);
+  const top = Math.max(MAX_SPEED, Math.hypot(profile.runSpeed, jumpSpeed, profile.canDoubleJump ? secondSpeed : 0) * 1.25, Math.hypot(profile.runSpeed, bumpSpeed(profile)), profile.canSwimDash ? Math.sqrt(2 * gravity * (profile.leapHeight + body.height)) : 0, c.dash > 0 ? dashSpeed : 0, c.thrown > 0 ? Math.hypot(c.vx, c.vy) : 0);
   const speed = Math.hypot(c.vx, c.vy) + pull * TICK;
   const n = Math.max(1, Math.ceil((speed * TICK) / (body.radius * STRIDE)));
   for (let i = 0; i < n; i++) {
@@ -344,6 +361,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     if (c.health <= 1e-9 || touchesDeadly(world, body, c.x, c.y)) return 'dead';
   }
 
+  if (!c.grounded) dismount(c);
   // A bumper may have ended it on the way.
   if (c.dash > 0) {
     const blocked = along(c) * c.dashDir < dashSpeed * DASH_STOP;
@@ -417,6 +435,92 @@ function leave(c: Character, vy: number): void {
   c.floating = false;
   c.coyote = 0;
   c.buffer = 0;
+  c.thrown = 0;
+}
+
+/** How fast something it stands on goes. */
+const speedOn = (m: Mover | null) => (m ? { x: m.dx / TICK, y: m.dy / TICK } : { x: 0, y: 0 });
+
+/** Now stands on this. Its speed over the level stays the same. */
+function mount(c: Character, on: Touched | null): void {
+  const next = on?.kind === 'mover' ? on : null;
+  if (next === c.ride) return;
+  c.vx += speedOn(c.ride).x - speedOn(next).x;
+  c.ride = next;
+}
+
+/** Leaves what it stood on, and takes its speed along. One that goes down does not make a jump lower. */
+function dismount(c: Character): void {
+  if (!c.ride) return;
+  const v = speedOn(c.ride);
+  c.vx += v.x;
+  c.vy += Math.min(0, v.y);
+  c.ride = null;
+}
+
+/** What movers did to it in this tick: they carry whoever stands on them, lift, and push aside. Returns false if it was crushed. */
+function carry(c: Character, input: Controls, world: PlayWorld, body: Body, p: Moves): boolean {
+  if (!c.grounded) c.ride = null;
+  const near = world.travel.nearMovers;
+  if (near.length === 0) return true;
+  if (c.ride) {
+    c.x += c.ride.dx;
+    c.y += c.ride.dy;
+  } else if (c.hold === 0 && !input.down) {
+    // A thin platform on its way up takes along whoever it passes, unless they rise faster.
+    for (const m of near) {
+      if (!m.ledge || m.dy >= 0 || c.y <= m.y || c.y > m.y - m.dy + SKIN * 2 || !(c.grounded || c.vy >= m.dy / TICK) || !catching(world, body, c.x, m.y, m.y)) continue;
+      c.y = m.y;
+      if (!c.grounded) land(c, 0, -1, p, world, m);
+      break;
+    }
+  }
+  // Fast blocks come in smaller steps, so they never skip past a small body.
+  const far = near.reduce((most, m) => (m.ledge ? most : Math.max(most, Math.hypot(m.dx, m.dy))), 0);
+  const steps = c.ride ? 1 : Math.max(1, Math.ceil(far / (body.radius * STRIDE)));
+  for (let i = steps - 1; i >= 0; i--) {
+    if (steps > 1) for (const m of near) if (!m.ledge) settle(m, i / steps);
+    pushOut(c, world, body);
+  }
+  return deepest(world, body, c.x, c.y, CRUSH) === null;
+}
+
+/** Out of whatever has moved into it. */
+function pushOut(c: Character, world: PlayWorld, body: Body): void {
+  for (let i = 0; i < 14; i++) {
+    const hit = deepest(world, body, c.x, c.y, SLACK);
+    if (!hit) break;
+    if (c.grounded && canStand(hit.ny)) c.y -= hit.depth / -hit.ny;
+    else [c.x, c.y] = [c.x + hit.nx * hit.depth, c.y + hit.ny * hit.depth];
+  }
+}
+
+/** Steps on a launch pad: thrown so that its feet get to the tip of the arrow, at the top of its flight if that is high enough. */
+function launch(c: Character, world: PlayWorld, gravity: number): void {
+  if (!c.grounded && c.vy < 0) return;
+  const pad = world.travel.pads.find((q) => c.x >= q.x0 && c.x <= q.x1 && c.y <= q.foot + SKIN * 4 && c.y + Math.max(0, c.vy) * TICK >= q.top);
+  if (!pad) return;
+  const across = pad.tip.x - c.x;
+  const up = c.y - pad.tip.y;
+  const high = Math.max(up, RISE, Math.abs(across) * RISE_SHARE);
+  const time = Math.sqrt((2 * high) / gravity) + Math.sqrt((2 * (high - up)) / gravity);
+  c.ride = null;
+  leave(c, -Math.sqrt(2 * gravity * high));
+  c.vx = across / time;
+  if (Math.abs(c.vx) > 0.1) c.facing = c.vx > 0 ? 1 : -1;
+  freshen(c);
+  c.lock = 0;
+  c.thrown = time;
+}
+
+/** Thrown into the air by something: it gives back what landing does, and the fall starts here. It goes as high however briefly jump is pressed. */
+function freshen(c: Character): void {
+  c.rising = c.doubled = c.dashed = false;
+  c.lastWall = c.kickSide = 0;
+  c.wallTime = 0;
+  if (c.dash > 0) c.dashWait = DASH_WAIT;
+  c.dash = c.burst = 0;
+  c.peak = c.y;
 }
 
 const OPEN = { left: false, right: false };
@@ -475,7 +579,7 @@ function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Bod
     const hit = deepest(world, body, c.x, c.y, SLACK);
     if (!hit) break;
     if (charges(c, hit)) {
-      smash(world, hit.piece!);
+      smash(world, hit.piece);
       continue;
     }
     if (hit.piece?.kind === 'bumper' && c.vx * hit.nx + c.vy * hit.ny < -1e-6) bump = { nx: hit.nx, ny: hit.ny };
@@ -514,6 +618,7 @@ function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Bod
   const v = stopped ? 0 : along;
   c.vx = v * -c.ny;
   c.vy = v * c.nx;
+  mount(c, ground.piece);
   c.stride += Math.abs(c.x - x0);
 }
 
@@ -545,7 +650,7 @@ function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, 
       c.y = ledge.y;
       if (clear(world, body, c)) {
         if (!breaks(c, ledge.piece, 0, -1, p)) return land(c, 0, -1, p, world, ledge.piece);
-        fallThrough(c, world, ledge.piece!);
+        fallThrough(c, world, ledge.piece);
       }
       c.y = y;
     }
@@ -555,12 +660,12 @@ function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, 
     const hit = deepest(world, body, c.x, c.y, SLACK);
     if (!hit) break;
     if (charges(c, hit)) {
-      smash(world, hit.piece!);
+      smash(world, hit.piece);
       continue;
     }
     const into = c.vx * hit.nx + c.vy * hit.ny;
     if (into < 0 && canStand(hit.ny) && breaks(c, hit.piece, hit.nx, hit.ny, p)) {
-      fallThrough(c, world, hit.piece!);
+      fallThrough(c, world, hit.piece);
       continue;
     }
     c.x += hit.nx * hit.depth;
@@ -585,6 +690,7 @@ function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, 
 function stop(c: Character, hit: Contact, into: number): void {
   c.vx -= into * hit.nx;
   c.vy -= into * hit.ny;
+  c.thrown = 0;
 }
 
 /** How hard a landing is, as the height of a straight fall. It is softer on ground that runs along with it: a runner glides on to a slope. */
@@ -594,7 +700,7 @@ function impact(c: Character, nx: number, ny: number): number {
 }
 
 /** Whether landing on a piece breaks it. */
-const breaks = (c: Character, piece: Piece | null, nx: number, ny: number, p: Moves) => piece?.kind === 'breakable' && impact(c, nx, ny) >= p.breakHeight - BREAK_SLACK;
+const breaks = (c: Character, piece: Touched | null, nx: number, ny: number, p: Moves): piece is Piece => piece?.kind === 'breakable' && impact(c, nx, ny) >= p.breakHeight - BREAK_SLACK;
 
 /** Falls on through ground it breaks. That takes the force out of the fall, so it does no harm and the next one starts here. */
 function fallThrough(c: Character, world: PlayWorld, piece: Piece): void {
@@ -604,7 +710,7 @@ function fallThrough(c: Character, world: PlayWorld, piece: Piece): void {
 }
 
 /** Whether it dashes into something it can break. */
-export function charges(c: Character, hit: Contact): boolean {
+export function charges(c: Character, hit: Contact): hit is Contact & { piece: Piece } {
   if (hit.piece?.kind !== 'breakable') return false;
   if (c.dash > 0) return !canStand(hit.ny) && hit.nx * c.dashDir < -CHARGE;
   return c.burst > 0 && hit.nx * c.burstX + hit.ny * c.burstY < -CHARGE;
@@ -623,17 +729,11 @@ export function bounce(c: Character, nx: number, ny: number, p: Moves): void {
   const more = bumpSpeed(p) - (c.vx * nx + c.vy * ny);
   leave(c, c.vy + more * ny);
   c.vx += more * nx;
-  // It goes this high however briefly jump is pressed.
-  c.rising = c.doubled = c.dashed = false;
-  c.lastWall = c.kickSide = 0;
-  c.wallTime = 0;
+  freshen(c);
   c.lock = Math.abs(nx) > 0.5 ? KICK_LOCK : 0;
-  if (c.dash > 0) c.dashWait = DASH_WAIT;
-  c.dash = c.burst = 0;
-  c.peak = c.y;
 }
 
-function land(c: Character, nx: number, ny: number, p: Moves, world: PlayWorld, piece: Piece | null): void {
+function land(c: Character, nx: number, ny: number, p: Moves, world: PlayWorld, piece: Touched | null): void {
   c.health = Math.max(0, c.health - harmOf(impact(c, nx, ny), p.fall));
   tread(world, piece, p.weight);
   const [tx, ty] = [-ny, nx];
@@ -643,6 +743,8 @@ function land(c: Character, nx: number, ny: number, p: Moves, world: PlayWorld, 
   c.vy = v * ty;
   c.grounded = true;
   c.rising = false;
+  c.thrown = 0;
+  mount(c, piece);
 }
 
 /** Whether the body is where it may be. A little depth is allowed, as pushing out of one surface can press into another. */

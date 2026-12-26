@@ -198,6 +198,8 @@ export interface MoverElement extends LevelElement {
   path: Vec[];
   /** Goes round from the last stop to the first; without it, back and forth. */
   loop?: boolean;
+  /** Tiles a second; without it, the usual speed (see `speedOf`). */
+  speed?: number;
 }
 
 /** A ball, and the route its middle rolls along, one way. */
@@ -205,6 +207,8 @@ export interface RollerElement extends LevelElement {
   type: 'roller';
   size: number;
   path: Vec[];
+  /** As for a mover. */
+  speed?: number;
 }
 
 /** A thin door in a floor that swings down from its hinge. `x`, `y` is its left end, at floor level. */

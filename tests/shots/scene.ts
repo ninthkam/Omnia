@@ -32,8 +32,8 @@ export interface SceneRoom {
     items?: [kind: string, x: number, y: number, label?: string, requirement?: string][];
     /** Movers and balls by the middles of their stops, a trap door by its left end, a launch pad by its foot and how far its arrow goes from there. */
     moving?: (
-      | { mover: [number, number][]; size?: [number, number]; loop?: boolean }
-      | { roller: [number, number][]; size?: number }
+      | { mover: [number, number][]; size?: [number, number]; loop?: boolean; speed?: number }
+      | { roller: [number, number][]; size?: number; speed?: number }
       | { trapDoor: [number, number, number]; hinge?: 'left' | 'right' }
       | { launchPad: [number, number]; aim: [number, number]; width?: number }
     )[];
@@ -155,8 +155,8 @@ export async function load(
         })),
         ...(r.terrain.moving ?? []).map((m) => {
           const path = (stops: [number, number][]) => stops.map(([x, y]) => ({ x: x * t, y: y * t }));
-          if ('mover' in m) return { id: id(), type: 'mover', width: (m.size?.[0] ?? 3) * t, height: (m.size?.[1] ?? 0) * t, path: path(m.mover), ...(m.loop && { loop: true }) };
-          if ('roller' in m) return { id: id(), type: 'roller', size: (m.size ?? 2) * t, path: path(m.roller) };
+          if ('mover' in m) return { id: id(), type: 'mover', width: (m.size?.[0] ?? 3) * t, height: (m.size?.[1] ?? 0) * t, path: path(m.mover), ...(m.loop && { loop: true }), ...(m.speed && { speed: m.speed }) };
+          if ('roller' in m) return { id: id(), type: 'roller', size: (m.size ?? 2) * t, path: path(m.roller), ...(m.speed && { speed: m.speed }) };
           if ('trapDoor' in m) return { id: id(), type: 'trapDoor', x: m.trapDoor[0] * t, y: m.trapDoor[1] * t, width: m.trapDoor[2] * t, hinge: m.hinge ?? 'left' };
           const w = m.width ?? 2;
           return { id: id(), type: 'launchPad', x: (m.launchPad[0] - w / 2) * t, y: m.launchPad[1] * t, width: w * t, aim: { x: m.aim[0] * t, y: m.aim[1] * t } };

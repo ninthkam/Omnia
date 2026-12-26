@@ -156,6 +156,8 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       return { weight, breakHeight, ...c };
     }),
   }),
+  /** 21 -> 22 (v3 step 5b): movers and rolling objects can say how fast they go. Those that do not go at the usual speed. */
+  21: (data) => data,
 };
 
 /**

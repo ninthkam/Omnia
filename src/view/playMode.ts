@@ -306,6 +306,7 @@ export class PlayMode {
         contents: now.contents,
         terrain: now.terrain,
         ...(frame.changed.size > 0 && { changed: new Map([...frame.changed].map((p) => [p.id, p])) }),
+        moved: frame.moved,
         player: playerHeight(settings),
         screen: cameraSize(settings),
         neighbours: [],

@@ -73,3 +73,5 @@ old build before changing the layout, and a migration in
   on both profiles (on in the one in use, which cannot swim), and a strong current in the level's water.
 - `v21-weight.omnia.json`: schema version 21 (v3 step 5a): the v20 currents sample with a weight and a break height on both
   profiles (heavy, in the one in use).
+- `v22-speeds.omnia.json`: schema version 22 (v3 step 5b): the v21 weight sample with speeds on some of its movers and
+  rolling objects.

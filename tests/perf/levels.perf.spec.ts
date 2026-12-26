@@ -859,3 +859,44 @@ test('playing a level with 4,000 pieces, most of them breaking, crumbling or bou
   expect(changed).toBeGreaterThan(50);
   check(r);
 });
+
+test('playing a level with 4,000 pieces, half of them moving, is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const opened = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const t = 8;
+    const moving = (e: any, i: number) => {
+      const at = e.rects?.[0] ?? e.points?.[1] ?? e;
+      const path = [{ x: at.x + t, y: at.y + t }, { x: at.x + 9 * t, y: at.y + t }, { x: at.x + 9 * t, y: at.y - 5 * t }];
+      if (i % 8 === 1) return { id: e.id, type: 'roller', size: 2 * t, path };
+      if (i % 8 === 3) return { id: e.id, type: 'trapDoor', x: at.x, y: at.y, width: 3 * t, hinge: 'left' };
+      return { id: e.id, type: 'mover', width: 3 * t, height: i % 8 === 5 ? 2 * t : 0, path, loop: true };
+    };
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: r.level.elements.map((e: any, i: number) => (i % 2 ? moving(e, i) : e)) } } : r));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    const from = performance.now();
+    view.play.start();
+    const took = performance.now() - from;
+    view.play.session.place({ x: 200, y: 60 });
+    return took;
+  });
+  expect(opened).toBeLessThan(1000);
+  await startFrames(page);
+  let near = 0;
+  for (let i = 0; i < 6; i++) {
+    const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(way);
+    await page.keyboard.press('Space', { delay: 200 });
+    await page.waitForTimeout(300);
+    await page.keyboard.up(way);
+    near = Math.max(near, await page.evaluate(() => (window as any).__omnia.view.play.session.setup.world.travel.nearMovers.length));
+  }
+  const r = await stopFrames(page);
+  report(`4,000 pieces, half of them moving (opens in ${Math.round(opened)} ms)`, r);
+  expect(near).toBeGreaterThan(3);
+  check(r);
+});
