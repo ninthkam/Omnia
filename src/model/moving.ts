@@ -1,21 +1,26 @@
-import type { LaunchPadElement, LevelElement, MoverElement, MovingElement, Rect, RollerElement, TrapDoorElement, Vec } from './types';
+import type { DroneElement, LaunchPadElement, LevelElement, MoverElement, MovingElement, Rect, RollerElement, TrapDoorElement, Vec } from './types';
 
 /**
- * Plain helpers over the moving things in a level: movers and rolling objects
- * with their paths, trap doors and launch pads (no drawing). As in
+ * Plain helpers over the moving things in a level: movers, rolling objects and
+ * patrol drones with their paths, trap doors and launch pads (no drawing). As in
  * terrain.ts, one that is not well formed counts as unknown.
  */
 
-export type MovingKind = MovingElement['type'];
+/** What the Moving things tool draws. Patrol drones are drawn with the Obstacles tool. */
+export type MovingKind = Exclude<MovingElement['type'], 'drone'>;
+
+/** Things that travel along a path. */
+export type PathElement = MoverElement | RollerElement | DroneElement;
 
 /** In the order of the keys 1 to 4 while the Moving things tool is active. */
 export const MOVING_KINDS: readonly MovingKind[] = ['mover', 'roller', 'trapDoor', 'launchPad'];
 
-export const MOVING_LABELS: Record<MovingKind, string> = {
+export const MOVING_LABELS: Record<MovingElement['type'], string> = {
   mover: 'Mover',
   roller: 'Rolling object',
   trapDoor: 'Trap door',
   launchPad: 'Launch pad',
+  drone: 'Patrol drone',
 };
 
 /** A launch pad is this tall, as a share of its width. */
@@ -35,6 +40,11 @@ export function isRoller(e: LevelElement): e is RollerElement {
   return e.type === 'roller' && isPath(r.path) && num(r.size);
 }
 
+export function isDrone(e: LevelElement): e is DroneElement {
+  const d = e as DroneElement;
+  return e.type === 'drone' && isPath(d.path) && num(d.size);
+}
+
 export function isTrapDoor(e: LevelElement): e is TrapDoorElement {
   return e.type === 'trapDoor' && isVec(e) && num((e as TrapDoorElement).width);
 }
@@ -45,12 +55,11 @@ export function isLaunchPad(e: LevelElement): e is LaunchPadElement {
 }
 
 export function isMoving(e: LevelElement): e is MovingElement {
-  return isMover(e) || isRoller(e) || isTrapDoor(e) || isLaunchPad(e);
+  return isMover(e) || isRoller(e) || isTrapDoor(e) || isLaunchPad(e) || isDrone(e);
 }
 
-/** Things that travel along a path. */
-export function hasPath(e: LevelElement): e is MoverElement | RollerElement {
-  return isMover(e) || isRoller(e);
+export function hasPath(e: LevelElement): e is PathElement {
+  return isMover(e) || isRoller(e) || isDrone(e);
 }
 
 /** A mover with no height of its own is a thin platform. */
@@ -59,16 +68,16 @@ export function isThin(e: MovingElement): boolean {
 }
 
 /** Whether a path has a leg from its last stop back to the first. With two stops that is the same as going back and forth. */
-export function isLoop(e: MoverElement | RollerElement): boolean {
-  return e.type === 'mover' && e.loop === true && e.path.length > 2;
+export function isLoop(e: PathElement): boolean {
+  return e.type !== 'roller' && e.loop === true && e.path.length > 2;
 }
 
 /** How fast things travel, in tiles a second. One that does not say goes at the usual speed of its kind. */
-export const TRAVEL_SPEED = { mover: 4, roller: 8, min: 0.5, max: 30, step: 0.5 };
+export const TRAVEL_SPEED = { mover: 4, roller: 8, drone: 5, min: 0.5, max: 30, step: 0.5 };
 
 const inRange = (v: number) => Math.max(TRAVEL_SPEED.min, Math.min(TRAVEL_SPEED.max, v));
 
-export function speedOf(e: MoverElement | RollerElement): number {
+export function speedOf(e: PathElement): number {
   return typeof e.speed === 'number' && Number.isFinite(e.speed) ? inRange(e.speed) : TRAVEL_SPEED[e.type];
 }
 
@@ -80,7 +89,7 @@ export function withSpeed<T extends MovingElement>(e: T, speed: number): T {
 
 /** The box of the thing itself when it is centred on `at` (by default, where it starts). */
 export function bodyBox(e: MovingElement, at?: Vec): Rect {
-  if (e.type === 'mover' || e.type === 'roller') {
+  if (e.type === 'mover' || e.type === 'roller' || e.type === 'drone') {
     const [w, h] = e.type === 'mover' ? [e.width, e.height] : [e.size, e.size];
     const c = at ?? e.path[0]!;
     return { x: c.x - w / 2, y: c.y - h / 2, width: w, height: h };
@@ -126,7 +135,7 @@ export function resizeMoving<T extends MovingElement>(e: T, r: Rect): T {
   return { ...e, x: r.x, width: r.width };
 }
 
-/** The other way round: a trap door hinged at its other end, a launch pad aimed to the other side. Movers and rolling objects run their path from the end. */
+/** The other way round: a trap door hinged at its other end, a launch pad aimed to the other side. Things with a path run it from the end. */
 export function flipMoving<T extends MovingElement>(e: T): T {
   if (e.type === 'trapDoor') return { ...e, hinge: e.hinge === 'right' ? 'left' : 'right' };
   if (e.type === 'launchPad') return e.aim.x === 0 ? e : { ...e, aim: { ...e.aim, x: -e.aim.x } };
@@ -134,7 +143,7 @@ export function flipMoving<T extends MovingElement>(e: T): T {
 }
 
 /** The legs of a path, with the one back to the start for a loop. */
-export function legsOf(e: MoverElement | RollerElement): [Vec, Vec][] {
+export function legsOf(e: PathElement): [Vec, Vec][] {
   const legs = e.path.slice(1).map((p, i): [Vec, Vec] => [e.path[i]!, p]);
   if (isLoop(e)) legs.push([e.path.at(-1)!, e.path[0]!]);
   return legs;

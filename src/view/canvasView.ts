@@ -30,6 +30,7 @@ import { boxOf, drawsFree, snapCorner, tileAt, toWorldRect } from '../tools/leve
 import { EitherTool } from '../tools/level/eitherTool';
 import { ArcTool, CalloutTool, RouteTool } from '../tools/level/markupTools';
 import { MovingTool } from '../tools/level/movingTool';
+import { ObstacleTool } from '../tools/level/obstacleTool';
 import { CameraTool } from '../tools/level/cameraTool';
 import { LogicTool } from '../tools/level/logicTool';
 import { FigureTool, ItemTool } from '../tools/level/placeTools';
@@ -101,6 +102,7 @@ export class CanvasView implements ToolHost, PlayHost {
     item: new ItemTool(),
     figure: new FigureTool(),
     moving: new MovingTool(),
+    obstacle: new ObstacleTool(),
     arc: new ArcTool(),
     route: new RouteTool(),
     callout: new CalloutTool(),

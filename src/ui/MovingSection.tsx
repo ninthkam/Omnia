@@ -3,7 +3,7 @@ import { updateMoving } from '../commands/levels';
 import type { Editor } from '../editor/editor';
 import { deletePoints } from '../editor/levelActions';
 import { tileSize } from '../model/levels';
-import { bodyBox, hasPath, isLaunchPad, isMover, isMoving, isRoller, isTrapDoor, MOVING_KINDS, MOVING_LABELS, resizeMoving, speedOf, TRAVEL_SPEED, withSpeed } from '../model/moving';
+import { bodyBox, hasPath, isDrone, isLaunchPad, isMover, isMoving, isRoller, isTrapDoor, MOVING_KINDS, MOVING_LABELS, resizeMoving, speedOf, TRAVEL_SPEED, withSpeed } from '../model/moving';
 import { withoutPoints } from '../model/points';
 import type { LevelElement, MovingElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
@@ -77,6 +77,8 @@ export function MovingSection(props: { editor: Editor; roomId: string; selected:
   /** What all of a list share, or null. */
   const shared = <E, T>(list: readonly E[], of: (e: E) => T): T | null => (list.length > 0 && list.every((e) => of(e) === of(list[0]!)) ? of(list[0]!) : null);
   const movers = things.filter(isMover);
+  const drones = things.filter(isDrone);
+  const loopers = [...movers, ...drones];
   const doors = things.filter(isTrapDoor);
   const travellers = things.filter(hasPath);
   const blocks = movers.filter((e) => e.height > 0);
@@ -99,14 +101,14 @@ export function MovingSection(props: { editor: Editor; roomId: string; selected:
             />
           </Row>
         )}
-        <Row label={kind === 'roller' ? 'Size' : 'Width'}>
+        <Row label={kind === 'roller' || kind === 'drone' ? 'Size' : 'Width'}>
           <NumberField
             testId="moving-width"
             value={width === null ? null : round2(width / tile)}
             min={0.25}
             max={256}
             suffix="tiles"
-            onCommit={(v) => v && change('Resize', (e) => (bodyBox(e).width === v * tile ? e : resizeMoving(e, isRoller(e) ? centred(e, v * tile) : { ...bodyBox(e), width: v * tile })))}
+            onCommit={(v) => v && change('Resize', (e) => (bodyBox(e).width === v * tile ? e : resizeMoving(e, isRoller(e) || isDrone(e) ? centred(e, v * tile) : { ...bodyBox(e), width: v * tile })))}
           />
         </Row>
         {blocks.length > 0 && (
@@ -121,16 +123,16 @@ export function MovingSection(props: { editor: Editor; roomId: string; selected:
             />
           </Row>
         )}
-        {movers.length > 0 && (
+        {loopers.length > 0 && (
           <Row label="Goes">
             <Choice
               label="Goes"
               testId="mover-goes"
-              value={shared(movers, (e) => (e.loop === true ? 'loop' : 'back'))}
+              value={shared(loopers, (e) => (e.loop === true ? 'loop' : 'back'))}
               options={[['back', 'Back and forth'], ['loop', 'In a loop']] as const}
               onPick={(v) =>
                 change('Change path', (e) => {
-                  if (!isMover(e) || (e.loop === true) === (v === 'loop')) return e;
+                  if (!(isMover(e) || isDrone(e)) || (e.loop === true) === (v === 'loop')) return e;
                   const { loop: _, ...rest } = e;
                   return (v === 'loop' ? { ...rest, loop: true } : rest) as MovingElement;
                 })
@@ -143,7 +145,7 @@ export function MovingSection(props: { editor: Editor; roomId: string; selected:
             <NumberField testId="moving-speed" value={shared(travellers, speedOf)} min={TRAVEL_SPEED.min} max={TRAVEL_SPEED.max} step={TRAVEL_SPEED.step} suffix="tiles/s" onCommit={(v) => v !== null && change('Change speed', (e) => withSpeed(e, v))} />
           </Row>
         )}
-        {movers.some((e) => e.loop === true && e.path.length < 3) && <p class="hint">A loop needs three stops. Until then it goes back and forth.</p>}
+        {loopers.some((e) => e.loop === true && e.path.length < 3) && <p class="hint">A loop needs three stops. Until then it goes back and forth.</p>}
         {doors.length > 0 && (
           <Row label="Hinge">
             <Choice
@@ -175,7 +177,7 @@ export function MovingSection(props: { editor: Editor; roomId: string; selected:
   );
 }
 
-/** The box of a ball grown or shrunk about its middle, so its route stays put. */
+/** The box of a ball or drone grown or shrunk about its middle, so its route stays put. */
 function centred(e: MovingElement, size: number) {
   const b = bodyBox(e);
   return { x: b.x + (b.width - size) / 2, y: b.y + (b.height - size) / 2, width: size, height: size };

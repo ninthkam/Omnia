@@ -1,4 +1,4 @@
-import { aimPoint, bodyBox, hasPath, isLoop, isMoving, isThin, legsOf } from '../model/moving';
+import { aimPoint, bodyBox, hasPath, isDrone, isLoop, isMoving, isThin, legsOf } from '../model/moving';
 import type { LevelElement, MovingElement, Rect, Vec } from '../model/types';
 import { stateOf } from '../play/signals';
 import { worldToScreen } from '../view/camera';
@@ -28,27 +28,30 @@ interface Paths {
   bodies: Path2D;
   /** Lines on the things themselves. */
   marks: Path2D;
+  /** Solid, on top of the bodies. */
+  over: Path2D;
 }
 
-/** Draws the moving things among `visible`; those in `outside` take the warning colour. */
+/** Draws the moving things among `visible`; those in `outside` take the warning colour, and patrol drones that of danger. */
 export function drawMoving(ctx: CanvasRenderingContext2D, s: LevelScene, visible: readonly LevelElement[], outside: ReadonlySet<LevelElement>): void {
   const moving = visible.filter(isMoving);
   if (moving.length === 0) return;
   const { signals } = s;
-  const color = s.theme.level.moving;
-  if (signals) {
-    // What waits for a trigger is dim.
-    const waits = (e: LevelElement) => stateOf(signals, e.id) === 'waits';
-    drawSet(ctx, s, moving.filter(waits), mixColor(s.theme.canvas.background, color, 0.5));
-    drawSet(ctx, s, moving.filter((e) => !waits(e)), color);
-  } else drawSet(ctx, s, moving.filter((e) => !outside.has(e)), color);
+  for (const [own, color] of [[moving.filter((e) => !isDrone(e)), s.theme.level.moving], [moving.filter(isDrone), s.theme.level.surfaces.kill.color]] as const) {
+    if (signals) {
+      // What waits for a trigger is dim.
+      const waits = (e: LevelElement) => stateOf(signals, e.id) === 'waits';
+      drawSet(ctx, s, own.filter(waits), mixColor(s.theme.canvas.background, color, 0.5));
+      drawSet(ctx, s, own.filter((e) => !waits(e)), color);
+    } else drawSet(ctx, s, own.filter((e) => !outside.has(e)), color);
+  }
   drawSet(ctx, s, moving.filter((e) => outside.has(e)), s.theme.overlap.color);
   ctx.globalAlpha = 1;
 }
 
 function drawSet(ctx: CanvasRenderingContext2D, s: LevelScene, things: readonly MovingElement[], color: string): void {
   if (things.length === 0) return;
-  const p: Paths = { lines: newPath(ctx), arrows: newPath(ctx), ghosts: newPath(ctx), bars: newPath(ctx), bodies: newPath(ctx), marks: newPath(ctx) };
+  const p: Paths = { lines: newPath(ctx), arrows: newPath(ctx), ghosts: newPath(ctx), bars: newPath(ctx), bodies: newPath(ctx), marks: newPath(ctx), over: newPath(ctx) };
   const detailed = s.tile * s.camera.zoom >= DETAIL_FROM_PX;
   for (const e of things) {
     if (detailed) addTravel(p, s, e);
@@ -76,6 +79,8 @@ function drawSet(ctx: CanvasRenderingContext2D, s: LevelScene, things: readonly 
   ctx.stroke(p.bodies);
   ctx.lineWidth = 1.5;
   ctx.stroke(p.marks);
+  ctx.fillStyle = color;
+  ctx.fill(p.over);
 }
 
 const place = (s: LevelScene, v: Vec) => worldToScreen(s.camera, { x: v.x + s.origin.x, y: v.y + s.origin.y });
@@ -99,7 +104,7 @@ function addTravel(p: Paths, s: LevelScene, e: MovingElement): void {
     return;
   }
   if (hasPath(e)) {
-    const both = e.type === 'mover' && !isLoop(e);
+    const both = e.type !== 'roller' && !isLoop(e);
     for (const [a, b] of legsOf(e)) addLeg(p, place(s, a), place(s, b), size, both);
     for (const stop of e.path.slice(1)) addShape(p.ghosts, s, e, stop);
     return;
@@ -162,7 +167,19 @@ function addShape(p: Path2D, s: LevelScene, e: MovingElement, at?: Vec): void {
   if (e.type === 'roller') {
     p.moveTo(r.x + r.width, r.y + r.height / 2);
     p.arc(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, 0, Math.PI * 2);
-  } else p.rect(r.x, r.y, r.width, isThin(e) ? platformPx(s) : r.height);
+  } else if (e.type === 'drone') addHexagon(p, r);
+  else p.rect(r.x, r.y, r.width, isThin(e) ? platformPx(s) : r.height);
+}
+
+/** The body of a drone. */
+function addHexagon(p: Path2D, r: Rect): void {
+  const [cx, cy, half] = [r.x + r.width / 2, r.y + r.height / 2, r.width / 2];
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = [cx + Math.cos((i * Math.PI) / 3) * half, cy + Math.sin((i * Math.PI) / 3) * half];
+    if (i === 0) p.moveTo(x, y);
+    else p.lineTo(x, y);
+  }
+  p.closePath();
 }
 
 function addBody(p: Paths, s: LevelScene, e: MovingElement): void {
@@ -195,6 +212,11 @@ function addBody(p: Paths, s: LevelScene, e: MovingElement): void {
     p.marks.lineTo(cx + dx, cy + dy);
     p.marks.moveTo(cx + dy, cy - dx);
     p.marks.lineTo(cx - dy, cy + dx);
+  } else if (e.type === 'drone') {
+    // An eye.
+    const [cx, cy, k] = [r.x + r.width / 2, r.y + r.height / 2, r.width * 0.17];
+    p.over.moveTo(cx + k, cy);
+    p.over.arc(cx, cy, k, 0, Math.PI * 2);
   }
 }
 
@@ -215,7 +237,7 @@ function addSwung(p: Path2D, r: Rect, thick: number, right: boolean, open: numbe
 export function addMapOutline(p: Path2D, e: MovingElement, at: (x: number, y: number) => Vec, zoom: number): void {
   const b = bodyBox(e);
   const c = at(b.x, b.y);
-  if (e.type === 'roller') {
+  if (e.type === 'roller' || e.type === 'drone') {
     const r = (b.width / 2) * zoom;
     p.moveTo(c.x + r * 2, c.y + r);
     p.arc(c.x + r, c.y + r, r, 0, Math.PI * 2);

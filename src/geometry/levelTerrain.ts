@@ -7,6 +7,7 @@ import { isTrigger } from '../model/logic';
 import { isTrace } from '../model/photos';
 import { isZone } from '../model/zones';
 import { hasPath, isMoving } from '../model/moving';
+import { isMine, isWind } from '../model/obstacles';
 import { allPoints, elementBounds, elementCentre, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
 import type { BlockElement, Level, LevelElement, Part, PlatformElement, Rect, Room, ShapeElement, Vec } from '../model/types';
 import { shapeRings } from './curves';
@@ -84,9 +85,9 @@ export function coveredBy(e: LevelElement, area: readonly Rect[], player = 0): b
   if (b) for (const r of area) if (b.x >= r.x - EPS && b.y >= r.y - EPS && b.x + b.width <= r.x + r.width + EPS && b.y + b.height <= r.y + r.height + EPS) return true;
   // A photo is only there to draw over.
   if (isTrace(e)) return true;
-  // A camera zone is often larger than its room.
-  if (isZone(e)) return area.some((r) => shareArea(r, e));
-  if (isItem(e) || isFigure(e) || isMoving(e) || isTrigger(e)) {
+  // A camera zone is often larger than its room, and wind may blow past the corners of one that is not a box.
+  if (isZone(e) || isWind(e)) return area.some((r) => shareArea(r, e));
+  if (isItem(e) || isFigure(e) || isMoving(e) || isTrigger(e) || isMine(e)) {
     const middles = hasPath(e) ? e.path : [elementCentre(e, player)!];
     return middles.every((c) => area.some((r) => c.x >= r.x - EPS && c.x <= r.x + r.width + EPS && c.y >= r.y - EPS && c.y <= r.y + r.height + EPS));
   }

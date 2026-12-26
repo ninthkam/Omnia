@@ -2,7 +2,7 @@ import { createCharacter, FIRST_CHARACTER } from '../../src/model/characters';
 import { DEFAULT_SCALE } from '../../src/model/project';
 import { CURRENT_SCHEMA_VERSION } from '../../src/model/schema';
 
-/** What a file from schema 9 to 21 becomes when it is opened: nothing in it changes, but it gains the camera size, places for pictures and level presets, and a test character. */
+/** What a file from schema 9 to 22 becomes when it is opened: nothing in it changes, but it gains the camera size, places for pictures and level presets, and a test character. */
 export function upgraded(text: string): unknown {
   const data = JSON.parse(text);
   const start = createCharacter(FIRST_CHARACTER);

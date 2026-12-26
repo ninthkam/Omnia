@@ -45,6 +45,10 @@ export interface SceneRoom {
     callouts?: [x: number, y: number, tx: number, ty: number, text: string, idea?: boolean][];
     /** Player figures by their feet. */
     figures?: [number, number][];
+    /** Mines by their middle, patrol drones by the middles of their stops, and wind by its box. */
+    mines?: [x: number, y: number, toggle?: boolean][];
+    drones?: { path: [number, number][]; loop?: boolean; speed?: number }[];
+    wind?: [x: number, y: number, w: number, h: number, way: 'n' | 'e' | 's' | 'w', speed?: number][];
     /** Triggers by the top-left corner of their box; a size is only needed for an area. */
     triggers?: [kind: 'lever' | 'plate' | 'area', x: number, y: number, w?: number, h?: number][];
     /** Camera zones by their box. */
@@ -161,6 +165,9 @@ export async function load(
           const w = m.width ?? 2;
           return { id: id(), type: 'launchPad', x: (m.launchPad[0] - w / 2) * t, y: m.launchPad[1] * t, width: w * t, aim: { x: m.aim[0] * t, y: m.aim[1] * t } };
         }),
+        ...(r.terrain.mines ?? []).map(([x, y, toggle]) => ({ id: id(), type: 'mine', x: x * t, y: y * t, size: t, ...(toggle && { toggle }) })),
+        ...(r.terrain.drones ?? []).map((d) => ({ id: id(), type: 'drone', size: t, path: d.path.map(([x, y]) => ({ x: x * t, y: y * t })), ...(d.loop && { loop: true }), ...(d.speed && { speed: d.speed }) })),
+        ...(r.terrain.wind ?? []).map(([x, y, w, h, way, speed]) => ({ id: id(), type: 'wind', x: x * t, y: y * t, width: w * t, height: h * t, way, ...(speed && { speed }) })),
         ...(r.terrain.arcs ?? []).map((a) => {
           const [from, top, to] = a.map(([x, y]) => ({ x: x * t, y: y * t }));
           return { id: id(), type: 'arc', from, top, to };

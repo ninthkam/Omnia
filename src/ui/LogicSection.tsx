@@ -5,6 +5,7 @@ import type { Editor } from '../editor/editor';
 import { openingsOf } from '../geometry/openings';
 import { isTrigger, isWire, triggerKind, TRIGGER_KINDS, TRIGGER_LABELS } from '../model/logic';
 import { isMoving, MOVING_LABELS } from '../model/moving';
+import { isMine, isWind, OBSTACLE_LABELS } from '../model/obstacles';
 import { isItem } from '../model/terrain';
 import type { LevelElement, TriggerKind, WireElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
@@ -49,6 +50,7 @@ const SETS_OFF: Record<ItemRole, string> = {
   save: 'It works when the player saves here.',
   lock: 'It works when the player touches it with its key.',
   foe: 'It works when it is touched, which counts as beaten until there is combat.',
+  hazard: 'Touching it is deadly, so it never gets to set anything off.',
   other: 'It works when it is touched.',
 };
 
@@ -66,6 +68,7 @@ export function wireEnd(editor: Editor, roomId: string, id: string): End {
   if (e && isTrigger(e)) return { name: TRIGGER_LABELS[triggerKind(e)], effect: '', selectable: true };
   if (e && isItem(e)) return { name: e.label || iconKindLabel(e.kind), effect: 'appears', selectable: true };
   if (e && isMoving(e)) return { name: MOVING_LABELS[e.type], effect: e.type === 'trapDoor' ? 'opens' : e.type === 'launchPad' ? 'switches on' : 'starts moving', selectable: true };
+  if (e && (isMine(e) || isWind(e))) return { name: OBSTACLE_LABELS[e.type], effect: e.type === 'mine' ? 'becomes dangerous' : 'starts blowing', selectable: true };
   const o = openingsOf(roomId, editor.index.doorsOfRoom(roomId)).find((x) => x.door.id === id);
   if (o) return { name: o.toRoomId ? `Door to ${editor.index.room(o.toRoomId)?.name || 'unnamed room'}` : 'Exit door', effect: 'opens', selectable: false };
   // On a hidden layer, or in another room since the rooms were split.
@@ -103,7 +106,7 @@ export function LogicSection(props: { editor: Editor; roomId: string; selected: 
         <Section title={`Sets off (${out.length})`}>
           <WireList editor={editor} roomId={roomId} testId="sets-off" wires={out} other={(w) => w.to} />
           {isItem(single) && <p class="hint" data-testid="item-sets-off">{SETS_OFF[roleOf(single.kind)]}</p>}
-          <p class="hint">With the Logic tool (W), drag from here to something that moves, an item, or a door in the wall.</p>
+          <p class="hint">With the Logic tool (W), drag from here to something that moves, an obstacle, an item, or a door in the wall.</p>
         </Section>
       )}
 

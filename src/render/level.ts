@@ -6,6 +6,7 @@ import { inflateRect } from '../geometry/rect';
 import { roomOutline } from '../geometry/roomOutline';
 import type { GridSettings, LevelElement, Rect, Requirement, Room, Vec } from '../model/types';
 import { isItem } from '../model/terrain';
+import type { Hazards } from '../play/hazards';
 import type { Items } from '../play/items';
 import { stateOf, type Signals } from '../play/signals';
 import type { Shown } from '../play/travel';
@@ -25,6 +26,7 @@ import { drawZoneGhost, drawZones, drawZoneTags, drawZoneView } from './zones';
 import { drawAppearing, drawAreas, drawTriggerGhost, drawTriggers, drawWireDraft, drawWires, type TriggerGhost, type WireDraft } from './logic';
 import { drawBeats, drawCallouts, drawMarkupLines } from './markup';
 import { drawMoving } from './moving';
+import { drawMines, drawWind } from './obstacles';
 import { drawPhotos, type PhotoSource } from './photos';
 import { drawPieces } from './pieces';
 import { drawEraser, drawHoverTile, drawInk, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
@@ -84,6 +86,9 @@ export interface LevelScene {
   signals?: Signals;
   /** Its items while it is played, and the save point reached last. */
   items?: Items;
+  /** Which mines are armed, and how long it has been played (seconds), for the wind. */
+  hazards?: Hazards;
+  time?: number;
   savedAt?: string | null;
   /** Set for a picture of the level: nothing is flagged, `alone` leaves out everything outside the room, and the background can be left out. */
   picture?: { alone: boolean; background: boolean };
@@ -210,10 +215,12 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   drawPhotos(ctx, s, visible, inside, true);
   endGroup(ctx);
   beginGroup(ctx, 'zones', 'Areas and zones');
+  drawWind(ctx, s, visible, outside);
   drawAreas(ctx, s, visible, outside);
   drawZones(ctx, s, visible, outside);
   endGroup(ctx);
   beginGroup(ctx, 'moving', 'Moving things');
+  drawMines(ctx, s, visible, outside);
   drawMoving(ctx, s, visible, outside);
   drawTriggers(ctx, s, visible, outside);
   endGroup(ctx);

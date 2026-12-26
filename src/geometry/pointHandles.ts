@@ -1,7 +1,7 @@
-import { bodyBox, isLoop, legsOf } from '../model/moving';
+import { bodyBox, isLoop, legsOf, type PathElement } from '../model/moving';
 import { pointsOf, type PointedElement } from '../model/points';
 import { ringsOf } from '../model/terrain';
-import type { MoverElement, RollerElement, ShapePoint, Vec } from '../model/types';
+import type { ShapePoint, Vec } from '../model/types';
 import { edgeMiddles } from './curves';
 import { pointAlong } from './lines';
 import { HANDLE_SIZE } from './handles';
@@ -21,7 +21,7 @@ export function shownPoints(e: PointedElement): readonly ShapePoint[] {
   const points = pointsOf(e);
   // The ends of a route are sharp whatever they were.
   if (e.type === 'route') return points.map((p, i) => (i === 0 || i === points.length - 1 ? { x: p.x, y: p.y } : p));
-  return (e.type === 'mover' || e.type === 'roller') && points.length === 1 ? [] : points;
+  return (e.type === 'mover' || e.type === 'roller' || e.type === 'drone') && points.length === 1 ? [] : points;
 }
 
 /** Where the dots go: the middle of each edge that has room at this zoom. `index` is the point the edge starts from. */
@@ -44,7 +44,7 @@ export function edgeDots(e: PointedElement, zoom: number): (Vec & { index: numbe
   });
 }
 
-function pathDots(e: MoverElement | RollerElement, zoom: number): (Vec & { index: number })[] {
+function pathDots(e: PathElement, zoom: number): (Vec & { index: number })[] {
   const dots = legsOf(e).flatMap(([a, b], index) => (Math.hypot(b.x - a.x, b.y - a.y) * zoom < MIN_EDGE_FOR_DOT ? [] : [{ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, index }]));
   if (isLoop(e)) return dots;
   // On in the direction it was going; to the right if it has not gone anywhere.

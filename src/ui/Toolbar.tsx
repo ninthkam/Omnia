@@ -29,6 +29,7 @@ const LEVEL_TOOLS = [
   { id: 'item', label: 'Item', glyph: TOOLS[3].glyph, action: 'tool.item' },
   { id: 'figure', label: 'Player figure', glyph: 'M12 9a3 3 0 100-6 3 3 0 000 6zM12 9v6M7 13l5-3 5 3M8 21l4-6 4 6', action: 'tool.figure' },
   { id: 'moving', label: 'Moving things', glyph: 'M3 7h8M6 13h12M6 13l3-3M6 13l3 3M18 13l-3-3M18 13l-3 3M13 19h8', action: 'tool.moving' },
+  { id: 'obstacle', label: 'Obstacles', glyph: 'M12 7.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9zM12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2', action: 'tool.obstacle' },
   { id: 'arc', label: 'Jump arc', glyph: 'M4 18C5 4 17 4 18.5 15M15 13l3.6 3.6L21 12', action: 'tool.arc' },
   { id: 'route', label: 'Route', glyph: 'M5 21a2 2 0 100-4 2 2 0 000 4zM7 19h8a4 4 0 000-8H9a4 4 0 010-8h9M15 0.5L18.5 3 15 6', action: 'tool.route' },
   { id: 'callout', label: 'Callout', glyph: 'M9 3h12v9H9zM9 12l-6 9M12 6.5h6M12 9h4', action: 'tool.callout' },

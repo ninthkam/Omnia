@@ -9,6 +9,7 @@ import { LogicToolBar } from './LogicSection';
 import { CameraToolBar } from './ZoneSection';
 import { MarkupToolBar } from './MarkupSection';
 import { MovingToolBar } from './MovingSection';
+import { ObstacleToolBar } from './ObstacleSection';
 import { LevelBar } from './LevelBar';
 import { CharacterPanel } from './CharacterPanel';
 import { PlayBar, PlayPaused } from './PlayBar';
@@ -117,6 +118,7 @@ export function App(props: {
             <GroundToolBar editor={props.editor} view={view} />
             <LevelItemToolBar editor={props.editor} view={view} />
             <MovingToolBar editor={props.editor} view={view} />
+            <ObstacleToolBar editor={props.editor} view={view} />
             <MarkupToolBar editor={props.editor} view={view} />
             <LogicToolBar editor={props.editor} view={view} />
             <CameraToolBar editor={props.editor} view={view} />

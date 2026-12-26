@@ -11,7 +11,7 @@ import type { Body } from './body';
  */
 
 /** What touching an item does. */
-export type ItemRole = 'pickup' | 'save' | 'lock' | 'foe' | 'other';
+export type ItemRole = 'pickup' | 'save' | 'lock' | 'foe' | 'hazard' | 'other';
 
 const ROLES: Partial<Record<IconKind, ItemRole>> = {
   upgrade: 'pickup',
@@ -25,6 +25,7 @@ const ROLES: Partial<Record<IconKind, ItemRole>> = {
   enemy: 'foe',
   miniBoss: 'foe',
   boss: 'foe',
+  hazard: 'hazard',
 };
 
 export const roleOf = (kind: IconKind): ItemRole => ROLES[kind] ?? 'other';
@@ -63,8 +64,8 @@ export interface Items {
 /** `tile` is the size of a tile in map units, and `keys` the ids of the world's keys. */
 export function itemsOf(elements: readonly LevelElement[], tile: number, keys: ReadonlySet<string>): Items {
   const starts = new Set(elements.filter(isWire).map((w) => w.from));
-  // Enemies, shops and the like do nothing yet by themselves.
-  const matters = (i: PlayItem) => (i.role !== 'foe' && i.role !== 'other') || i.gives !== null || starts.has(i.id);
+  // Enemies, shops and the like do nothing yet by themselves. A hazard kills (see hazards.ts), so nothing else comes of touching one.
+  const matters = (i: PlayItem) => i.role !== 'hazard' && (i.role !== 'foe' && i.role !== 'other' || i.gives !== null || starts.has(i.id));
   const list = elements.filter(isItem).map((e): PlayItem => {
     const [x, y, half] = [e.x / tile, e.y / tile, e.size / tile / 2];
     const role = roleOf(e.kind);

@@ -6,6 +6,7 @@ import { isOnMap, levelContents } from '../model/levelContents';
 import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
 import { isMoving, MOVING_KINDS } from '../model/moving';
+import { isWind, OBSTACLE_KINDS } from '../model/obstacles';
 import { copyElements, isTrigger, TRIGGER_KINDS, withTheirWires } from '../model/logic';
 import { withPictures } from '../commands/photos';
 import { isTrace } from '../model/photos';
@@ -65,6 +66,9 @@ export function runLevelAction(id: ActionId, editor: Editor, view: CanvasView | 
       if (view?.toolId === 'moving') {
         // 5 to 7 stand for nothing here.
         editor.movingKind = MOVING_KINDS[Number(id.slice(-1)) - 1] ?? editor.movingKind;
+        view.refreshGesture();
+      } else if (view?.toolId === 'obstacle') {
+        editor.obstacleKind = OBSTACLE_KINDS[Number(id.slice(-1)) - 1] ?? editor.obstacleKind;
         view.refreshGesture();
       } else if (view?.toolId === 'logic' || (!busy && !drawsGround && view?.toolId !== 'route' && onlyTriggers(editor))) {
         const kind = TRIGGER_KINDS[Number(id.slice(-1)) - 1];
@@ -186,6 +190,7 @@ const NEEDED: Record<PointedElement['type'], string> = {
   launchPad: 'A launch pad needs its arrow: press Esc, then Delete, for the whole pad',
   mover: 'A path needs the place it starts: press Esc, then Delete, for the whole thing',
   roller: 'A path needs the place it starts: press Esc, then Delete, for the whole thing',
+  drone: 'A path needs the place it starts: press Esc, then Delete, for the whole drone',
   route: 'A route needs both its ends: press Esc, then Delete, for the whole route',
   arc: 'A jump needs all its points: press Esc, then Delete, for the whole jump',
   callout: 'A callout needs both its ends: press Esc, then Delete, for the whole callout',
@@ -241,7 +246,7 @@ function flip(editor: Editor, view: CanvasView | null): void {
 
 /** Whether flipping does anything to it. */
 export function canFlip(e: LevelElement): boolean {
-  return isShape(e) || isMoving(e) || isArc(e) || isRoute(e);
+  return isShape(e) || isMoving(e) || isWind(e) || isArc(e) || isRoute(e);
 }
 
 export function flipSelected(editor: Editor): void {

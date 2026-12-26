@@ -1,3 +1,4 @@
+import { isDeadly, meets } from './hazards';
 import type { Touched } from './pieces';
 import type { Edge, Ledge, PlayWorld } from './playWorld';
 
@@ -226,15 +227,12 @@ export function holdAt(world: PlayWorld, body: Body, x: number, y: number, side:
 /** A near miss is not a hit: the body is this much smaller for kill floors (a share of its radius). */
 const MERCY = 0.2;
 
-/** Whether the body touches a kill floor, or a rolling object. */
+/** Whether the body touches a kill floor, a rolling object, a drone or a mine. */
 export function touchesDeadly(world: PlayWorld, body: Body, x: number, y: number): boolean {
   const give = body.radius * MERCY;
   const r = body.radius - give;
-  for (const ball of world.travel.nearRollers) {
-    // From its middle to the nearest place on the line the body is round.
-    const near = Math.max(y - body.height + body.radius, Math.min(y - body.radius, ball.y));
-    if (Math.hypot(ball.x - x, ball.y - near) < ball.radius + r) return true;
-  }
+  for (const ball of world.travel.nearRollers) if ((ball.on || ball.kind === 'roller') && meets(ball, body, x, y, r)) return true;
+  for (const mine of world.hazards.near) if (isDeadly(mine) && meets(mine, body, x, y, r)) return true;
   if (world.deadly.edges.length === 0) return false;
   for (const e of world.deadly.near(x - r, y - body.height + give, x + r, y - give)) if (touch(e, x, y - body.height + body.radius, y - body.radius, r)) return true;
   return false;

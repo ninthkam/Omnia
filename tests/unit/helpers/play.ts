@@ -5,7 +5,7 @@ import { buildWorld, type PlayWorld } from '../../../src/play/playWorld';
 import { movesOf, type Kit, type Moves } from '../../../src/play/profile';
 import { createProject } from '../../../src/model/project';
 import { createRoom } from '../../../src/model/rooms';
-import type { BlockElement, LaunchPadElement, LevelElement, MoverElement, PlatformElement, RollerElement, ShapeElement, SurfaceKind, TrapDoorElement, TriggerElement, TriggerKind, WireElement } from '../../../src/model/types';
+import type { BlockElement, DroneElement, LaunchPadElement, LevelElement, MineElement, MoverElement, PlatformElement, RollerElement, ShapeElement, Side, SurfaceKind, TrapDoorElement, TriggerElement, TriggerKind, WindElement, WireElement } from '../../../src/model/types';
 
 /** Levels and runs for testing play mode, in tiles. */
 
@@ -30,6 +30,11 @@ export const mover = (width: number, height: number, stops: readonly At[], more:
 export const roller = (size: number, stops: readonly At[], speed?: number): RollerElement => ({ id: id(), type: 'roller', size: size * TILE, path: pathOf(stops), ...(speed && { speed }) });
 export const trapDoor = (x: number, y: number, width: number): TrapDoorElement => ({ id: id(), type: 'trapDoor', x: x * TILE, y: y * TILE, width: width * TILE, hinge: 'left' });
 export const launchPad = (x: number, y: number, width: number, aimX: number, aimY: number): LaunchPadElement => ({ id: id(), type: 'launchPad', x: x * TILE, y: y * TILE, width: width * TILE, aim: { x: aimX * TILE, y: aimY * TILE } });
+
+/** A mine by its middle, a patrol drone by the middles of its stops, and wind by its box. */
+export const mine = (x: number, y: number, size = 1, toggle = false): MineElement => ({ id: id(), type: 'mine', x: x * TILE, y: y * TILE, size: size * TILE, ...(toggle && { toggle }) });
+export const drone = (stops: readonly At[], more: Pick<DroneElement, 'speed' | 'loop'> = {}, size = 1): DroneElement => ({ id: id(), type: 'drone', size: size * TILE, path: pathOf(stops), ...more });
+export const wind = (x: number, y: number, width: number, height: number, way: Side, speed?: number): WindElement => ({ id: id(), type: 'wind', x: x * TILE, y: y * TILE, width: width * TILE, height: height * TILE, way, ...(speed && { speed }) });
 
 /** By the top-left corner of its box. */
 export const trigger = (kind: TriggerKind, x: number, y: number, width = kind === 'plate' ? 2 : 1, height = kind === 'plate' ? 0.25 : 1): TriggerElement => ({ id: id(), type: 'trigger', kind, x: x * TILE, y: y * TILE, width: width * TILE, height: height * TILE });

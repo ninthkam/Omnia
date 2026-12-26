@@ -15,9 +15,10 @@ import { isShape } from '../model/terrain';
 import { levelContents } from '../model/levelContents';
 import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import type { MovingKind } from '../model/moving';
+import type { ObstacleKind } from '../model/obstacles';
 import { isPointed, pointsOf, type PointedElement } from '../model/points';
 import type { GroundKind } from '../model/surfaces';
-import type { Beat, Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, RouteElement, RouteKind, ShapeElement, Sheet, TriggerKind, ZoneKind } from '../model/types';
+import type { Beat, Door, DoorType, IconKind, LevelElement, NoteKind, Project, Rect, Room, RouteElement, RouteKind, ShapeElement, Sheet, Side, TriggerKind, ZoneKind } from '../model/types';
 import { showsInLevel } from './levelChanges';
 import { LevelIndex, NO_ENDS, type WireEnds } from './levelIndex';
 import { SheetIndex } from './sheetIndex';
@@ -81,6 +82,9 @@ export class Editor {
   private _ground: GroundKind = 'solid';
   private _itemKind: IconKind = 'collectible';
   private _movingKind: MovingKind = 'mover';
+  private _obstacleKind: ObstacleKind = 'mine';
+  private _mineToggle = false;
+  private _windWay: Side = 'e';
   private _routeKind: RouteKind = 'intended';
   private _triggerKind: TriggerKind = 'lever';
   private _zoneKind: ZoneKind = 'follow';
@@ -277,6 +281,37 @@ export class Editor {
   set movingKind(k: MovingKind) {
     if (k === this._movingKind) return;
     this._movingKind = k;
+    this.emit();
+  }
+
+  /** What the Obstacles tool draws, whether a new mine arms when it is touched, and which way new wind blows (session state). */
+  get obstacleKind(): ObstacleKind {
+    return this._obstacleKind;
+  }
+
+  set obstacleKind(k: ObstacleKind) {
+    if (k === this._obstacleKind) return;
+    this._obstacleKind = k;
+    this.emit();
+  }
+
+  get mineToggle(): boolean {
+    return this._mineToggle;
+  }
+
+  set mineToggle(v: boolean) {
+    if (v === this._mineToggle) return;
+    this._mineToggle = v;
+    this.emit();
+  }
+
+  get windWay(): Side {
+    return this._windWay;
+  }
+
+  set windWay(v: Side) {
+    if (v === this._windWay) return;
+    this._windWay = v;
     this.emit();
   }
 

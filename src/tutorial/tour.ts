@@ -420,6 +420,7 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
     rows: [
       { label: 'Ground, Slope, Platform, Eraser', actions: ['tool.block', 'tool.slope', 'tool.platform', 'tool.eraser'] },
       { label: 'Item, Player figure, Moving things', actions: ['tool.item', 'tool.figure', 'tool.moving'] },
+      { label: 'Obstacles', actions: ['tool.obstacle'] },
       { label: 'Jump arc, Route, Callout', actions: ['tool.arc', 'tool.route', 'tool.callout'] },
       { label: 'Triggers and wires', actions: ['tool.logic'] },
       { label: 'Camera zones', actions: ['tool.camera'] },
@@ -435,6 +436,7 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Draw on tiles, or freehand', actions: ['grid.toggleSnap'] },
       { label: 'Swap tiles and freehand for one drag', keys: 'Mod+drag' },
       { label: 'Pick a mover, rolling object, trap door…', actions: ['ground.type1', 'ground.type2', 'ground.type3', 'ground.type4'] },
+      { label: 'Pick a mine, patrol drone or wind', actions: ['ground.type1', 'ground.type2', 'ground.type3'] },
       { label: 'Intended, secret or return route', actions: ['ground.type1', 'ground.type2', 'ground.type3'] },
       { label: 'Lever, pressure plate or area', actions: ['ground.type1', 'ground.type2', 'ground.type3'] },
       { label: 'Follow or fixed camera zone', actions: ['ground.type1', 'ground.type2'] },

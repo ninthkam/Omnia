@@ -1031,3 +1031,47 @@ test('playing a level with 4,000 pieces and 1,300 wired items is smooth, and sav
   expect(slowest).toBeLessThan(16);
   check(r);
 });
+
+test('playing a level with 4,000 pieces and 2,600 obstacles is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const opened = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const t = 8;
+    const change = (e: any, i: number) => {
+      const at = e.rects?.[0] ?? e.points?.[1] ?? e;
+      if (i % 3 === 0) return e;
+      // Wind everywhere, and hundreds each of mines, toggle mines and drones.
+      if (i % 6 === 1) return { id: e.id, type: 'wind', x: at.x, y: at.y, width: 8 * t, height: 6 * t, way: ['n', 'e', 's', 'w'][i % 4], speed: 4 + (i % 20) };
+      if (i % 6 === 2) return { id: e.id, type: 'drone', size: t, path: [{ x: at.x, y: at.y }, { x: at.x + 9 * t, y: at.y }] };
+      return { id: e.id, type: 'mine', x: at.x + t, y: at.y + t, size: t, ...(i % 2 && { toggle: true }) };
+    };
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: r.level.elements.map(change) } } : r));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    const from = performance.now();
+    view.play.start();
+    const took = performance.now() - from;
+    view.play.session.place({ x: 200, y: 60 });
+    return took;
+  });
+  expect(opened).toBeLessThan(1000);
+  await startFrames(page);
+  for (let i = 0; i < 6; i++) {
+    const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(way);
+    await page.keyboard.press('Space', { delay: 200 });
+    await page.waitForTimeout(400);
+    await page.keyboard.up(way);
+  }
+  const r = await stopFrames(page);
+  const [mines, gusts, drones] = await page.evaluate(() => {
+    const { hazards, travel } = (window as any).__omnia.view.play.session.setup.world;
+    return [hazards.mines.length, hazards.gusts.length, travel.rollers.length];
+  });
+  report(`4,000 pieces, ${mines} mines, ${gusts} boxes of wind, ${drones} drones (opens in ${Math.round(opened)} ms)`, r);
+  expect(Math.min(mines!, gusts!, drones!)).toBeGreaterThan(600);
+  check(r);
+});

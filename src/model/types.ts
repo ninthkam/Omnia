@@ -229,7 +229,40 @@ export interface LaunchPadElement extends LevelElement {
   aim: Vec;
 }
 
-export type MovingElement = MoverElement | RollerElement | TrapDoorElement | LaunchPadElement;
+/** A drone that patrols a path, back and forth or in a loop. Touching it is deadly. */
+export interface DroneElement extends LevelElement {
+  type: 'drone';
+  size: number;
+  path: Vec[];
+  /** As for a mover. */
+  loop?: boolean;
+  speed?: number;
+}
+
+export type MovingElement = MoverElement | RollerElement | TrapDoorElement | LaunchPadElement | DroneElement;
+
+/** A mine, deadly to touch. `x`, `y` is its middle. */
+export interface MineElement extends LevelElement {
+  type: 'mine';
+  x: number;
+  y: number;
+  size: number;
+  /** Safe until it has been touched once. */
+  toggle?: boolean;
+}
+
+/** A box of wind that pushes the player. */
+export interface WindElement extends LevelElement {
+  type: 'wind';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Which way it blows. */
+  way: Side;
+  /** Tiles a second; without it, the usual strength (see `windSpeed`). */
+  speed?: number;
+}
 
 /**
  * Markup: what explains a level instead of being in it. It is not shown on

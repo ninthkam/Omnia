@@ -566,6 +566,27 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | A click while playing starts afresh even after saving, like Stop and Play | Claude Code, v3 step 5d |
 | 2026-12-26 | A door that is wired goes by its wire alone, even if the player has its key | Claude Code, v3 step 5d |
 | 2026-12-26 | Messages show in one or two lines at the foot of the view: what was found for 2.5 seconds, and what a door or lock needs for as long as the character is at it | Claude Code, v3 step 5d |
+| 2026-12-26 | v3 gets all six new pieces: mines and toggle mines, crushers, patrol drones, chase drones, rocket turrets and wind. They have one new tool, and are built in two parts: mines, patrol drones and wind first, then those that react to the character | User (answered Claude Code question, v3 step 6) |
+| 2026-12-26 | A Hazard icon is deadly to touch in play. Enemy, mini-boss and boss icons stay harmless markers, and touching one counts as beating it until combat in v3.1 | User (answered Claude Code question, v3 step 6) |
+| 2026-12-26 | Crushers, chase drones and rocket turrets see the character within a distance set for each piece, with no ground in between. The range shows as a faint outline while editing | User (answered Claude Code question, v3 step 6) |
+| 2026-12-26 | A chase drone flies straight at the character and slides along ground in its way. When it loses sight it goes to where it last saw the character, then returns to its place | User (answered Claude Code question, v3 step 6) |
+| 2026-12-26 | Step 6 is built in two parts, each with its own review: 6a mines, toggle mines, patrol drones, wind and Hazard icons; 6b crushers, chase drones and rocket turrets. The new tool is Obstacles, on O. Every obstacle kills outright and does not use the health bar | User (approved plan, v3 step 6) |
+| 2026-12-26 | Step 6 starting values: a patrol drone flies 5 tiles a second, and wind blows at 10. A crusher sees 12 tiles, a chase drone 12 (flying at 5) and a turret 16, with rockets at 9 tiles a second | User (approved plan, v3 step 6) |
+| 2026-12-26 | The Obstacles tool picks with 1 for a mine, 2 for a patrol drone and 3 for wind. Step 6b adds its three after them, so these keys stay the same | Claude Code, v3 step 6a |
+| 2026-12-26 | A mine is one piece with a switch: always deadly, or arms when touched. Its size can be changed in the inspector | Claude Code, v3 step 6a |
+| 2026-12-26 | A mine that arms when touched does so once the whole body has moved off it, so standing on it is safe. An armed one looks like any other mine | Claude Code, v3 step 6a |
+| 2026-12-26 | Mines, drones and Hazard icons reach a little less far than they are drawn, like kill floors, so a near miss does not count | Claude Code, v3 step 6a |
+| 2026-12-26 | Wind is felt at the character's middle. On the ground a quarter of its speed counts, in the air all of it. The push is divided by the square root of the weight, so four times the weight halves it. Boxes that overlap add up | Claude Code, v3 step 6a |
+| 2026-12-26 | Wind blowing up at 14 tiles a second holds an ordinary character in the air. Less makes falls softer and jumps higher, and more lifts the character even off the ground. Wind blowing down makes jumps lower | Claude Code, v3 step 6a |
+| 2026-12-26 | Wind does nothing under water, while holding on to a wall, during a dash or just after a launch pad, so those stay predictable | Claude Code, v3 step 6a |
+| 2026-12-26 | A fall slowed by wind does as much harm as the speed of the landing, not its height | Claude Code, v3 step 6a |
+| 2026-12-26 | A drone does not press pressure plates, unlike a rolling object, as it flies | Claude Code, v3 step 6a |
+| 2026-12-26 | A respawn puts drones and mines back to the start even at a save point, while movers and rolling objects stay where they were when it was saved. Nobody comes back to a drone on top of them | Claude Code, v3 step 6a |
+| 2026-12-26 | A wired Hazard icon is hidden until its trigger is on. It never sets anything off itself, since touching it is deadly | Claude Code, v3 step 6a |
+| 2026-12-26 | In a level, a click finds wind last, after everything drawn over it. A box drawn wholly inside wind does not select it. Wind counts as outside the room only when none of it is inside | Claude Code, v3 step 6a |
+| 2026-12-26 | The world map shows mines and drones in the danger colour and wind as a faint box. Lines of wind move only while playing | Claude Code, v3 step 6a |
+| 2026-12-26 | Save format 23 adds mines, patrol drones and wind. Older worlds open unchanged | Claude Code, v3 step 6a |
+| 2026-12-26 | While they wait for a trigger, mines and drones are drawn dim and are harmless, and wind is still | Claude Code, v3 step 6a |
 
 ## Open questions
 

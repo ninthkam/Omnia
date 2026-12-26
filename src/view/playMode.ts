@@ -324,6 +324,8 @@ export class PlayMode {
         moved: frame.moved,
         signals: frame.signals,
         items: frame.items,
+        hazards: frame.hazards,
+        time: frame.time,
         savedAt: frame.savedAt,
         player: playerHeight(settings),
         screen: cameraSize(settings),

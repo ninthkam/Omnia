@@ -3,6 +3,7 @@ import { bodyOf, type Body } from './body';
 import { characterAt, LAST_BREATH, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from './character';
 import { aim, type CameraZone } from './playCamera';
 import { exitAt, type Exit } from './exits';
+import type { Hazards } from './hazards';
 import { hasNow, type Items, type PlayItem, type Touch } from './items';
 import { keepWorld, resetWorld, stepWorld, type Piece } from './pieces';
 import type { PlayWorld } from './playWorld';
@@ -56,6 +57,9 @@ export interface PlayFrame {
   /** The lever it could pull now. */
   lever: Trigger | null;
   items: Items;
+  hazards: Hazards;
+  /** How long this go has lasted, in seconds. */
+  time: number;
   /** The save point it goes back to. */
   savedAt: string | null;
   /** The item last touched to some effect, for a moment afterwards. */
@@ -262,6 +266,8 @@ export class PlaySession {
       signals: this.setup.world.signals,
       lever: leverAt(this.setup.world.signals, c, this.body),
       items: this.setup.world.items,
+      hazards: this.setup.world.hazards,
+      time: this.ticks * TICK + this.ahead * TICK,
       savedAt: this.saved?.id ?? null,
       touched: this.touched && (this.ticks - this.touched.tick) * TICK < TOUCH_SHOWN ? this.touched.touch : null,
       exit: exitAt(this.setup.exits, c, this.body),

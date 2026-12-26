@@ -13,6 +13,7 @@ import { isArc, isCallout, isRoute } from '../model/markup';
 import { isTrigger, isWire, triggerKind, TRIGGER_KINDS } from '../model/logic';
 import { isZone } from '../model/zones';
 import { isMoving, MOVING_KINDS, MOVING_LABELS } from '../model/moving';
+import { isMine, isWind } from '../model/obstacles';
 import type { LevelElement } from '../model/types';
 import { openingsOf } from '../geometry/openings';
 import { openingText } from '../render/openings';
@@ -21,6 +22,7 @@ import { LogicSection } from './LogicSection';
 import { CameraSizeField, ZoneSection } from './ZoneSection';
 import { MarkupSection } from './MarkupSection';
 import { MovingSection } from './MovingSection';
+import { ObstacleSection } from './ObstacleSection';
 import { DrawModeToggle, levelSizeText } from './LevelBar';
 import { GroundSection, ItemSection } from './LevelSelection';
 import { PlayerHeightField, TilesPerCellField } from './TilesPerCellField';
@@ -107,6 +109,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string; prefs: P
       <GroundSection editor={editor} roomId={roomId} selected={selected} />
       <ItemSection editor={editor} roomId={roomId} selected={selected} />
       <MovingSection editor={editor} roomId={roomId} selected={selected} />
+      <ObstacleSection editor={editor} roomId={roomId} selected={selected} />
       <LogicSection editor={editor} roomId={roomId} selected={selected} />
       <ZoneSection editor={editor} roomId={roomId} selected={selected} />
       <MarkupSection editor={editor} roomId={roomId} selected={selected} />
@@ -183,6 +186,8 @@ function nameOf(e: LevelElement): string | null {
   if (isItem(e)) return 'item';
   if (isFigure(e)) return 'player figure';
   if (isMoving(e)) return MOVING_LABELS[e.type].toLowerCase();
+  if (isMine(e)) return 'mine';
+  if (isWind(e)) return 'box of wind';
   if (isTrigger(e)) return TRIGGER_NAMES[triggerKind(e)];
   if (isWire(e)) return 'wire';
   if (isZone(e)) return 'camera zone';
@@ -191,7 +196,7 @@ function nameOf(e: LevelElement): string | null {
 
 const TRIGGER_NAMES = { lever: 'lever', plate: 'pressure plate', area: 'trigger area' };
 
-const NAMES = ['block', 'slope', 'shape', 'platform', 'item', 'player figure', ...MOVING_KINDS.map((k) => MOVING_LABELS[k].toLowerCase()), ...TRIGGER_KINDS.map((k) => TRIGGER_NAMES[k]), 'wire', 'camera zone', 'jump arc', 'route', 'callout'];
+const NAMES = ['block', 'slope', 'shape', 'platform', 'item', 'player figure', ...MOVING_KINDS.map((k) => MOVING_LABELS[k].toLowerCase()), 'mine', 'patrol drone', 'box of wind', ...TRIGGER_KINDS.map((k) => TRIGGER_NAMES[k]), 'wire', 'camera zone', 'jump arc', 'route', 'callout'];
 
 /** "2 blocks, 1 slope". */
 function terrainText(elements: readonly LevelElement[]): string {
@@ -202,6 +207,6 @@ function terrainText(elements: readonly LevelElement[]): string {
   }
   return NAMES.flatMap((name) => {
     const n = counts.get(name);
-    return n ? [`${n} ${name}${n === 1 ? '' : 's'}`] : [];
+    return n ? [`${n} ${n === 1 ? name : name === 'box of wind' ? 'boxes of wind' : `${name}s`}`] : [];
   }).join(', ');
 }

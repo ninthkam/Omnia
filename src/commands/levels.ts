@@ -2,13 +2,14 @@ import { eraseElements, outsideElements } from '../geometry/levelTerrain';
 import { iconFromItem, isOnMap, levelContents, type MapItem } from '../model/levelContents';
 import { levelOrigin, tileSize } from '../model/levels';
 import { flipMoving, isMoving } from '../model/moving';
+import { flipWind, isStillObstacle, isWind } from '../model/obstacles';
 import { flipMarkup, isMarkup } from '../model/markup';
 import { isTrigger, isWire, withTriggerKind } from '../model/logic';
 import { isZone } from '../model/zones';
 import { layerFor } from '../model/project';
 import { withFlow, withFlowSpeed, withSurface, type GroundKind } from '../model/surfaces';
 import { flipShape, isItem, isShape, translateElement } from '../model/terrain';
-import type { Icon, ItemElement, Level, LevelElement, MarkupElement, MovingElement, Project, Rect, Room, Sheet, Side, TriggerKind, ZoneElement } from '../model/types';
+import type { Icon, ItemElement, Level, LevelElement, MarkupElement, MineElement, MovingElement, Project, Rect, Room, Sheet, Side, TriggerKind, WindElement, ZoneElement } from '../model/types';
 import { compound, type Command } from './command';
 import { createIcon } from './items';
 import { patchCommand } from './patch';
@@ -95,9 +96,9 @@ export function replaceElement(doc: Project, sheetId: string, roomId: string, ne
   return editSome(doc, sheetId, roomId, label, (e) => (e.id === next.id ? next : e));
 }
 
-/** Turns shapes half round, so sloped floors become sloped ceilings and back, and moving things, jumps and routes the other way round; anything else in `ids` is left alone. */
+/** Turns shapes half round, so sloped floors become sloped ceilings and back, and moving things, wind, jumps and routes the other way round; anything else in `ids` is left alone. */
 export function flipShapes(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>): Command | null {
-  return editSome(doc, sheetId, roomId, 'Flip', (e) => (!ids.has(e.id) ? e : isShape(e) ? flipShape(e) : isMoving(e) ? flipMoving(e) : isMarkup(e) ? flipMarkup(e) : e));
+  return editSome(doc, sheetId, roomId, 'Flip', (e) => (!ids.has(e.id) ? e : isShape(e) ? flipShape(e) : isMoving(e) ? flipMoving(e) : isWind(e) ? flipWind(e) : isMarkup(e) ? flipMarkup(e) : e));
 }
 
 /** Cuts boxes out of the terrain. Pieces that could not be cut are left whole and named in `failed`. */
@@ -118,6 +119,11 @@ export function outsideIds(room: Room, contents?: readonly LevelElement[], playe
 /** Changes the moving things among `ids`. `fn` returns the same one to leave it as it is. */
 export function updateMoving(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, fn: (e: MovingElement) => MovingElement, label: string): Command | null {
   return editSome(doc, sheetId, roomId, label, (e) => (ids.has(e.id) && isMoving(e) ? fn(e) : e));
+}
+
+/** Changes the mines and wind among `ids`. `fn` returns the same one to leave it as it is. */
+export function updateObstacles(doc: Project, sheetId: string, roomId: string, ids: ReadonlySet<string>, fn: (e: MineElement | WindElement) => MineElement | WindElement, label: string): Command | null {
+  return editSome(doc, sheetId, roomId, label, (e) => (ids.has(e.id) && isStillObstacle(e) ? fn(e) : e));
 }
 
 /** Changes the markup among `ids`. `fn` returns the same one to leave it as it is. */

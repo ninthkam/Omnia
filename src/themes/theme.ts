@@ -100,6 +100,8 @@ export interface Theme {
     /** Moving things and their paths, and how much of the colour is in the fill of the larger ones. */
     moving: string;
     movingMix: number;
+    /** Wind. */
+    wind: string;
     /** Triggers and wires. */
     logic: string;
     /** Camera zones. */

@@ -1,11 +1,11 @@
-import { aimPoint, bodyBox, isLaunchPad, isLoop, isMover, isRoller, isTrapDoor, speedOf } from '../model/moving';
-import type { LevelElement, MoverElement, RollerElement, Vec } from '../model/types';
+import { aimPoint, bodyBox, isDrone, isLaunchPad, isLoop, isMover, isRoller, isTrapDoor, speedOf, type PathElement } from '../model/moving';
+import type { LevelElement, MoverElement, Vec } from '../model/types';
 import type { Body } from './body';
 import type { Edge, Ledge } from './playWorld';
 
 /**
  * The moving things of a level while it is played: movers, rolling objects,
- * trap doors and launch pads. Where something is depends only on how far it
+ * patrol drones, trap doors and launch pads. Where something is depends only on how far it
  * has gone, so a run is always the same. Measured in tiles and seconds.
  */
 
@@ -43,9 +43,9 @@ export interface Mover extends Traveller {
   readonly ledge: Ledge | null;
 }
 
-/** A ball. Touching it is the end. */
+/** A ball or a patrol drone. Touching it is the end. */
 export interface Roller extends Traveller {
-  readonly kind: 'roller';
+  readonly kind: 'roller' | 'drone';
   readonly radius: number;
   /** How far it has turned, in radians. */
   turn: number;
@@ -102,7 +102,7 @@ const NEAR = 8;
 /** `tile` is the size of a tile in map units. */
 export function travelOf(elements: readonly LevelElement[], tile: number): Travel {
   const movers = elements.filter(isMover).map((e) => newMover(e, tile));
-  const rollers = elements.filter(isRoller).map((e): Roller => ({ ...newTraveller(e, tile), kind: 'roller', radius: e.size / tile / 2, turn: 0 }));
+  const rollers = elements.filter((e) => isRoller(e) || isDrone(e)).map((e): Roller => ({ ...newTraveller(e, tile), kind: e.type, radius: e.size / tile / 2, turn: 0 }));
   const doors = elements.filter(isTrapDoor).map((e): TrapDoor => ({ id: e.id, kind: 'trapDoor', x0: e.x / tile, x1: (e.x + e.width) / tile, y: e.y / tile, wired: false, held: false, open: false, age: 0 }));
   const pads = elements.filter(isLaunchPad).map((e): Pad => {
     const box = bodyBox(e);
@@ -113,7 +113,7 @@ export function travelOf(elements: readonly LevelElement[], tile: number): Trave
   return { movers, rollers, doors, pads, nearMovers: movers, nearRollers: rollers, open: new Set(), byId };
 }
 
-function newTraveller(e: MoverElement | RollerElement, tile: number): Traveller {
+function newTraveller(e: PathElement, tile: number): Traveller {
   const points = e.path.map((p) => ({ x: p.x / tile, y: p.y / tile }));
   const loop = isLoop(e);
   if (loop) points.push(points[0]!);
@@ -229,9 +229,9 @@ export function resetTravel(t: Travel): void {
   [t.nearMovers, t.nearRollers] = [t.movers, t.rollers];
 }
 
-/** Remembers where movers and rolling objects are. What it returns puts them back there after a reset. Trap doors are left to what holds them open. */
+/** Remembers where movers and rolling objects are. What it returns puts them back there after a reset. Trap doors are left to what holds them open, and drones start again. */
 export function keepTravel(t: Travel): () => void {
-  const was = [...t.movers, ...t.rollers].map((m) => [m, m.gone, m.x, m.y, m.kind === 'roller' ? m.turn : 0] as const);
+  const was = [...t.movers, ...t.rollers.filter((r) => r.kind === 'roller')].map((m) => [m, m.gone, m.x, m.y, m.kind === 'mover' ? 0 : m.turn] as const);
   return () => {
     for (const [m, gone, x, y, turn] of was) {
       [m.gone, m.x, m.y] = [gone, x, y];
@@ -255,5 +255,5 @@ export function shownAt(t: Travel, id: string, share: number): Shown | null {
   if (!e) return null;
   if (e.kind === 'trapDoor') return { x: e.x0, y: e.y, turn: 0, open: swingOf(e) };
   const ago = 1 - share;
-  return { x: e.x - e.dx * ago, y: e.y - e.dy * ago, turn: e.kind === 'roller' ? e.turn : 0, open: 0 };
+  return { x: e.x - e.dx * ago, y: e.y - e.dy * ago, turn: e.kind === 'mover' ? 0 : e.turn, open: 0 };
 }

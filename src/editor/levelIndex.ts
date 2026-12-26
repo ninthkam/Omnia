@@ -11,6 +11,7 @@ import { isZone, zoneTag } from '../model/zones';
 import { estimateText, type MeasureText } from '../model/items';
 import { beatPlace, beatsOf, calloutBox, distanceToLine, distanceToMarkup, lineTouches, isCallout, isMarkup, isRoute, markupBounds, markupTouches, type CalloutBox } from '../model/markup';
 import { bodyBox, distanceToPath, isMoving } from '../model/moving';
+import { isMine, isStillObstacle, isWind } from '../model/obstacles';
 import { groundKind, SURFACE_ORDER } from '../model/surfaces';
 import { elementBounds, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
 import type { Beat, CalloutElement, Id, LevelElement, Rect, RouteElement, TriggerElement, Vec, WireElement, ZoneElement } from '../model/types';
@@ -126,7 +127,7 @@ export class LevelIndex {
   /** The box of what a wire can join: a door's gap, a thing where it starts, or an item or trigger. Null if it is not in this level. */
   boxOfEnd(id: Id): Rect | null {
     const e = this.byId.get(id);
-    if (e) return isMoving(e) ? bodyBox(e) : isItem(e) || isTrigger(e) ? elementBounds(e) : null;
+    if (e) return isMoving(e) ? bodyBox(e) : isItem(e) || isTrigger(e) || isStillObstacle(e) ? elementBounds(e) : null;
     const door = this.ends.doors.find((d) => d.id === id);
     return door ? { x: Math.min(door.a.x, door.b.x), y: Math.min(door.a.y, door.b.y), width: Math.abs(door.a.x - door.b.x), height: Math.abs(door.a.y - door.b.y) } : null;
   }
@@ -188,13 +189,14 @@ export class LevelIndex {
 
   /** Whether a wire can lead to something in the level. */
   endsWires(e: LevelElement): boolean {
-    return (isMoving(e) || isItem(e)) && !isLocked(e);
+    return (isMoving(e) || isItem(e) || isStillObstacle(e)) && !isLocked(e);
   }
 
-  /** What a wire could lead to at a point: something that moves, an item or a door, but not what it starts from. */
+  /** What a wire could lead to at a point: something that moves, an obstacle, an item or a door, but not what it starts from. What is in wind comes before the wind. */
   wireTargetAt(p: Vec, reach: number, from: Id): Id | null {
     const near = this.elementsIn({ x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2 }).filter((e) => e.id !== from && this.endsWires(e));
-    const hit = near.findLast((e) => rectContains(inflateRect(this.boxOfEnd(e.id)!, reach), p));
+    const under = near.filter((e) => rectContains(inflateRect(this.boxOfEnd(e.id)!, reach), p));
+    const hit = under.findLast((e) => !isWind(e));
     if (hit) return hit.id;
     let best: Id | null = null;
     let least = reach * 2;
@@ -202,7 +204,7 @@ export class LevelIndex {
       const away = distanceToLine([d.a, d.b], p);
       if (away <= least) [best, least] = [d.id, away];
     }
-    return best;
+    return best ?? under.at(-1)?.id ?? null;
   }
 
   element(id: string): LevelElement | undefined {
@@ -261,7 +263,7 @@ export class LevelIndex {
       .map((id) => this.byId.get(id)!);
   }
 
-  /** The topmost element under a point: callouts, the tags of camera zones, items, figures, levers and plates, moving things, jumps, routes and wires, platforms, paths, the edges of areas and zones, then ground. Thin things can be picked from `reach` away. Tags are only found when given `px`, the size of a screen pixel. */
+  /** The topmost element under a point: callouts, the tags of camera zones, items, figures, mines, levers and plates, moving things, jumps, routes and wires, platforms, paths, the edges of areas and zones, ground, then wind. Thin things can be picked from `reach` away. Tags are only found when given `px`, the size of a screen pixel. */
   elementAt(p: Vec, reach: number, px = 0): LevelElement | null {
     const near = this.elementsIn({ x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2 })
       .filter((e) => this.open(e))
@@ -271,12 +273,12 @@ export class LevelIndex {
     const tagged = near.find((e) => isZone(e) && this.onTag(e, p, px));
     if (tagged) return tagged;
     const item = near.find((e) => {
-      const pad = isTrigger(e) && triggerKind(e) !== 'area' ? reach / 2 : isItem(e) || isFigure(e) ? 0 : null;
+      const pad = isTrigger(e) && triggerKind(e) !== 'area' ? reach / 2 : isItem(e) || isFigure(e) || isMine(e) ? 0 : null;
       return pad !== null && rectContains(inflateRect(this.boundsOf(e.id)!, pad), p);
     });
     if (item) return item;
     const moving = near.filter(isMoving);
-    const body = moving.find((e) => rectContains(inflateRect(bodyBox(e), e.type === 'roller' ? 0 : reach), p));
+    const body = moving.find((e) => rectContains(inflateRect(bodyBox(e), e.type === 'roller' || e.type === 'drone' ? 0 : reach), p));
     if (body) return body;
     const line = near.find((e) => (isMarkup(e) && distanceToMarkup(e, p) <= reach) || (isWire(e) && distanceToLine(this.wires.get(e.id)!.line, p) <= reach));
     if (line) return line;
@@ -293,12 +295,12 @@ export class LevelIndex {
       const at = SURFACE_ORDER.indexOf(groundKind(e));
       if (at > rank) [top, rank] = [e, at];
     }
-    return top;
+    return top ?? near.find((e) => isWind(e) && rectContains(e, p)) ?? null;
   }
 
   /** Elements a selection box touches. */
   elementsTouching(area: Rect): LevelElement[] {
-    return this.elementsIn(area).filter((e) => this.open(e) && (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(shapeRings(e), area) > 0 : isMoving(e) ? touches(bodyBox(e), area) : isMarkup(e) ? markupTouches(e, area, this.measure) : isWire(e) ? lineTouches(this.wires.get(e.id)!.line, area) : isArea(e) || isZone(e) ? !holds(e, area) : true));
+    return this.elementsIn(area).filter((e) => this.open(e) && (isBlock(e) ? e.rects.some((r) => shareArea(r, area)) : isShape(e) ? sharedArea(shapeRings(e), area) > 0 : isMoving(e) ? touches(bodyBox(e), area) : isMarkup(e) ? markupTouches(e, area, this.measure) : isWire(e) ? lineTouches(this.wires.get(e.id)!.line, area) : isArea(e) || isZone(e) || isWind(e) ? !holds(e, area) : true));
   }
 }
 

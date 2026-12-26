@@ -1,5 +1,6 @@
 import { canStand, catching, deepest, footing, touchesDeadly, walls, wedged, type Body, type Contact } from './body';
 import { climb, grab } from './climb';
+import { windOn } from './hazards';
 import { smash, tread, type Piece, type Touched } from './pieces';
 import type { PlayWorld } from './playWorld';
 import { harmOf, jumpNumbers, type Moves } from './profile';
@@ -192,6 +193,12 @@ const WADE_PULL = 0.25;
 const SINK = 4;
 /** How quickly water takes away the speed of a fall. */
 const DRAG = 3.5;
+/** Wind from below that is this strong holds a falling character of ordinary weight in the air. */
+export const HOVER = 14;
+/** How much of the wind is felt on the ground, how quickly it takes along someone who does nothing in the air, and slows a fall. */
+const GROUND_WIND = 0.25;
+const WIND_PUSH = 22;
+const LIFT = 45;
 /** With no air left it lasts this long. */
 export const LAST_BREATH = 1;
 
@@ -232,8 +239,13 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   const drift = wades && current ? current : null;
   const sink = SINK * Math.sqrt(profile.weight) + (drift?.y ?? 0);
   if (drift && sink < 0) c.grounded = false;
+  // Wind takes a heavy character along less, and nobody under water or holding on.
+  const wind = !c.wet && c.hold === 0 ? windOn(world.hazards, c, body) : null;
+  const heft = Math.sqrt(profile.weight);
+  const gust = wind && { x: wind.x / heft, up: -wind.y / heft };
+  if (gust && gust.up > HOVER) c.grounded = false;
   const asked = move * (runs ? profile.runSpeed : profile.walkSpeed) * (wades ? WADE : 1);
-  const target = asked + (drift?.x ?? 0);
+  const target = asked + (drift?.x ?? 0) + (gust ? gust.x * (c.grounded ? GROUND_WIND : 1) : 0);
 
   if (!input.grab) c.letGo = false;
   const mayHold = profile.canClimb && !c.tired;
@@ -304,12 +316,12 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   }
 
   if (c.dash > 0) setSpeed(c, c.dashDir * dashSpeed);
-  else if (c.grounded) walk(c, target, profile);
+  else if (c.grounded) walk(c, target, profile, gust !== null && asked === 0);
   else if (c.lock > 0) c.lock = Math.max(0, c.lock - TICK);
   else if (c.thrown > 0) c.thrown = Math.max(0, c.thrown - TICK);
   else {
-    const over = !wades && target !== 0 && Math.sign(target) === Math.sign(c.vx) && Math.abs(c.vx) > Math.abs(target);
-    if (!over) c.vx = toward(c.vx, target, (target === 0 ? AIR_DRAG : AIR_ACCELERATION) * TICK);
+    const over = !wades && target !== 0 && !(gust && asked === 0) && Math.sign(target) === Math.sign(c.vx) && Math.abs(c.vx) > Math.abs(target);
+    if (!over) c.vx = toward(c.vx, target, (target === 0 ? AIR_DRAG : gust && asked === 0 ? WIND_PUSH : AIR_ACCELERATION) * TICK);
   }
 
   if (c.hold !== 0) {
@@ -344,15 +356,28 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   // Down a wall, or on the air, it falls no faster than so much.
   const falling = !c.grounded && c.dash === 0 && c.vy >= 0 && !c.wet;
   const sliding = falling && profile.canWallSlide && !input.down && ((move > HOLD && beside.right) || (move < -HOLD && beside.left));
-  const gliding = falling && !sliding && profile.canGlide && c.floating;
+  // Wind from below can carry it up on its glide.
+  const lift = !c.grounded && !c.wet && c.dash === 0 && c.thrown <= 0 ? (gust?.up ?? 0) : 0;
+  const gliding = (falling || (lift > 0 && !c.rising)) && !sliding && profile.canGlide && c.floating;
   c.pose = c.dash > 0 ? 'dash' : sliding ? 'slide' : gliding ? 'glide' : null;
   let pull = c.dash > 0 ? 0 : gravity * (c.vy < 0 && c.rising && !jumping ? CUT : 1);
   if (sliding || gliding) {
-    const limit = sliding ? profile.slideSpeed : profile.glideSpeed;
+    const limit = sliding ? profile.slideSpeed : profile.glideSpeed - Math.max(0, lift);
     if (c.vy > limit) [c.vy, pull] = [Math.max(limit, c.vy - GRIP * TICK), 0];
     else pull = Math.min(pull, (limit - c.vy) / TICK);
     // Once it has slowed down, the fall so far no longer counts.
     if (c.vy <= limit) c.peak = c.y;
+  }
+
+  if (lift !== 0 && !sliding && !gliding) {
+    // A jump goes higher in wind from below, and lower in wind from above.
+    if (c.vy < 0 || lift < 0) pull *= Math.max(0.3, 1 - lift / HOVER / 2);
+    if (lift > 0) {
+      const limit = HOVER - lift;
+      pull = c.vy > limit ? Math.max(-LIFT, (limit - c.vy) / TICK) : Math.min(pull, (limit - c.vy) / TICK);
+      // It lands as hard as it falls, however far that was.
+      c.peak = Math.max(c.peak, c.y - Math.max(0, c.vy) ** 2 / (2 * gravity));
+    }
   }
 
   if (wades && !c.grounded && c.dash === 0) {
@@ -562,14 +587,14 @@ function feelWalls(c: Character, world: PlayWorld, body: Body, move: number): { 
   return beside;
 }
 
-/** Speeds up or slows down along the ground. */
-function walk(c: Character, target: number, p: Moves): void {
+/** Speeds up or slows down along the ground. `idle` is whether it only goes where it is pushed. */
+function walk(c: Character, target: number, p: Moves, idle = false): void {
   const [tx, ty] = [-c.ny, c.nx];
   const v = c.vx * tx + c.vy * ty;
   // Downhill is faster, and uphill slower.
   const goal = target * (1 + GRADE * ty * Math.sign(target));
   const same = goal !== 0 && Math.sign(goal) === Math.sign(v);
-  const by = goal === 0 ? p.friction : same && Math.abs(v) > Math.abs(goal) ? MOMENTUM_LOSS : p.acceleration * (goal * v < 0 ? TURN : 1);
+  const by = goal === 0 || (idle && same && Math.abs(v) > Math.abs(goal)) ? p.friction : same && Math.abs(v) > Math.abs(goal) ? MOMENTUM_LOSS : p.acceleration * (goal * v < 0 ? TURN : 1);
   const next = toward(v, goal, by * TICK);
   c.vx = next * tx;
   c.vy = next * ty;

@@ -2,9 +2,10 @@ import { outsideElements } from '../geometry/levelTerrain';
 import { roomOutline } from '../geometry/roomOutline';
 import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isArea, isTrigger } from '../model/logic';
-import { isMoving } from '../model/moving';
+import { isDrone, isMoving } from '../model/moving';
+import { isMine, isStillObstacle, isWind } from '../model/obstacles';
 import { isItem, isPlatform, isTerrain } from '../model/terrain';
-import type { LevelElement, Room, TriggerElement } from '../model/types';
+import type { LevelElement, MovingElement, Room, TriggerElement } from '../model/types';
 import type { Theme } from '../themes/theme';
 import type { Camera } from '../view/camera';
 import { mixColor } from './color';
@@ -16,7 +17,7 @@ import { groundPath } from './terrain';
 /**
  * The levels inside rooms, as the world map shows them: ground and platforms
  * in a softer version of the room's colour (special surfaces in their own),
- * moving things as outlines, levers and plates as small marks, and items as dots. Player figures are left out. Each level's shapes
+ * moving things as outlines, mines and drones in the colour of danger, wind as a faint box, levers and plates as small marks, and items as dots. Player figures are left out. Each level's shapes
  * are prepared once, measured from the level's origin, and reused until its
  * contents change; moving its room only moves where they are drawn.
  */
@@ -35,6 +36,8 @@ const DOT_FROM_PX = 0.6;
 const MOVING_FROM_PX = 1.5;
 /** Water is see-through on the map too. */
 const MAP_WATER = 0.6;
+/** Wind is only a hint. */
+const MAP_WIND = 0.12;
 
 /** How strongly terrain shows on the map, from 0 (too small to read) to 1. */
 export function mapLevelStrength(cellPx: number): number {
@@ -49,6 +52,10 @@ interface Shapes {
   items: Path2D | null;
   /** Moving things, as outlines where they start. */
   moving: Path2D | null;
+  /** Patrol drones, as outlines where they start, and mines, as dots. */
+  drones: Path2D | null;
+  mines: Path2D | null;
+  wind: Path2D | null;
   /** Levers and pressure plates, as solid marks. */
   triggers: Path2D | null;
 }
@@ -97,9 +104,26 @@ function shapesAt(ctx: CanvasRenderingContext2D | null, elements: readonly Level
     items!.moveTo(p.x + r, p.y);
     items!.arc(p.x, p.y, r, 0, Math.PI * 2);
   }
-  const things = elements.filter(isMoving);
+  const things = elements.filter((e) => isMoving(e) && !isDrone(e)) as MovingElement[];
   const moving = things.length ? make() : null;
   for (const e of things) addMapOutline(moving!, e, at, camera.zoom);
+  const flying = elements.filter(isDrone);
+  const drones = flying.length ? make() : null;
+  for (const e of flying) addMapOutline(drones!, e, at, camera.zoom);
+  const balls = elements.filter(isMine);
+  const mines = balls.length ? make() : null;
+  for (const e of balls) {
+    const p = at(e.x, e.y);
+    const r = e.size * 0.4 * camera.zoom;
+    mines!.moveTo(p.x + r, p.y);
+    mines!.arc(p.x, p.y, r, 0, Math.PI * 2);
+  }
+  const winds = elements.filter(isWind);
+  const wind = winds.length ? make() : null;
+  for (const e of winds) {
+    const p = at(e.x, e.y);
+    wind!.rect(p.x, p.y, e.width * camera.zoom, e.height * camera.zoom);
+  }
   const levers = elements.filter(isRealTrigger);
   const triggers = levers.length ? make() : null;
   for (const e of levers) {
@@ -109,7 +133,7 @@ function shapesAt(ctx: CanvasRenderingContext2D | null, elements: readonly Level
     const p = at(e.x + (e.width - w) / 2, e.y + e.height - h);
     triggers!.rect(p.x, p.y, w * camera.zoom, h * camera.zoom);
   }
-  return { ground, platforms, items, moving, triggers };
+  return { ground, platforms, items, moving, drones, mines, wind, triggers };
 }
 
 export interface MapLevelLook {
@@ -137,7 +161,7 @@ export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, ro
   let drawn = 0;
   for (const room of rooms) {
     const { level } = room;
-    if (!level || !level.elements.some((e) => isTerrain(e) || isItem(e) || isMoving(e) || isRealTrigger(e))) continue;
+    if (!level || !level.elements.some((e) => isTerrain(e) || isItem(e) || isMoving(e) || isRealTrigger(e) || isStillObstacle(e))) continue;
     if (drawn++ === 0) beginGroup(ctx, 'levels', 'Levels');
     // Close up, the clip also keeps edge lines within the room's rounded corners.
     const clipped = edged || outsideElements(room).length > 0;
@@ -174,6 +198,18 @@ export function drawMapLevels(ctx: CanvasRenderingContext2D, L: MapLevelLook, ro
       ctx.strokeStyle = mixColor(look.moving, look.mapGround.toward, look.mapSurface);
       ctx.lineWidth = Math.max(1, thick * 0.6) / scale;
       ctx.stroke(shapes.moving);
+    }
+    if (L.tile * camera.zoom >= MOVING_FROM_PX) {
+      if (shapes.wind) {
+        ctx.fillStyle = look.wind;
+        ctx.globalAlpha = alpha * MAP_WIND;
+        ctx.fill(shapes.wind, 'nonzero');
+        ctx.globalAlpha = alpha;
+      }
+      ctx.fillStyle = ctx.strokeStyle = mixColor(look.surfaces.kill.color, look.mapGround.toward, look.mapSurface);
+      ctx.lineWidth = Math.max(1, thick * 0.6) / scale;
+      if (shapes.drones) ctx.stroke(shapes.drones);
+      if (shapes.mines) ctx.fill(shapes.mines);
     }
     if (shapes.triggers && L.tile * camera.zoom >= MOVING_FROM_PX) {
       ctx.fillStyle = mixColor(look.logic, look.mapGround.toward, look.mapSurface);

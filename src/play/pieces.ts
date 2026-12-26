@@ -1,6 +1,7 @@
 import type { Body } from './body';
 import type { Character } from './character';
 import type { PlayWorld } from './playWorld';
+import { resetHazards, stepHazards } from './hazards';
 import { keepItems, resetItems, stepItems, type Touch } from './items';
 import { keepSignals, resetSignals, stateOf, stepSignals } from './signals';
 import { keepTravel, openDoor, resetTravel, stepTravel, type Mover, type TrapDoor } from './travel';
@@ -54,6 +55,7 @@ export function tread(world: PlayWorld, piece: Touched | null, weight: number): 
 export function stepWorld(world: PlayWorld, dt: number, at: Character, body: Body): readonly Touch[] {
   const touched = stepItems(world.items, at, body, (id) => stateOf(world.signals, id) === 'waits');
   stepSignals(world.signals, at, body);
+  stepHazards(world.hazards, at, body);
   stepTravel(world.travel, dt, at, body);
   world.solid.moving = world.travel.nearMovers;
   for (const piece of world.changed) {
@@ -71,6 +73,7 @@ export function resetWorld(world: PlayWorld): void {
   for (const piece of world.changed) [piece.gone, piece.left, piece.age] = [false, null, 0];
   world.changed.clear();
   resetItems(world.items);
+  resetHazards(world.hazards);
   resetSignals(world.signals);
   resetTravel(world.travel);
   world.solid.moving = world.travel.nearMovers;
@@ -83,6 +86,7 @@ const LONG_GONE = 60;
  * Remembers the level as it is now, for a save point. What it returns puts it
  * back like that. Ground that was only shaking is whole again, and trap doors
  * that nothing holds open are shut, so nobody comes back to a floor on its way out.
+ * Obstacles start afresh, so nobody comes back to a drone on top of them.
  */
 export function keepWorld(world: PlayWorld): () => void {
   const gone = [...world.changed].filter((p) => p.gone);

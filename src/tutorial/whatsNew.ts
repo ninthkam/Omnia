@@ -1377,6 +1377,47 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-6a',
+    title: "What's new: mines, drones and wind",
+    slides: [
+      {
+        title: 'Obstacles',
+        body: [
+          'A new tool ({tool.obstacle}) adds things that are in the way. Pick one with [1] to [3]:',
+          '- Mine: click to place it.',
+          '- Patrol drone: drag from where it starts to where it goes. Drag the dot past the end of its path to add a stop, or make it a loop on the right.',
+          '- Wind: drag a box, then set its direction and strength.',
+          '- They stand still while you edit. A wire can lead to one, which then waits for its trigger.',
+        ],
+        image: '/whats-new/v3-step-6a/draw.png',
+        imageAlt: 'The Obstacles tool in a level with mines, two patrol drones on dashed paths and two boxes of wind',
+      },
+      {
+        title: 'Mines and drones',
+        body: [
+          'Both are deadly to touch, whatever is left in the health bar.',
+          '- A mine that arms when touched is a ring at first. Pass it once and it grows spikes behind you.',
+          '- Drones fly through ground, back and forth or in a loop.',
+          '- Hazard icons are deadly now too. Enemies and bosses still do no harm.',
+          '- Coming back puts them all where they started, also at a save point.',
+        ],
+        image: '/whats-new/v3-step-6a/mines.png',
+        imageAlt: 'The character between a mine that has grown spikes and one that is still a ring, with a drone further on',
+      },
+      {
+        title: 'Wind',
+        body: [
+          'Wind pushes a little on the ground and much more in the air.',
+          '- Upwards, it makes jumps higher and falls softer. A strong one lifts the character off the ground, and carries a glide up.',
+          '- A heavy character is moved less. Weight is in the Character panel ({view.character}).',
+          '- It does not reach under water, or anyone holding on to a wall.',
+        ],
+        image: '/whats-new/v3-step-6a/wind.png',
+        imageAlt: 'The character rising in a shaft of wind that blows up past a high ledge',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

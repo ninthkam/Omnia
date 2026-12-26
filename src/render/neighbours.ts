@@ -12,6 +12,7 @@ import { drawItems } from './levelItems';
 import { drawTriggers } from './logic';
 import { STILL, type LevelScene } from './level';
 import { drawMoving } from './moving';
+import { drawMines, drawWind } from './obstacles';
 import { drawOpening, drawWallPieces, fadeBack, onScreen } from './openings';
 import { beginGroup, endGroup, newPath } from './paths';
 import { addOutline, themedRoomColors } from './rooms';
@@ -20,7 +21,7 @@ import { drawTerrain, type TerrainScene } from './terrain';
 const NOTHING: ReadonlySet<LevelElement> = new Set();
 
 /**
- * The levels next door, in the neighbour view: ground, items, moving things,
+ * The levels next door, in the neighbour view: ground, items, moving things, obstacles,
  * levers and plates, drawn as in an open level and then dimmed together, so
  * floors and doorways can be lined up without mistaking them for the open
  * one. What is for its own level only (markup, wires, areas, camera zones,
@@ -77,6 +78,8 @@ function drawOne(ctx: CanvasRenderingContext2D, s: LevelScene & TerrainScene, ne
     ctx.save();
     ctx.clip(inside, 'evenodd');
     drawTerrain(ctx, s, visible, NOTHING, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
+    drawWind(ctx, s, visible, NOTHING);
+    drawMines(ctx, s, visible, NOTHING);
     drawMoving(ctx, s, visible, NOTHING);
     drawTriggers(ctx, s, visible, NOTHING);
     drawItems(ctx, s, visible, NOTHING);

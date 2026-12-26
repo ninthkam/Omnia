@@ -43,6 +43,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.item',
   'tool.figure',
   'tool.moving',
+  'tool.obstacle',
   'tool.arc',
   'tool.route',
   'tool.callout',
@@ -85,6 +86,7 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.item',
   'tool.figure',
   'tool.moving',
+  'tool.obstacle',
   'tool.arc',
   'tool.route',
   'tool.callout',
@@ -118,6 +120,7 @@ export type ActionId =
   | 'tool.item'
   | 'tool.figure'
   | 'tool.moving'
+  | 'tool.obstacle'
   | 'tool.arc'
   | 'tool.route'
   | 'tool.callout'
@@ -198,6 +201,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.figure', keys: ['C'] },
   // Moving things (v2 step 4b). M is the minimap on the map. 1 to 4 pick one while the tool is active.
   { action: 'tool.moving', keys: ['M'] },
+  // Obstacles (v3 step 6a). 1 to 3 pick one while the tool is active.
+  { action: 'tool.obstacle', keys: ['O'] },
   // Markup in a level (v2 step 5). R and T are Room and Text on the map. 1 to 3 pick the kind of route while the tool is active.
   { action: 'tool.arc', keys: ['J'] },
   { action: 'tool.route', keys: ['R'] },
