@@ -63,7 +63,7 @@ npm run shots        # remake the "What's new" pictures (public/whats-new); add 
 
 Each time Omnia opens, a short splash flows into the start menu
 (`src/ui/StartScreen.tsx`; the logo's shapes are in `src/ui/logo.ts`):
-Continue, New world, Load world, Sample world (`src/samples/sampleWorld.ts`),
+Continue, New world, Load world, Sample world (`src/samples/sampleWorld.ts`), Sample level (`sampleLevel.ts` beside it),
 Recover, the tour, shortcuts and Settings (this computer's preferences). A
 click or any key skips the splash; World menu → Main menu brings the menu
 back. The Tour of Omnia (`src/tutorial/tour.ts`) walks through every feature
@@ -100,7 +100,7 @@ OMNIA_BASE=/Omnia/ npx vite preview   # http://localhost:4173/Omnia/
 | `src/export` | PNG and SVG export: what an export covers and its size, and the SVG recording context the renderer draws into. |
 | `src/tools` | Tools (Select, Room, Door, Icon, Text). Gestures preview live and commit one command. |
 | `src/dev` | Development-only helpers: the seeded stress-map generator. |
-| `src/samples` | The hand-made sample world offered on the start menu. |
+| `src/samples` | The hand-made sample world and sample level offered on the start menu. |
 | `src/icons` | The built-in icon glyphs, as SVG path data (canvas, panels and SVG export share them). |
 | `src/input` | Keymap data, play mode's keyboard and gamepad controls, wheel/trackpad handling, platform helpers. |
 | `src/themes` | Themes as data (Classic Draft, Neon Draft, Flat Blocks, Outline). |

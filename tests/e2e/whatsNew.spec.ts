@@ -21,6 +21,15 @@ const imageCheck = (page: Page, src: string) =>
     return colours.size > 8 ? 'ok' : 'is blank';
   }, src);
 
+test('the open chapter is in sight in the list, also when the list is longer than the popup', async ({ page }) => {
+  await openApp(page, { prefs: { whatsNewSeen: WHATS_NEW.at(-2)!.id } });
+  await expect(page.getByTestId('whats-new')).toBeVisible();
+  const chapters = page.getByTestId('whats-new-chapter');
+  await expect(chapters.last()).toHaveAttribute('aria-current', 'true');
+  await expect(chapters.last()).toBeInViewport({ ratio: 1 });
+  await expect(chapters.first()).not.toBeInViewport();
+});
+
 test('the tour opens once by itself, steps through chapters, and reopens from the help menu', async ({ page }) => {
   const errors = await openApp(page, { tour: true });
   const tour = page.getByTestId('tour');

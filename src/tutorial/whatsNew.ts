@@ -1506,6 +1506,35 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-7b',
+    title: 'The sample level',
+    slides: [
+      {
+        title: 'A finished level to play',
+        body: [
+          'Choose Sample level in the start menu, then press [Return]. It is a course over three floors, from easy to hard.',
+          '- It has at least one of every kind of piece, with a short note beside most of them. The notes show while you edit, not while you play.',
+          '- The character has every ability but one: Deep Breath, which lies at the bottom of the pool.',
+          '- To get to the start menu, open the menu at the top left and choose Main menu. The world you have open is kept in Recover.',
+        ],
+        image: '/whats-new/v3-step-7b/rocket.png',
+        imageAlt: 'The sample level being played: the character jumps from one low wall to the next while a rocket from a turret comes after it',
+      },
+      {
+        title: 'Take it apart',
+        body: [
+          'The sample level is an ordinary level, so you can change anything in it and play it again.',
+          '- Move a ledge and see whether the jump arcs still work.',
+          '- Switch an ability off in the Character panel ({view.character}) and find out where you get stuck.',
+          '- {view.markup} hides the notes and routes, and [Esc] goes back to the map.',
+          '- Choosing Sample level again opens a fresh one.',
+        ],
+        image: '/whats-new/v3-step-7b/course.png',
+        imageAlt: 'The whole course: spikes, a bumper and tall walls along the top, water, a climbable wall and a slope in the middle, and obstacles along the bottom',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

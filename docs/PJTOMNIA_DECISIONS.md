@@ -613,6 +613,13 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | An arc that ends in the air is possible if the character passes through that place, so jumps to a pickup can be checked | Claude Code, v3 step 7a |
 | 2026-12-26 | An arc that cannot be made turns the red of kill floors and gets a cross; one that can keeps its colour and gets a tick, so the two differ in more than colour. Exported pictures show neither, as they are for planning | Claude Code, v3 step 7a |
 | 2026-12-26 | Checks run only while markup shows, for 4 ms a frame, and wait while a level is played | Claude Code, v3 step 7a |
+| 2026-12-26 | The sample level is a world of its own, Proving Grounds: one room of 120 by 60 tiles with the course on three floors, and a small room behind its last door. Choosing it opens the level itself, so one press plays it | Claude Code, v3 step 7b |
+| 2026-12-26 | The character of the sample level has every ability switched on, but Water breath is linked to Deep Breath, which lies in the pool. So the course also shows an ability being found | Claude Code, v3 step 7b |
+| 2026-12-26 | The notes in the sample level show while editing and not in play, like all markup, so the course is read before it is played | Claude Code, v3 step 7b |
+| 2026-12-26 | A test plays the whole course with recorded choices, not recorded keys: it waits for platforms and drones as a player would. If a later change to movement breaks the course, the test says at which part | Claude Code, v3 step 7b |
+| 2026-12-26 | A test compares the sample level with the lists of all pieces, so a new kind of piece fails it until the course has one | Claude Code, v3 step 7b |
+| 2026-12-26 | The large level of the performance test is 35 copies of the course in one room, about 3,900 pieces, so every kind of piece is at work at once | Claude Code, v3 step 7b |
+| 2026-12-26 | The list of chapters in What's New and the tour scrolls to the open chapter, as it has become longer than the popup | Claude Code, v3 step 7b |
 
 ## Open questions
 

@@ -5,6 +5,7 @@ import type { ProjectSession } from '../editor/projectSession';
 import { DEFAULT_KEYMAP, shortcutLabel } from '../input/keymap';
 import { IS_MAC } from '../input/platform';
 import { sheetThumbnail } from '../render/thumbnail';
+import { createSampleLevel } from '../samples/sampleLevel';
 import { createSampleWorld } from '../samples/sampleWorld';
 import { getTheme } from '../themes';
 import { RecoverDialog } from './FileMenu';
@@ -63,7 +64,7 @@ class StartScreenState {
 export const startScreen = new StartScreenState();
 
 interface Item {
-  id: 'continue' | 'new' | 'load' | 'sample' | 'recover' | 'tour' | 'shortcuts' | 'settings';
+  id: 'continue' | 'new' | 'load' | 'sample' | 'sampleLevel' | 'recover' | 'tour' | 'shortcuts' | 'settings';
   label: string;
   shortcut?: string;
   about: string;
@@ -112,6 +113,7 @@ function StartScreenBody(props: {
     { id: 'new', label: 'New world', about: 'Start a blank world. The one open now is kept in Recover.' },
     { id: 'load', label: 'Load world…', shortcut: shortcutLabel(DEFAULT_KEYMAP, 'file.open', IS_MAC), about: 'Open a world saved as a .omnia.json file.' },
     { id: 'sample', label: 'Sample world', about: 'Explore Lantern Hollow: 27 rooms over two sheets, every kind of door, and keys and abilities to find. The world open now is kept in Recover.' },
+    { id: 'sampleLevel', label: 'Sample level', about: 'Play a finished level: a course from easy to hard that uses every kind of piece, with a character who can do everything. Press Return to play. The world open now is kept in Recover.' },
     { id: 'recover', label: 'Recover…', about: 'Bring back an earlier version: snapshots are taken every 5 minutes while you edit, and before a world is replaced.' },
     { id: 'tour', label: 'Tour of Omnia', about: 'Every feature, in a few minutes.', gap: true },
     { id: 'shortcuts', label: 'Keyboard shortcuts', about: 'All the shortcuts in one table.' },
@@ -187,6 +189,11 @@ function StartScreenBody(props: {
         enter();
       } else if (item.id === 'sample') {
         await session.openWorld(createSampleWorld(), 'Before opening the sample world', 'Opened the sample world (the world before it is in Recover)');
+        enter();
+      } else if (item.id === 'sampleLevel') {
+        const doc = createSampleLevel();
+        await session.openWorld(doc, 'Before opening the sample level', 'Opened the sample level (the world before it is in Recover). Press Return to play');
+        editor.openLevel(doc.sheets[0]!.rooms[0]!.id);
         enter();
       } else if (item.id === 'load') {
         const before = editor.notice;

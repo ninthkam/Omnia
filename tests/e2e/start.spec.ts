@@ -36,7 +36,7 @@ test('the splash flows into the menu; a key skips to the menu without reaching t
   expect(await hook(page, (o: any) => o.view.toolId)).toBe('select');
   // An empty world: nothing to continue, so New world comes first.
   await expect(page.getByTestId('start-continue')).toHaveCount(0);
-  await expect(page.getByTestId('start-menu').getByRole('menuitem')).toHaveText(['New world', /Load world…/, 'Sample world', 'Recover…', 'Tour of Omnia', 'Keyboard shortcuts', 'Settings']);
+  await expect(page.getByTestId('start-menu').getByRole('menuitem')).toHaveText(['New world', /Load world…/, 'Sample world', 'Sample level', 'Recover…', 'Tour of Omnia', 'Keyboard shortcuts', 'Settings']);
   await expect(page.getByTestId('start-new')).toBeFocused();
   // The arrow keys move through the items; the card describes the one picked.
   await page.keyboard.press('ArrowDown');
@@ -134,6 +134,28 @@ test('Sample world opens Lantern Hollow; the world before it is kept in Recover'
   expect(await hook(page, (o: any) => o.view.lastRender.roomsDrawn)).toBeGreaterThan(10);
   const snaps = await page.evaluate(async () => (await (window as any).__omnia.autosaver.listSnapshots()).map((s: any) => s.reason));
   expect(snaps).toContain('Before opening the sample world');
+  expect(errors).toEqual([]);
+});
+
+test('Sample level opens the course, one press plays it, and the world before it is kept in Recover', async ({ page }) => {
+  const errors = await openApp(page);
+  await load(page, THEME_SCENE);
+  await mainMenu(page);
+  await page.getByTestId('start-sampleLevel').click();
+  await expect(page.getByTestId('start')).toHaveCount(0);
+  expect(await hook(page, (o) => o.editor.doc.name)).toBe('Proving Grounds (sample)');
+  await expect(page.getByTestId('level-bar')).toContainText('The Course');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => ((window as any).__omnia.view.play.session?.ticks ?? 0) > 30);
+  await page.keyboard.press('Escape');
+  expect(await hook(page, (o: any) => o.editor.canUndo)).toBe(false);
+  // The arcs are checked, as the notes beside them say.
+  await page.waitForFunction(() => !(window as any).__omnia.view.jumps.busy);
+  // Esc goes back to the map, with both rooms.
+  await page.keyboard.press('Escape');
+  expect(await roomCount(page)).toBe(2);
+  const snaps = await page.evaluate(async () => (await (window as any).__omnia.autosaver.listSnapshots()).map((s: any) => s.reason));
+  expect(snaps).toContain('Before opening the sample level');
   expect(errors).toEqual([]);
 });
 

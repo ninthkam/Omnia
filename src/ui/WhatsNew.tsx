@@ -133,6 +133,11 @@ function SlideShow(props: {
     return () => loading.forEach((img) => (img.src = ""));
   }, []);
 
+  // The list is longer than the popup: keep the open chapter in sight.
+  useEffect(() => {
+    ref.current!.querySelector(".wn-chapter.on")?.scrollIntoView({ block: "nearest" });
+  }, [at.chapter]);
+
   const go =(i: number) => setIndex(Math.max(0, Math.min(flat.length - 1, i)));
   const firstOf = (ci: number) => flat.findIndex((f) => f.chapter === ci);
 
