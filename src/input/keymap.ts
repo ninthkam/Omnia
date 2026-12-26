@@ -50,6 +50,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.logic',
   'tool.camera',
   'view.markup',
+  'trails.clear',
   'view.photos',
   'view.neighbours',
   'level.play',
@@ -93,6 +94,7 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.logic',
   'tool.camera',
   'view.markup',
+  'trails.clear',
   'view.photos',
   'view.neighbours',
   'level.play',
@@ -127,6 +129,7 @@ export type ActionId =
   | 'tool.logic'
   | 'tool.camera'
   | 'view.markup'
+  | 'trails.clear'
   | 'view.photos'
   | 'view.neighbours'
   | 'ground.type1'
@@ -208,6 +211,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.route', keys: ['R'] },
   { action: 'tool.callout', keys: ['T'] },
   { action: 'view.markup', keys: ['H'] },
+  // The lines of the last attempts at playing a level (v3 step 7a).
+  { action: 'trails.clear', keys: ['X'] },
   // Trace photos (v2 step 7a).
   { action: 'view.photos', keys: ['U'] },
   // The levels next door (v2 step 7c).

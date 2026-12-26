@@ -223,6 +223,7 @@ test('ranges show while editing, and not with the markup hidden or in play', asy
   expect(await red()).toBeGreaterThan(shown / 2);
   // Too far from the turret for it to fire. Larger in play, it is still only the turret that is red.
   await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__omnia.view.play.camera);
   const { zoom, ratio } = await page.evaluate(() => ({ zoom: (window as any).__omnia.view.play.camera.zoom, ratio: devicePixelRatio }));
   expect(await red()).toBeLessThan((T * zoom * ratio) ** 2);
 });

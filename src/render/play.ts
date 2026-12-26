@@ -9,6 +9,7 @@ import { renderLevel, type LevelScene } from './level';
 import { openingNow } from './openings';
 import { exitWords, lockWords, touchWords, type Names } from './playWords';
 import type { TerrainScene } from './terrain';
+import { drawTrails } from './trails';
 
 /** Draws a level being played: the level itself, then the character, with everything outside one camera view covered. */
 export interface PlayScene {
@@ -26,6 +27,7 @@ export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
   const { camera, theme, tile, origin } = level;
   renderLevel(ctx, level);
   drawBarriers(ctx, level, s.openings);
+  drawTrails(ctx, level, frame.attempts);
   const at = (p: Vec) => worldToScreen(camera, { x: p.x * tile + origin.x, y: p.y * tile + origin.y });
   const tall = level.player * camera.zoom;
   if (frame.death) drawDeath(ctx, at(frame.death), tall, frame.death.age, theme);

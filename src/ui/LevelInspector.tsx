@@ -77,6 +77,19 @@ export function LevelInspector(props: { editor: Editor; roomId: string; prefs: P
         </Section>
       )}
 
+      {view?.play.trails && (
+        <Section title="Run trails">
+          <p class="hint" data-testid="level-trails">
+            The lines show where you went when you last played, the newest the clearest. A cross is where you died. They are not saved.
+          </p>
+          <div class="button-row">
+            <button type="button" class="btn" data-testid="level-trails-clear" onClick={() => view.play.clearTrails()}>
+              Clear (X)
+            </button>
+          </div>
+        </Section>
+      )}
+
       {selected.length > 0 && (
         <Section title="Selected">
           <p data-testid="terrain-selected">{terrainText(selected)}</p>
@@ -112,7 +125,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string; prefs: P
       <ObstacleSection editor={editor} roomId={roomId} selected={selected} />
       <LogicSection editor={editor} roomId={roomId} selected={selected} />
       <ZoneSection editor={editor} roomId={roomId} selected={selected} />
-      <MarkupSection editor={editor} roomId={roomId} selected={selected} />
+      <MarkupSection editor={editor} view={view} roomId={roomId} selected={selected} />
 
       {shape && (
         <Section title={`Points (${all.length})`}>

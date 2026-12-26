@@ -7,11 +7,12 @@ import { cameraSize, clampTilesPerCell, levelOrigin, playerHeight, tileSize } fr
 import { currentCharacter, movesGivenBy } from '../model/characters';
 import { isTrace } from '../model/photos';
 import { isFigure } from '../model/terrain';
-import type { LevelElement, Project, Room, Vec } from '../model/types';
+import type { Id, LevelElement, Project, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
 import { kitOf } from '../play/profile';
 import { PlaySession } from '../play/session';
 import { inPlay, setUpPlay } from '../play/setup';
+import type { Attempt } from '../play/trail';
 import { STILL } from '../render/level';
 import { cameraFor, renderPlay } from '../render/play';
 import { getTheme } from '../themes';
@@ -64,6 +65,8 @@ export class PlayMode {
   private listeners = new Set<() => void>();
   private cleanup: (() => void)[] = [];
   paused = false;
+  /** The last attempts at the open level, which stay over it after play stops. In tiles of the size they were made at. */
+  trails: { room: Id; tile: number; attempts: readonly Attempt[] } | null = null;
   /** Whether the gamepad was used last, for what the bar says. */
   usingPad = false;
 
@@ -98,6 +101,7 @@ export class PlayMode {
     if (this.now || editor.levelRoomId === null) return false;
     const room = editor.index.room(editor.levelRoomId);
     if (!room) return false;
+    this.trails = null;
     this.host.cancelGesture();
     editor.cancelPreview();
     const { doc } = editor;
@@ -132,17 +136,37 @@ export class PlayMode {
     cancelAnimationFrame(this.frameId);
     for (const c of this.cleanup) c();
     this.cleanup = [];
+    const { room, doc, session } = this.now;
     this.now = null;
     this.camera = null;
     this.paused = false;
+    this.keepTrails(room, tileSize(doc.settings), session.trail.attempts);
     this.tell();
     this.host.drawNow();
     this.host.canvas.focus({ preventScroll: true });
   }
 
+  private keepTrails(room: Room, tile: number, attempts: readonly Attempt[]): void {
+    const { editor } = this.host;
+    // Play also stops because another level was opened.
+    if (attempts.length === 0 || editor.levelRoomId !== room.id) return;
+    this.trails = { room: room.id, tile, attempts };
+    editor.say(attempts.length === 1 ? 'The line shows the way you went (X clears it)' : `The lines show your last ${attempts.length} attempts (X clears them)`);
+    editor.dispatch(null);
+  }
+
+  clearTrails(): void {
+    if (!this.trails) return;
+    this.trails = null;
+    this.host.editor.say('Trails cleared');
+    this.host.editor.dispatch(null);
+  }
+
   /** Play is of the level as it was at the start, so it ends if that is no longer what is open. The character may change, even while a slider is dragged. */
   check(): void {
     const { now } = this;
+    // Trails go once their level is closed.
+    if (this.trails && this.host.editor.levelRoomId !== this.trails.room) this.trails = null;
     if (!now) return;
     const { editor } = this.host;
     if (editor.doc.sheets !== now.doc.sheets || editor.doc.settings !== now.doc.settings || editor.levelRoomId !== now.room.id) return this.stop();

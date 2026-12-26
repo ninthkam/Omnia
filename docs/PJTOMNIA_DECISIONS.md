@@ -600,6 +600,19 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | Ranges of all obstacles show faintly while editing, and stronger for those selected. They hide with the markup (H) and are never in pictures or in play | Claude Code, v3 step 6b |
 | 2026-12-26 | What is deadly is drawn in red. Crushers and turrets are yellow like moving things, with red spikes and barrels, as they are solid or harmless otherwise | Claude Code, v3 step 6b |
 | 2026-12-26 | Save format 24 adds crushers, chase drones and rocket turrets. Older worlds open unchanged | Claude Code, v3 step 6b |
+| 2026-12-26 | Every jump arc drawn in a level is tried out by the test character and marked as possible or not. While one is dragged, everywhere the character could land from that take-off shows too | User (answered Claude Code question, v3 step 7) |
+| 2026-12-26 | A check may use every move the character has now, by the Character panel and Player has. If a jump is out of reach, it says which ability would make it possible | User (answered Claude Code question, v3 step 7) |
+| 2026-12-26 | The last few attempts show as fading lines while playing, with a mark where each ended. After Stop they stay over the level until it is played again or closed, or a key is pressed. They are never saved | User (answered Claude Code question, v3 step 7) |
+| 2026-12-26 | The sample level has its own entry in the start menu. It is a small world with one large room, a course from easy to hard, and a character who has every ability | User (answered Claude Code question, v3 step 7) |
+| 2026-12-26 | Step 7 is built in two parts, each with a review: 7a is run trails and jump checks, 7b the sample level and the performance test | User (approved plan, v3 step 7) |
+| 2026-12-26 | A check tries a well-chosen set of ways to jump, as trying every possible input took 34 seconds for one take-off. So a cross means that no way was found, not that there is none | User (approved plan, v3 step 7) |
+| 2026-12-26 | During a check everything that moves stands still at its start, and drones, crushers and turrets are left out. Kill floors and mines are deadly | User (approved plan, v3 step 7) |
+| 2026-12-26 | X clears the trails. H hides them with the markup | User (approved plan, v3 step 7) |
+| 2026-12-26 | If a jump is out of reach, every single ability that would make it possible is named ("Needs Double jump or Dash"), as naming only one would suggest the others do not help | Claude Code, v3 step 7a |
+| 2026-12-26 | Only the two ends of an arc count for its check, each within about a tile, or three from the top of a wall that was climbed. The drawn top is a sketch, and a real jump rarely follows it exactly | Claude Code, v3 step 7a |
+| 2026-12-26 | An arc that ends in the air is possible if the character passes through that place, so jumps to a pickup can be checked | Claude Code, v3 step 7a |
+| 2026-12-26 | An arc that cannot be made turns the red of kill floors and gets a cross; one that can keeps its colour and gets a tick, so the two differ in more than colour. Exported pictures show neither, as they are for planning | Claude Code, v3 step 7a |
+| 2026-12-26 | Checks run only while markup shows, for 4 ms a frame, and wait while a level is played | Claude Code, v3 step 7a |
 
 ## Open questions
 

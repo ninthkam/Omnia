@@ -427,6 +427,7 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Play the level (Esc stops)', actions: ['level.play'] },
       { label: 'Character settings', actions: ['view.character'] },
       { label: 'Show or hide markup, wires and zones', actions: ['view.markup'] },
+      { label: 'Clear the trails of your last attempts', actions: ['trails.clear'] },
       { label: 'Show or hide trace photos', actions: ['view.photos'] },
       { label: 'Show or hide neighbouring levels', actions: ['view.neighbours'] },
       { label: 'Open a neighbouring level', keys: 'Double-click it' },

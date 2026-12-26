@@ -29,6 +29,8 @@ const ARROW_EVERY_PX = 120;
 const DASHES = { intended: [], secret: [0.1, 7], return: [11, 7], arc: [6, 5] } as const;
 const WIDTHS = { intended: 3, secret: 3.5, return: 3, arc: 2 } as const;
 type LineKind = keyof typeof DASHES;
+/** The gap between a jump's top, which can be dragged, and its tick or cross. */
+const CHECK_ABOVE_PX = 8;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -62,12 +64,58 @@ export function drawMarkupLines(ctx: CanvasRenderingContext2D, s: Scene, visible
   for (const kind of [...ROUTE_KINDS, 'arc'] as const) {
     const own = lines.filter((e) => kindOf(e) === kind);
     const color = kind === 'arc' ? look.arc : look.routes[kind];
-    drawLines(ctx, s, own.filter((e) => !outside.has(e)), kind, color);
+    const [good, bad] = [own.filter((e) => !outside.has(e) && !fails(s, e)), own.filter((e) => !outside.has(e) && fails(s, e))];
+    drawLines(ctx, s, good, kind, color);
+    drawLines(ctx, s, bad, kind, s.theme.level.surfaces.kill.color);
     drawLines(ctx, s, own.filter((e) => outside.has(e)), kind, s.theme.overlap.color);
   }
   ctx.setLineDash([]);
+  drawChecks(ctx, s, lines.filter(isArc));
   ctx.lineCap = 'butt';
   ctx.globalAlpha = 1;
+}
+
+/** Whether a jump was tried and not made. */
+function fails(s: Scene, e: ArcElement | RouteElement): boolean {
+  const verdict = isArc(e) ? s.jumpCheck?.(e) : null;
+  return !!verdict && verdict.kind !== 'yes';
+}
+
+/** Over the top of each jump: a tick if it can be made, and a cross if not. */
+function drawChecks(ctx: CanvasRenderingContext2D, s: Scene, arcs: readonly ArcElement[]): void {
+  const px = s.tile * s.camera.zoom;
+  if (!s.jumpCheck || px < DETAIL_FROM_PX) return;
+  const { theme } = s;
+  const r = beatRadius(px);
+  for (const e of arcs) {
+    const verdict = s.jumpCheck(e);
+    if (!verdict) continue;
+    const top = place(s, e.top);
+    const c = { x: top.x, y: top.y - r - CHECK_ABOVE_PX };
+    if (c.x < -20 || c.y < -20 || c.x > s.width + 20 || c.y > s.height + 20) continue;
+    const yes = verdict.kind === 'yes';
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = yes ? theme.level.markup.arc : theme.level.surfaces.kill.color;
+    ctx.strokeStyle = theme.canvas.background;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fill();
+    const k = r * 0.42;
+    ctx.beginPath();
+    if (yes) {
+      ctx.moveTo(c.x - k * 1.1, c.y + k * 0.1);
+      ctx.lineTo(c.x - k * 0.25, c.y + k * 0.95);
+      ctx.lineTo(c.x + k * 1.15, c.y - k * 0.85);
+    } else {
+      ctx.moveTo(c.x - k, c.y - k);
+      ctx.lineTo(c.x + k, c.y + k);
+      ctx.moveTo(c.x + k, c.y - k);
+      ctx.lineTo(c.x - k, c.y + k);
+    }
+    ctx.lineWidth = Math.max(1.5, r * 0.26);
+    ctx.stroke();
+  }
 }
 
 function drawLines(ctx: CanvasRenderingContext2D, s: Scene, lines: readonly (ArcElement | RouteElement)[], kind: LineKind, color: string): void {

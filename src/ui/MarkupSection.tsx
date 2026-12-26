@@ -4,7 +4,8 @@ import { deleteBeat, deletePoints, setRounded, setRouteKind } from '../editor/le
 import { tileSize } from '../model/levels';
 import { arcText, beatsOf, isArc, isCallout, isMarkup, isRoute, routeKind, ROUTE_KINDS, ROUTE_LABELS } from '../model/markup';
 import { withoutPoints } from '../model/points';
-import type { Beat, LevelElement, MarkupElement, RouteElement, RouteKind } from '../model/types';
+import { ABILITIES } from '../model/characters';
+import type { ArcElement, Beat, LevelElement, MarkupElement, RouteElement, RouteKind } from '../model/types';
 import { getTheme } from '../themes';
 import type { CanvasView } from '../view/canvasView';
 import { NumberField, Row, Section, TextArea, TextField, Toggle } from './fields';
@@ -58,8 +59,8 @@ export function MarkupToolBar(props: { editor: Editor; view: CanvasView | null }
 }
 
 /** The selected jumps, routes and callouts. */
-export function MarkupSection(props: { editor: Editor; roomId: string; selected: readonly LevelElement[] }) {
-  const { editor, roomId, selected } = props;
+export function MarkupSection(props: { editor: Editor; view: CanvasView | null; roomId: string; selected: readonly LevelElement[] }) {
+  const { editor, view, roomId, selected } = props;
   const marks = selected.filter(isMarkup);
   if (marks.length === 0) return null;
   const change = (label: string, list: readonly MarkupElement[], fn: (e: MarkupElement) => MarkupElement) =>
@@ -75,7 +76,8 @@ export function MarkupSection(props: { editor: Editor; roomId: string; selected:
       {single && isArc(single) && (
         <Section title="Jump arc">
           <p data-testid="arc-size">{arcText(single, tile)}</p>
-          <p class="hint">Drag either end to move it, or the point at the top to change how high it goes and how it leans. This is only a drawing: nothing checks whether the jump is possible.</p>
+          <JumpCheck view={view} arc={single} />
+          <p class="hint">Drag either end to move it, or the point at the top to change how it looks. Only the two ends count for the check, not the shape of the line.</p>
         </Section>
       )}
 
@@ -125,6 +127,32 @@ export function MarkupSection(props: { editor: Editor; roomId: string; selected:
           <p class="hint">Double-click a callout to type in place. Drag either end of its line to move the spot or the text.</p>
         </Section>
       )}
+    </>
+  );
+}
+
+/** Whether the character can make a jump, and if not, why. */
+function JumpCheck(props: { view: CanvasView | null; arc: ArcElement }) {
+  const { view, arc } = props;
+  const verdict = view?.jumps.shown(arc) ?? null;
+  const labels = verdict?.kind === 'needs' ? ABILITIES.filter((a) => verdict.abilities.includes(a.id)).map((a) => a.label) : [];
+  const any = labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`;
+  const [text, more] = !verdict
+    ? ['Checking…', '']
+    : {
+        yes: ['Possible', 'The character made this jump with the moves it has now.'],
+        needs: [`Needs ${any}`, labels.length < 2 ? 'The character cannot make it now, but could with this ability.' : 'The character cannot make it now, but could with any one of these.'],
+        no: ['Not possible', 'The character tried it in many ways and never made it, not with one more ability either. That is not proof: moving things stand still during a check.'],
+        noStart: ['No ground to take off from', 'Move the start of the arc to where the character can stand.'],
+        noEnd: ['No room to land', 'The end of the arc is inside the ground, or the character does not fit there.'],
+      }[verdict.kind];
+  const state = !verdict ? '' : verdict.kind === 'yes' ? 'ok' : 'bad';
+  return (
+    <>
+      <p class={`jump-check ${state}`} data-testid="arc-check" data-state={verdict?.kind ?? 'checking'}>
+        {state && <span aria-hidden="true">{state === 'ok' ? '✓' : '✕'}</span>} {text}
+      </p>
+      {more && <p class="hint">{more}</p>}
     </>
   );
 }

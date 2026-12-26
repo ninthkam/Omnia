@@ -8,7 +8,8 @@ import { isWire } from '../model/logic';
 import { bodyBox, isMoving } from '../model/moving';
 import type { PointedElement } from '../model/points';
 import { isBlock, isPlatform, isShape, isTerrain, ringsOf } from '../model/terrain';
-import type { BlockElement, CalloutElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, SurfaceKind, Vec } from '../model/types';
+import type { ArcElement, BlockElement, CalloutElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, SurfaceKind, Vec } from '../model/types';
+import type { Verdict } from '../play/jumps';
 import { worldToScreen } from '../view/camera';
 import { mixColor } from './color';
 import type { LevelScene } from './level';
@@ -37,6 +38,8 @@ export interface TerrainScene {
   selectedBeat: string | null;
   /** The callout whose text is being typed, as typed so far. */
   calloutTyping: CalloutElement | null;
+  /** What came of checking a jump arc, or null if that is not known yet. Not for pictures. */
+  jumpCheck?: (e: ArcElement) => Verdict | null;
   /** While playing: ground that is shaking or gone, by its id. */
   changed?: ReadonlyMap<string, Piece>;
 }

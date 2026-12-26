@@ -11,6 +11,7 @@ import type { PlayWorld } from './playWorld';
 import type { Kit, Moves } from './profile';
 import { leverAt, type Signals, type Trigger } from './signals';
 import { nearestFit, standingFit } from './spawn';
+import { Trail, type Attempt } from './trail';
 import { shownAt, type Shown } from './travel';
 
 /**
@@ -64,6 +65,8 @@ export interface PlayFrame {
   share: number;
   /** How long this go has lasted, in seconds. */
   time: number;
+  /** The ways it went in the last few attempts, the oldest first. */
+  attempts: readonly Attempt[];
   /** The save point it goes back to. */
   savedAt: string | null;
   /** The item last touched to some effect, for a moment afterwards. */
@@ -92,6 +95,7 @@ export class PlaySession {
   /** How many ticks have passed. */
   ticks = 0;
   deaths = 0;
+  readonly trail = new Trail();
   private was: { x: number; y: number };
   private camera: Vec;
   private cameraWas: Vec;
@@ -202,9 +206,11 @@ export class PlaySession {
     if (outcome === 'dead') {
       this.deaths++;
       this.death = { x: c.x, y: c.y, tick: this.ticks };
+      this.trail.end({ x: c.x, y: c.y - this.body.height / 2 });
       this.respawn();
       return;
     }
+    this.trail.mark(c.x, c.y - this.body.height / 2);
     const save = touched.find((t) => t.item.role === 'save');
     if (save) this.save(save.item);
     const to = this.target();
@@ -221,6 +227,7 @@ export class PlaySession {
 
   /** Back to the last save point with the level as it was there, or else to where this go started with everything as it was. */
   respawn(): void {
+    this.trail.end(null);
     if (this.saved) this.saved.restore();
     else resetWorld(this.setup.world);
     this.touched = null;
@@ -274,6 +281,7 @@ export class PlaySession {
       hunters: this.setup.world.hunters,
       share,
       time: this.ticks * TICK + this.ahead * TICK,
+      attempts: this.trail.attempts,
       savedAt: this.saved?.id ?? null,
       touched: this.touched && (this.ticks - this.touched.tick) * TICK < TOUCH_SHOWN ? this.touched.touch : null,
       exit: exitAt(this.setup.exits, c, this.body),

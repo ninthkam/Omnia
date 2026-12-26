@@ -7,12 +7,14 @@ import { cameraSize, clampTilesPerCell, levelOrigin, playerHeight, tileSize } fr
 import { isSingleRect, partBounds, roomBounds, unionRects } from '../model/rooms';
 import { IS_MAC, isModKey, isTypingTarget } from '../input/platform';
 import { classifyWheel, wheelPixels, zoomFactor, type WheelAction } from '../input/wheel';
-import type { CalloutElement, Note, Rect, Room, Vec } from '../model/types';
+import type { ArcElement, CalloutElement, Note, Rect, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
 import { frameTabRect, renderScene, screenFrameLabel, screenFrameRect, type RenderResult } from '../render/renderer';
 import type { TerrainScene } from '../render/terrain';
 import { inRoom, joinedRooms, NeighbourLevels } from '../editor/neighbours';
 import { renderLevel } from '../render/level';
+import { drawReach } from '../render/reach';
+import { drawTrails, type TrailScene } from '../render/trails';
 import { getTheme } from '../themes';
 import { DoorTool } from '../tools/doorTool';
 import { IconTool } from '../tools/iconTool';
@@ -39,7 +41,8 @@ import { RoundEraserTool } from '../tools/level/roundEraserTool';
 import type { DoorGhost } from '../render/doors';
 import { SelectTool } from '../tools/selectTool';
 import type { HandleTarget, LevelFrame, LevelToolId, MapToolId, SnapExclude, Tool, ToolHost, ToolId, ToolPointer } from '../tools/tool';
-import { arcText, markupBounds } from '../model/markup';
+import { arcText, isArc, markupBounds } from '../model/markup';
+import { JumpChecks } from './jumpChecks';
 import { isOverlay, isTrigger, triggerKind } from '../model/logic';
 import type { TriggerGhost, WireDraft } from '../render/logic';
 import { isMoving } from '../model/moving';
@@ -85,6 +88,8 @@ const MARKUP_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['arc', 'route', 'call
 export class CanvasView implements ToolHost, PlayHost {
   /** Playing the open level (v3). */
   readonly play = new PlayMode(this);
+  /** Whether the jump arcs of the open level can be made. */
+  readonly jumps: JumpChecks;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
   private mapTools: Record<MapToolId, Tool> = {
     select: new SelectTool(),
@@ -171,6 +176,7 @@ export class CanvasView implements ToolHost, PlayHost {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Canvas 2D is not available');
     this.ctx = ctx;
+    this.jumps = new JumpChecks(editor, () => this.requestRender());
     this.shown = { sheetId: editor.activeSheetId, levelRoomId: editor.levelRoomId };
     this.shownGeneration = editor.generation;
     this.text = new TextOverlay(
@@ -708,6 +714,7 @@ export class CanvasView implements ToolHost, PlayHost {
   }
 
   destroy(): void {
+    this.jumps.stop();
     this.play.destroy();
     this.text.destroy();
     for (const c of this.cleanup) c();
@@ -731,6 +738,7 @@ export class CanvasView implements ToolHost, PlayHost {
     if (this.width === 0 || this.height === 0) return;
     const t0 = performance.now();
     if (this.play.active) {
+      this.jumps.pause();
       this.play.draw(this.ctx, this.size, this.dpr);
       this.finishFrame(t0);
       return;
@@ -742,6 +750,7 @@ export class CanvasView implements ToolHost, PlayHost {
       this.pointerScreen !== null && this.info.snapActive && !this.pan && !this.spaceHeld;
     const snapMarker = showMarker ? this.snap(screenToWorld(this.camera, this.pointerScreen!), this.modHeld) : null;
     const level = this.levelRoom();
+    this.jumps.look(level !== null && this.prefs.get().showMarkup, this.arcDrawn());
     if (level) {
       const handles = this.tool.id === 'select' && !this.tool.active ? this.handleTarget() : null;
       this.lastRender = renderLevel(this.ctx, {
@@ -771,6 +780,7 @@ export class CanvasView implements ToolHost, PlayHost {
         shapePoints: this.shapePoints(),
         selectedBeat: this.editor.selectedBeat?.beat.id ?? null,
         calloutTyping: this.calloutTyping,
+        jumpCheck: (e) => this.jumps.shown(e),
         contents: this.editor.levelContents,
         player: playerHeight(doc.settings),
         itemGhost: this.tool.id === 'item' ? this.iconGhost : null,
@@ -782,6 +792,11 @@ export class CanvasView implements ToolHost, PlayHost {
         photos: this.prefs.get().showPhotos ? (id) => this.photos.get(doc.pictures, id) : null,
         neighbours: this.prefs.get().showNeighbours ? this.neighbours.of(this.editor.index, this.editor.activeSheet, doc.settings, level.id, measureText) : [],
       });
+      const { trails } = this.play;
+      const { reach } = this.jumps;
+      const over: TrailScene = { camera: this.camera, theme: getTheme(doc.settings.themeId), tile: tileSize(doc.settings), origin: levelOrigin(level) };
+      if (reach) drawReach(this.ctx, over, reach);
+      if (trails && this.prefs.get().showMarkup) drawTrails(this.ctx, { ...over, tile: trails.tile }, trails.attempts);
       this.text.layout();
       this.finishFrame(t0);
       return;
@@ -828,6 +843,13 @@ export class CanvasView implements ToolHost, PlayHost {
   private shapePoints(): TerrainScene['shapePoints'] {
     const shape = this.tool.id === 'select' ? this.editor.selectedPointed : null;
     return shape && { shape, selected: this.editor.pointSelection, dots: !this.tool.active };
+  }
+
+  /** The jump arc that is being drawn now, which is the last thing in the level until it is let go. */
+  private arcDrawn(): ArcElement | null {
+    if (this.tool.id !== 'arc' || !this.tool.active) return null;
+    const last = this.editor.levelContents.at(-1);
+    return last && isArc(last) && this.editor.hasPreview ? last : null;
   }
 
   /** How far and high the selected jump is. */

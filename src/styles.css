@@ -2282,3 +2282,15 @@ body.dragging-preset * {
 .play-paused strong {
   font-size: 22px;
 }
+
+/* Whether the selected jump arc can be made. */
+.jump-check {
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+.jump-check.ok {
+  color: var(--accent);
+}
+.jump-check.bad {
+  color: #ff8a8d;
+}

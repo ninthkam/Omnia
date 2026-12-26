@@ -1154,3 +1154,85 @@ test('editing a level with 2,000 ranges showing is smooth', async ({ page }) => 
   report('2,000 ranges while panning', r);
   check(r);
 });
+
+/** Turns every tenth piece of the big level into a jump arc of up to 20 tiles across. */
+const addArcs = (page: Page) =>
+  page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const t = 8;
+    const change = (e: any, i: number) => {
+      if (i % 10) return e;
+      const { x, y } = e.rects?.[0] ?? e.points?.[1] ?? e;
+      const across = (4 + (i % 17)) * t;
+      return { id: e.id, type: 'arc', from: { x, y }, top: { x: x + across / 2, y: y - 4 * t }, to: { x: x + across, y } };
+    };
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: r.level.elements.map(change) } } : r));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.canvas.focus();
+    return editor.levelContents.filter((e: any) => e.type === 'arc').length;
+  });
+
+test('panning while hundreds of jump arcs are checked is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const box = (await page.getByTestId('canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const arcs = await addArcs(page);
+  await startFrames(page);
+  for (let i = 0; i < 90; i++) {
+    await page.mouse.wheel(i % 30 < 15 ? 12 : -12, 6);
+    await page.waitForTimeout(16);
+  }
+  const busy = await page.evaluate(() => (window as any).__omnia.view.jumps.busy);
+  const r = await stopFrames(page);
+  report(`${arcs} jump arcs being checked while panning (${busy ? 'still at it' : 'done'})`, r);
+  expect(arcs).toBeGreaterThan(300);
+  check(r);
+});
+
+test('drawing a jump arc with its reach in a big level is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await addArcs(page);
+  await page.keyboard.press('j');
+  const box = (await page.getByTestId('canvas').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await startFrames(page);
+  for (let i = 0; i < 90; i++) {
+    await page.mouse.move(x + 60 + 40 * Math.sin(i / 8), y - 30 * Math.cos(i / 8));
+    await page.waitForTimeout(16);
+  }
+  const r = await stopFrames(page);
+  await page.mouse.up();
+  report('drawing a jump arc with its reach', r);
+  check(r);
+});
+
+test('playing with five long trails behind is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await page.evaluate(() => {
+    const { view } = (window as any).__omnia;
+    view.canvas.focus();
+    view.play.start();
+    const { trail } = view.play.session;
+    for (let n = 0; n < 5; n++) {
+      for (let i = 0; i < 7200; i++) trail.mark(100 + 60 * Math.sin(i / 90 + n), 60 + 30 * Math.cos(i / 37 + n));
+      trail.end({ x: 100, y: 60 });
+    }
+  });
+  await startFrames(page);
+  for (const way of ['ArrowRight', 'ArrowLeft', 'ArrowRight']) {
+    await page.keyboard.down(way);
+    await page.waitForTimeout(500);
+    await page.keyboard.up(way);
+  }
+  const r = await stopFrames(page);
+  report('playing with five one-minute trails', r);
+  check(r);
+});
