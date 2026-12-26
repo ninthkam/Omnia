@@ -1,0 +1,290 @@
+import { LevelIndex } from '../editor/levelIndex';
+import type { Editor } from '../editor/editor';
+import { outsideElements } from '../geometry/levelTerrain';
+import { openingsOf, type Opening } from '../geometry/openings';
+import { combine, PAD_AT_REST, playAction, readPad, type PadState, type PlayAction } from '../input/playControls';
+import { cameraSize, clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model/levels';
+import { isTrace } from '../model/photos';
+import { isFigure, isTerrain } from '../model/terrain';
+import type { LevelElement, Project, Room, Vec } from '../model/types';
+import type { MeasureText } from '../model/items';
+import { PlaySession } from '../play/session';
+import { setUpPlay } from '../play/setup';
+import { STILL } from '../render/level';
+import { cameraFor, renderPlay } from '../render/play';
+import { getTheme } from '../themes';
+import type { Camera } from './camera';
+
+/** What play mode needs from the canvas it is shown on. */
+export interface PlayHost {
+  readonly canvas: HTMLCanvasElement;
+  readonly editor: Editor;
+  measureText(): MeasureText;
+  /** Puts away whatever is being done to the level. */
+  cancelGesture(): void;
+  /** Draws now. */
+  drawNow(): void;
+}
+
+interface Playing {
+  session: PlaySession;
+  room: Room;
+  doc: Project;
+  contents: readonly LevelElement[];
+  terrain: LevelIndex;
+  openings: readonly Opening[];
+}
+
+/**
+ * Plays the open level on the canvas: keyboard, gamepad and clicks go to the
+ * character, and the level is drawn as its camera shows it. It only reads the
+ * document, and stops if the document changes.
+ */
+export class PlayMode {
+  private now: Playing | null = null;
+  /** The keys held, oldest first. Two may do the same thing. */
+  private keys: { code: string; action: PlayAction }[] = [];
+  private pad: PadState = PAD_AT_REST;
+  /** Gamepad buttons that were down when play started, or carried on: they count once let go. */
+  private stale: ReadonlySet<PlayAction> = new Set();
+  private lastPadActions: ReadonlySet<PlayAction> = new Set();
+  private camera: Camera | null = null;
+  private frameId = 0;
+  private listeners = new Set<() => void>();
+  private cleanup: (() => void)[] = [];
+  paused = false;
+  /** Whether the gamepad was used last, for what the bar says. */
+  usingPad = false;
+
+  constructor(private host: PlayHost) {}
+
+  get active(): boolean {
+    return this.now !== null;
+  }
+
+  get session(): PlaySession | null {
+    return this.now?.session ?? null;
+  }
+
+  /** The name of the room being played. */
+  get roomName(): string {
+    return this.now?.room.name ?? '';
+  }
+
+  /** Tells when play starts, stops or pauses, not at every frame. */
+  subscribe(l: () => void): () => void {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  }
+
+  private tell(): void {
+    for (const l of this.listeners) l();
+  }
+
+  /** Plays the open level. Returns false if there is none, or nowhere in it to start. */
+  start(): boolean {
+    const { editor } = this.host;
+    if (this.now || editor.levelRoomId === null) return false;
+    const room = editor.index.room(editor.levelRoomId);
+    if (!room) return false;
+    this.host.cancelGesture();
+    editor.cancelPreview();
+    const { doc } = editor;
+    const all = editor.levelContents;
+    const openings = openingsOf(room.id, editor.index.doorsOfRoom(room.id));
+    const setup = setUpPlay(room, all, doc.settings, openings, editor.elementSelection);
+    if (!setup) {
+      editor.say('There is no space for the character in this level');
+      editor.dispatch(null);
+      return false;
+    }
+    const player = playerHeight(doc.settings);
+    const outside = new Set(outsideElements(room, all, player));
+    const contents = all.filter((e) => !isTrace(e) && !isFigure(e) && (isTerrain(e) || !outside.has(e)));
+    const terrain = new LevelIndex().sync(contents, player, this.host.measureText(), editor.wireEnds);
+    terrain.markup = false;
+    this.now = { session: new PlaySession(setup), room, doc, contents, terrain, openings };
+    this.keys = [];
+    this.pad = PAD_AT_REST;
+    this.stale = this.lastPadActions = heldOnPad();
+    this.paused = false;
+    this.listen();
+    this.tell();
+    this.host.canvas.focus({ preventScroll: true });
+    this.frameId = requestAnimationFrame(this.loop);
+    return true;
+  }
+
+  /** Back to the level as it was. */
+  stop(): void {
+    if (!this.now) return;
+    cancelAnimationFrame(this.frameId);
+    for (const c of this.cleanup) c();
+    this.cleanup = [];
+    this.now = null;
+    this.camera = null;
+    this.paused = false;
+    this.tell();
+    this.host.drawNow();
+    this.host.canvas.focus({ preventScroll: true });
+  }
+
+  /** Play is of the level as it was at the start, so it ends if that is no longer what is open. */
+  check(): void {
+    const { editor } = this.host;
+    if (this.now && (editor.doc !== this.now.doc || editor.levelRoomId !== this.now.room.id)) this.stop();
+  }
+
+  private listen(): void {
+    const on = <E extends Event>(target: EventTarget, type: string, fn: (e: E) => void) => {
+      target.addEventListener(type, fn as EventListener);
+      this.cleanup.push(() => target.removeEventListener(type, fn as EventListener));
+    };
+    on<KeyboardEvent>(window, 'keydown', (e) => this.onKey(e, true));
+    on<KeyboardEvent>(window, 'keyup', (e) => this.onKey(e, false));
+    on(window, 'blur', () => this.pause());
+    on(document, 'visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this.pause();
+    });
+  }
+
+  private pause(): void {
+    if (!this.now || this.paused) return;
+    this.paused = true;
+    this.keys = [];
+    this.now.session.pause();
+    this.tell();
+  }
+
+  private resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.tell();
+  }
+
+  private onKey(e: KeyboardEvent, down: boolean): void {
+    if (e.key === 'Meta') {
+      // A Mac does not tell about keys let go while Cmd is held, so they are all let go now.
+      this.keys = [];
+      return this.send(e.timeStamp);
+    }
+    const action = playAction(e.code);
+    // Browser shortcuts, such as reloading the page, are left alone.
+    if (!action || (down && (e.metaKey || e.ctrlKey || e.altKey))) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (down) {
+      this.setUsingPad(false);
+      if (action === 'stop') return this.stop();
+      this.resume();
+      if (action === 'respawn') return this.now!.session.respawn();
+      this.keys.push({ code: e.code, action });
+    } else this.keys = this.keys.filter((k) => k.code !== e.code);
+    this.send(e.timeStamp);
+  }
+
+  private send(at: number): void {
+    this.now?.session.control(at, combine(this.keys.map((k) => k.action), this.pad));
+  }
+
+  private setUsingPad(yes: boolean): void {
+    if (this.usingPad === yes) return;
+    this.usingPad = yes;
+    this.tell();
+  }
+
+  private readGamepad(at: number): void {
+    const found = gamepad();
+    const read = found ? readPad(found) : PAD_AT_REST;
+    this.stale = new Set([...this.stale].filter((a) => read.held.has(a)));
+    const held = new Set([...read.held].filter((a) => !this.stale.has(a)));
+    const pressed = [...held].filter((a) => !this.lastPadActions.has(a));
+    this.lastPadActions = read.held;
+    const same = read.move === this.pad.move && held.size === this.pad.held.size && [...held].every((a) => this.pad.held.has(a));
+    if (pressed.length > 0 || read.move !== 0) this.setUsingPad(true);
+    if (pressed.includes('stop')) return this.stop();
+    if (pressed.length > 0 && this.paused) {
+      // The button that carries on does nothing else.
+      this.stale = read.held;
+      return this.resume();
+    }
+    if (pressed.includes('respawn')) this.now!.session.respawn();
+    this.pad = { held, move: read.move };
+    if (!same) this.send(at);
+  }
+
+  private loop = (at: number): void => {
+    if (!this.now) return;
+    this.frameId = requestAnimationFrame(this.loop);
+    this.readGamepad(at);
+    if (!this.now) return;
+    if (!this.paused) this.now.session.advance(at);
+    this.host.drawNow();
+  };
+
+  /** A click puts the character there. After a pause, the first one only carries on. */
+  click(screen: Vec): void {
+    const { now, camera } = this;
+    if (!now || !camera) return;
+    if (this.paused) return this.resume();
+    const { settings } = now.doc;
+    const tile = tileSize(settings);
+    const origin = levelOrigin(now.room);
+    const { session } = now;
+    const at = { x: (screen.x / camera.zoom + camera.x - origin.x) / tile, y: (screen.y / camera.zoom + camera.y - origin.y) / tile };
+    // The pointer is where the middle of the character goes.
+    session.place({ x: at.x, y: at.y + session.body.height / 2 });
+  }
+
+  draw(ctx: CanvasRenderingContext2D, size: { width: number; height: number }, dpr: number): void {
+    const { now } = this;
+    if (!now) return;
+    const { editor } = this.host;
+    const { settings, requirements } = now.doc;
+    const tile = tileSize(settings);
+    const origin = levelOrigin(now.room);
+    const frame = now.session.frame();
+    this.camera = cameraFor(frame.view, tile, origin, size, dpr);
+    renderPlay(ctx, {
+      frame,
+      openings: now.openings,
+      level: {
+        ...STILL,
+        room: now.room,
+        index: editor.index,
+        grid: settings.grid,
+        tile,
+        tilesPerCell: clampTilesPerCell(settings.scale.tilesPerCell),
+        origin,
+        theme: getTheme(settings.themeId),
+        camera: this.camera,
+        ...size,
+        dpr,
+        requirements: new Map(requirements.map((r) => [r.id, r])),
+        showRoomNames: false,
+        contents: now.contents,
+        terrain: now.terrain,
+        player: playerHeight(settings),
+        screen: cameraSize(settings),
+        neighbours: [],
+        picture: { alone: true, background: true },
+      },
+    });
+  }
+
+  destroy(): void {
+    this.stop();
+    this.listeners.clear();
+  }
+}
+
+function gamepad(): Gamepad | null {
+  const pads = typeof navigator.getGamepads === 'function' ? [...navigator.getGamepads()].filter((p): p is Gamepad => p !== null && p.connected) : [];
+  // The one in use, if there are several.
+  return pads.find((p) => p.buttons.some((b) => b.pressed) || p.axes.some((a) => Math.abs(a) > 0.3)) ?? pads[0] ?? null;
+}
+
+function heldOnPad(): ReadonlySet<PlayAction> {
+  const pad = gamepad();
+  return pad ? readPad(pad).held : new Set();
+}

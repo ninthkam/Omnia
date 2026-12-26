@@ -173,6 +173,9 @@ export function runAction(id: ActionId, editor: Editor, view: CanvasView | null,
       else openSelectedLevel(editor);
       return;
     }
+    case 'level.play':
+      if (!busy) view?.play.start();
+      return;
     case 'view.fit':
       view?.fitToContent();
       return;

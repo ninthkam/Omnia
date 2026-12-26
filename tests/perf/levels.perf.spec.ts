@@ -675,3 +675,53 @@ test('a level with 4,000 pieces: drag a preset of 300 pieces in smoothly', async
   expect(await count()).toBe(was + 300);
   check(r);
 });
+
+for (const curved of [false, true]) {
+  test(`playing a level with 4,000 pieces${curved ? ', 1,000 of them curved' : ''}: it starts quickly and runs smoothly`, async ({ page }) => {
+    await openStress(page);
+    await fillLevel(page);
+    await page.evaluate((curved) => {
+      const { editor } = (window as any).__omnia;
+      const id = editor.levelRoomId;
+      const sheet = editor.doc.sheets[0];
+      const elements = (list: any[]) => (curved ? list.map((e) => (e.type === 'shape' ? { ...e, points: e.points.map((p: any) => ({ ...p, smooth: true })) } : e)) : list);
+      // A large camera view, so that hundreds of pieces are on screen.
+      const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: elements(r.level.elements) } } : r));
+      const settings = { ...editor.doc.settings, scale: { ...editor.doc.settings.scale, cameraWidth: 128, cameraHeight: 72 } };
+      editor.replaceDocument({ ...editor.doc, settings, sheets: [{ ...sheet, rooms }] });
+      editor.openLevel(id);
+    }, curved);
+    await settle(page);
+    const ms = await page.evaluate(() => {
+      const t0 = performance.now();
+      const { play } = (window as any).__omnia.view;
+      if (!play.start()) throw new Error('did not start');
+      return performance.now() - t0;
+    });
+    console.log(`starting to play 4,000 pieces: ${ms.toFixed(0)} ms`);
+    expect(ms).toBeLessThan(1500);
+    await settle(page);
+    await startFrames(page);
+    await page.keyboard.down('Shift');
+    for (let i = 0; i < 6; i++) {
+      const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+      await page.keyboard.down(way);
+      await page.keyboard.press('Space', { delay: 200 });
+      await page.waitForTimeout(300);
+      await page.keyboard.up(way);
+    }
+    const r = await stopFrames(page);
+    report('4,000 pieces, play', r);
+    // The simulation runs in the same frame, outside the drawing: the frame intervals cover it.
+    const step = await page.evaluate(() => {
+      const s = (window as any).__omnia.view.play.session;
+      const t0 = performance.now();
+      const from = s.ticks;
+      for (let now = performance.now() + 1000, i = 0; i < 100; i++) s.advance(now + i * 90);
+      return (performance.now() - t0) / (s.ticks - from);
+    });
+    console.log(`one tick: ${step.toFixed(4)} ms (2 a frame at 60 frames a second)`);
+    expect(step).toBeLessThan(1);
+    check(r);
+  });
+}

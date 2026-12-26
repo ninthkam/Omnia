@@ -10,6 +10,7 @@ import { CameraToolBar } from './ZoneSection';
 import { MarkupToolBar } from './MarkupSection';
 import { MovingToolBar } from './MovingSection';
 import { LevelBar } from './LevelBar';
+import { PlayBar, PlayPaused } from './PlayBar';
 import { GroundToolBar, LevelItemToolBar } from './GroundToolBar';
 import { EraserToolBar } from './EraserToolBar';
 import { SlopeToolBar } from './SlopeToolBar';
@@ -46,6 +47,9 @@ export function App(props: {
   const levelRoom = useLevelRoom(props.editor);
   const showLeft = leftPanel && levelRoom === null;
   const [view, setView] = useState<CanvasView | null>(null);
+  // While a level is played, everything for editing is put away.
+  useSubscribe(view?.play ?? null);
+  const playing = view !== null && view.play.active;
   // Each time Omnia opens, the start screen (splash, then menu) comes first
   // (tests turn it off). The tour opens by itself the first time the map is
   // shown in a browser, and What's new the first time after each new build
@@ -83,8 +87,9 @@ export function App(props: {
   }, []);
 
   return (
-    <div class={`app ${showLeft ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'}`}>
-      <Toolbar editor={props.editor} view={view} prefs={props.prefs} session={props.session} onHelp={setPopup} />
+    <div class={`app ${showLeft ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'} ${playing ? 'playing' : ''}`}>
+      {playing && <PlayBar view={view} />}
+      {!playing && <Toolbar editor={props.editor} view={view} prefs={props.prefs} session={props.session} onHelp={setPopup} />}
       {showLeft && (
         <aside class="side-panel" aria-label="Layers and outliner">
           <LayersPanel editor={props.editor} />
@@ -93,7 +98,9 @@ export function App(props: {
       )}
       <main class="stage">
         <canvas ref={canvasRef} class="map-canvas" tabIndex={0} aria-label="Map canvas" data-testid="canvas" />
-        {levelRoom === null ? (
+        {playing ? (
+          <PlayPaused view={view} />
+        ) : levelRoom === null ? (
           <>
             <DoorToolBar editor={props.editor} view={view} />
             <IconToolBar editor={props.editor} view={view} />
@@ -125,22 +132,26 @@ export function App(props: {
             {leftPanel ? '‹' : '›'}
           </button>
         )}
-        <button
-          type="button"
-          class="panel-toggle right"
-          data-testid="toggle-right"
-          title={rightPanel ? 'Hide inspector' : 'Show inspector'}
-          onClick={() => props.prefs.set({ rightPanel: !rightPanel })}
-        >
-          {rightPanel ? '›' : '‹'}
-        </button>
+        {!playing && (
+          <button
+            type="button"
+            class="panel-toggle right"
+            data-testid="toggle-right"
+            title={rightPanel ? 'Hide inspector' : 'Show inspector'}
+            onClick={() => props.prefs.set({ rightPanel: !rightPanel })}
+          >
+            {rightPanel ? '›' : '‹'}
+          </button>
+        )}
       </main>
-      <div class="bottom-bar">
-        {presetsOpen && <PresetsDrawer editor={props.editor} view={view} />}
-        {levelRoom === null && <SheetTabs editor={props.editor} prefs={props.prefs} />}
-      </div>
-      {rightPanel && <Inspector editor={props.editor} prefs={props.prefs} view={view} />}
-      <StatusBar editor={props.editor} view={view} />
+      {!playing && (
+        <div class="bottom-bar">
+          {presetsOpen && <PresetsDrawer editor={props.editor} view={view} />}
+          {levelRoom === null && <SheetTabs editor={props.editor} prefs={props.prefs} />}
+        </div>
+      )}
+      {rightPanel && !playing && <Inspector editor={props.editor} prefs={props.prefs} view={view} />}
+      {!playing && <StatusBar editor={props.editor} view={view} />}
       <ExportDialog editor={props.editor} view={view} />
       <StartScreen
         editor={props.editor}

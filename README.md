@@ -1,7 +1,8 @@
 # Omnia
 
-A browser-based sketchpad for drafting 2D game world maps and, from v2, the
-side-view levels inside their rooms (select a room and press Enter). See
+A browser-based sketchpad for drafting 2D game world maps, the side-view
+levels inside their rooms (select a room and press Enter) and, from v3, a play
+mode that tests a level with a character (press Enter again). See
 `docs/PJTOMNIA_DESIGN.md` (design), `docs/PJTOMNIA_DECISIONS.md` (build
 decisions) and `CLAUDE.md` (working rules).
 
@@ -93,14 +94,15 @@ OMNIA_BASE=/Omnia/ npx vite preview   # http://localhost:4173/Omnia/
 | `src/editor` | The Editor (document, previews, dispatch, selection, the shown sheet), sheet index (drawing order, layers, overlaps), outliner rows, keymap actions, clipboard, paste, presets, the project's link to its file (New, Open, Save, Recover), app preferences. |
 | `src/storage` | Save format (serialise, open, migrate older files, keep unknown fields), preset library files, file pickers with a download fallback, autosave and recovery snapshots in IndexedDB. |
 | `src/geometry` | Grid snapping, snapping to rooms with guides and distances, rectangle maths, resize handles, the spatial index, outline fusing, walls shared by touching rooms, door placement, and keeping doors, icons and notes in step with rooms. |
-| `src/view` | Camera (pan/zoom, one per sheet), the canvas view that turns input into camera moves and tool gestures, the in-place text box, dragging presets onto the map, and the minimap. |
+| `src/view` | Camera (pan/zoom, one per sheet), the canvas view that turns input into camera moves and tool gestures, the in-place text box, dragging presets onto the map, play mode's loop, and the minimap. |
 | `src/render` | Canvas renderer (also draws preset thumbnails and exports). Reads the model, never changes it. |
+| `src/play` | Play mode's simulation: the ground as one outline, the character's body and movement, where it starts, the camera and the clock. In tiles and seconds; reads the level once and never changes the document. |
 | `src/export` | PNG and SVG export: what an export covers and its size, and the SVG recording context the renderer draws into. |
 | `src/tools` | Tools (Select, Room, Door, Icon, Text). Gestures preview live and commit one command. |
 | `src/dev` | Development-only helpers: the seeded stress-map generator. |
 | `src/samples` | The hand-made sample world offered on the start menu. |
 | `src/icons` | The built-in icon glyphs, as SVG path data (canvas, panels and SVG export share them). |
-| `src/input` | Keymap data, wheel/trackpad handling, platform helpers. |
+| `src/input` | Keymap data, play mode's keyboard and gamepad controls, wheel/trackpad handling, platform helpers. |
 | `src/themes` | Themes as data (Classic Draft, Neon Draft, Flat Blocks, Outline). |
 | `src/ui` | Preact panels: toolbar with the project menu, layers, outliner, inspector (map with theme picker, room, region, door, icon, note, keys and abilities), tool option bars, sheet tabs, presets drawer, Recover list, Export dialog, minimap, other-tab warning, status bar, start screen (splash and menu) and logo, Settings, help menu, tour and What's new popups. |
 | `src/tutorial` | The Tour of Omnia and What's new slides for each build step (content as data). |

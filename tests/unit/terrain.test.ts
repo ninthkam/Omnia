@@ -18,7 +18,7 @@ import { elementBounds, flipShape, insertPoint, isShape, movePoints, slopeBetwee
 import type { BlockElement, LevelElement, PlatformElement, Rect, Room, ShapeElement, Vec } from '../../src/model/types';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 import { TileStroke } from '../../src/tools/level/tiles';
-import { unseenWhatsNew, V2_WHATS_NEW, WHATS_NEW } from '../../src/tutorial/whatsNew';
+import { unseenWhatsNew, SHOWN_WHATS_NEW, WHATS_NEW } from '../../src/tutorial/whatsNew';
 
 const C = 32;
 const T = 8;
@@ -565,7 +565,7 @@ it('a painted stroke has no gaps, however fast the pointer moves', () => {
 
 it('What’s new opens for level steps not seen yet, however long ago the last visit was', () => {
   const ids = (seen: string | null) => unseenWhatsNew(seen).map((e) => e.id);
-  const all = V2_WHATS_NEW.map((e) => e.id);
+  const all = SHOWN_WHATS_NEW.map((e) => e.id);
   expect(ids(null)).toEqual(all);
   expect(ids(WHATS_NEW[0]!.id)).toEqual(all);
   expect(ids('v2-step-1')).toEqual(all.slice(1));

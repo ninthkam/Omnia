@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { DEFAULT_KEYMAP, shortcutLabel, type ActionId } from "../input/keymap";
 import { IS_MAC } from "../input/platform";
 import { SHORTCUT_GROUPS, TOUR, type TourSlide } from "../tutorial/tour";
-import { LATEST_WHATS_NEW, tokenize, unseenWhatsNew, V2_WHATS_NEW } from "../tutorial/whatsNew";
+import { LATEST_WHATS_NEW, tokenize, unseenWhatsNew, SHOWN_WHATS_NEW } from "../tutorial/whatsNew";
 import {
   LOGO_HEIGHT,
   LOGO_LETTERS,
@@ -61,7 +61,7 @@ export function WhatsNew(props: { seen: string | null; onClose: () => void }) {
   return (
     <SlideShow
       kicker="What's new"
-      chapters={V2_WHATS_NEW.map((e) => ({ ...e, title: e.title.replace(/^What's new: ./, (m) => m.at(-1)!.toUpperCase()) }))}
+      chapters={SHOWN_WHATS_NEW.map((e) => ({ ...e, title: e.title.replace(/^What's new: ./, (m) => m.at(-1)!.toUpperCase()) }))}
       start={start}
       testId="whats-new"
       onClose={props.onClose}

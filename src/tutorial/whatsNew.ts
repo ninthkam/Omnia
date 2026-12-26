@@ -985,17 +985,56 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-1',
+    title: "What's new: play your levels",
+    slides: [
+      {
+        title: 'Play a level',
+        body: [
+          'Open a level and press {level.play}, or Play in the bar above it, to run through it with a test character.',
+          '- It starts at the player figure ({tool.figure}), or just inside a door if there is none.',
+          '- Playing never changes your world. [Esc] or Stop brings you back to the level as you left it.',
+        ],
+        image: '/whats-new/v3-step-1/button.png',
+        imageAlt: 'The Play button in the bar above an open level',
+      },
+      {
+        title: 'Run, jump and slide',
+        body: [
+          'Move with the arrow keys or [A] and [D], and jump with [Space]. Hold it for a higher jump.',
+          '- Hold [Shift] to run. Running off the top of a ramp launches you.',
+          '- You can stand on slopes up to about 50°. You slide down steeper ones.',
+          '- Thin platforms catch you from above. Hold [↓] to drop through.',
+          '- A gamepad works too: the stick, A to jump and the right trigger to run.',
+        ],
+        image: '/whats-new/v3-step-1/jump.png',
+        imageAlt: 'The character in the air after running off a curved ramp, with thin platforms ahead',
+      },
+      {
+        title: 'Start from anywhere',
+        body: [
+          'Click anywhere while playing to put the character there. That is also where it comes back to.',
+          '- Kill floors send you back at once, and [R] does the same whenever you like.',
+          '- The camera shows one view, follows you, and obeys the Follow and Fixed zones of the level.',
+          '- Water, moving things, triggers and other special ground do nothing yet. They come alive in later steps.',
+        ],
+        image: '/whats-new/v3-step-1/anywhere.png',
+        imageAlt: 'The character walking up a slope at the far end of the level',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;
 
-/** The steps the popup shows: level design (v2). The tour covers everything before it. */
-export const V2_WHATS_NEW: readonly WhatsNewEntry[] = WHATS_NEW.filter((e) => e.id.startsWith('v2-'));
+/** The steps the popup shows: level design (v2) and play mode (v3). The tour covers everything before them. */
+export const SHOWN_WHATS_NEW: readonly WhatsNewEntry[] = WHATS_NEW.filter((e) => /^v[23]-/.test(e.id));
 
 /** Entries added since the last one seen in this browser. */
 export function unseenWhatsNew(seen: string | null): readonly WhatsNewEntry[] {
   const at = WHATS_NEW.findIndex((e) => e.id === seen);
-  return V2_WHATS_NEW.filter((e) => WHATS_NEW.indexOf(e) > at);
+  return SHOWN_WHATS_NEW.filter((e) => WHATS_NEW.indexOf(e) > at);
 }
 
 export type Token = { kind: 'text'; text: string } | { kind: 'action'; action: string } | { kind: 'key'; text: string };

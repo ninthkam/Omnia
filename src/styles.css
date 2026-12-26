@@ -2143,3 +2143,44 @@ body.dragging-preset * {
 .kind-grid .swatch-sm {
   margin: 0;
 }
+
+/* ---------------------------------------------------------- play mode */
+.app.playing {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'play'
+    'stage';
+}
+.play-bar {
+  grid-area: play;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.play-hints {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  font-size: 12px;
+}
+.play-paused {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(8, 10, 14, 0.6);
+  pointer-events: none;
+}
+.play-paused strong {
+  font-size: 22px;
+}

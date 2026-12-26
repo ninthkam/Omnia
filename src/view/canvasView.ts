@@ -45,6 +45,7 @@ import { isMoving } from '../model/moving';
 import { handleBox } from '../model/points';
 import { isTrace } from '../model/photos';
 import { PhotoCache } from './photoCache';
+import { PlayMode, type PlayHost } from './playMode';
 import { isPlatform } from '../model/terrain';
 import type { HandleId } from '../geometry/handles';
 import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
@@ -80,7 +81,9 @@ const MARKUP_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['arc', 'route', 'call
  * turns mouse, trackpad and keyboard input into camera moves or tool
  * gestures, and redraws on the next animation frame when anything changes.
  */
-export class CanvasView implements ToolHost {
+export class CanvasView implements ToolHost, PlayHost {
+  /** Playing the open level (v3). */
+  readonly play = new PlayMode(this);
   camera: Camera = { x: 0, y: 0, zoom: 1 };
   private mapTools: Record<MapToolId, Tool> = {
     select: new SelectTool(),
@@ -703,6 +706,7 @@ export class CanvasView implements ToolHost {
   }
 
   destroy(): void {
+    this.play.destroy();
     this.text.destroy();
     for (const c of this.cleanup) c();
     this.cleanup = [];
@@ -710,9 +714,19 @@ export class CanvasView implements ToolHost {
 
   // ------------------------------------------------------------ render --
 
+  /** Draws at once, for play mode, which has a frame loop of its own. */
+  drawNow(): void {
+    this.render();
+  }
+
   private render(): void {
     if (this.width === 0 || this.height === 0) return;
     const t0 = performance.now();
+    if (this.play.active) {
+      this.play.draw(this.ctx, this.size, this.dpr);
+      this.finishFrame(t0);
+      return;
+    }
     const doc = this.editor.displayDoc;
     const grid = doc.settings.grid;
     const measureText = this.measureText();
@@ -907,7 +921,8 @@ export class CanvasView implements ToolHost {
       this.startCamera();
     }
     // Opening a level hides the side panels, which makes the canvas larger: fit it again.
-    if (this.levelFit && this.camera === this.levelFit) this.fitLevel();
+    // So does playing one, but then the view is only waiting for play to stop.
+    if (this.levelFit && this.camera === this.levelFit && !this.play.active) this.fitLevel();
     this.render();
   }
 
@@ -929,6 +944,7 @@ export class CanvasView implements ToolHost {
     ro.observe(c);
     this.cleanup.push(() => ro.disconnect());
     const unsubEditor = this.editor.subscribe(() => {
+      this.play.check();
       this.followSheet();
       this.keepMarkupShown();
       this.requestRender();
@@ -998,6 +1014,10 @@ export class CanvasView implements ToolHost {
     this.canvas.focus({ preventScroll: true });
     this.modHeld = isModKey(e);
     const screen = this.localPoint(e);
+    if (this.play.active) {
+      if (e.button === 0) this.play.click(screen);
+      return;
+    }
     this.pointerScreen = screen;
     if (e.button === 1 || (e.button === 0 && this.spaceHeld)) {
       e.preventDefault();
@@ -1027,6 +1047,7 @@ export class CanvasView implements ToolHost {
   }
 
   private handlePointerMove(e: PointerEvent): void {
+    if (this.play.active) return;
     const screen = this.localPoint(e);
     this.pointerScreen = screen;
     this.modHeld = isModKey(e);
@@ -1062,6 +1083,7 @@ export class CanvasView implements ToolHost {
 
   private handleWheel(e: WheelEvent): void {
     e.preventDefault(); // stops browser page zoom on pinch
+    if (this.play.active) return;
     const now = performance.now();
     let action: WheelAction;
     if (e.ctrlKey) {
@@ -1090,6 +1112,7 @@ export class CanvasView implements ToolHost {
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
+    if (this.play.active) return;
     // Modifier state after this event (pressing Cmd sets metaKey; releasing clears it).
     const mod = isModKey(e);
     if (mod !== this.modHeld) {

@@ -423,6 +423,7 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Jump arc, Route, Callout', actions: ['tool.arc', 'tool.route', 'tool.callout'] },
       { label: 'Triggers and wires', actions: ['tool.logic'] },
       { label: 'Camera zones', actions: ['tool.camera'] },
+      { label: 'Play the level (Esc stops)', actions: ['level.play'] },
       { label: 'Show or hide markup, wires and zones', actions: ['view.markup'] },
       { label: 'Show or hide trace photos', actions: ['view.photos'] },
       { label: 'Show or hide neighbouring levels', actions: ['view.neighbours'] },
@@ -462,6 +463,17 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Save As', actions: ['file.saveAs'] },
       { label: 'Open', actions: ['file.open'] },
       { label: 'Export image', actions: ['file.export'] },
+    ],
+  },
+  {
+    title: 'While playing a level',
+    rows: [
+      { label: 'Move', keys: '←  →  A  D' },
+      { label: 'Jump (hold for higher)', keys: 'Space  ↑  W' },
+      { label: 'Run', keys: 'Shift' },
+      { label: 'Drop through a thin platform', keys: '↓  S' },
+      { label: 'Respawn', keys: 'R' },
+      { label: 'Stop', keys: 'Esc' },
     ],
   },
 ];

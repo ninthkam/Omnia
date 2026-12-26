@@ -1,0 +1,256 @@
+import { canStand, deepest, footing, touchesDeadly, TOES, wedged, type Body, type Contact } from './body';
+import type { PlayWorld } from './playWorld';
+import { jumpNumbers, type CharacterProfile } from './profile';
+
+/**
+ * The test character: how it stands, runs, jumps, falls and slides. One call
+ * of `stepCharacter` is one tick of a fixed length, and depends on nothing
+ * but its arguments, so the same controls always give the same run.
+ * Measured in tiles and seconds; y grows downwards.
+ */
+
+/** The length of a tick. */
+export const TICK = 1 / 120;
+
+/** What the player is holding. `move` runs from -1 (left) to 1 (right). */
+export interface Controls {
+  move: number;
+  run: boolean;
+  jump: boolean;
+  /** Lets go of thin platforms. */
+  down: boolean;
+}
+
+export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false };
+
+export interface Character {
+  /** Where the feet are. */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  grounded: boolean;
+  /** The normal of the ground it stands on. */
+  nx: number;
+  ny: number;
+  /** Which way it looks: 1 is right. */
+  facing: 1 | -1;
+  /** Time left in which a jump still counts after leaving the ground. */
+  coyote: number;
+  /** Time left in which a jump pressed too early still counts. */
+  buffer: number;
+  /** In a jump that rises further while the button is held. */
+  rising: boolean;
+  jumpHeld: boolean;
+  /** How far it has gone along the ground, for drawing its steps. */
+  stride: number;
+}
+
+export function characterAt(x: number, y: number, facing: 1 | -1 = 1): Character {
+  return { x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, stride: 0 };
+}
+
+/** A jump counts for this long after walking off an edge, and when pressed this long before landing. */
+const COYOTE = 0.09;
+const BUFFER = 0.12;
+/** Letting go of jump early makes gravity this much stronger until the top. */
+const CUT = 2.6;
+const MAX_SPEED = 30;
+const AIR_ACCELERATION = 36;
+const AIR_DRAG = 6;
+/** Speed above what is asked for (from a slope, say) wears off this slowly. */
+const MOMENTUM_LOSS = 12;
+/** Turning round on the ground is quicker than starting. */
+const TURN = 1.6;
+/** How much a slope helps or hinders. */
+const GRADE = 0.35;
+/** The share of a fall's speed that carries on along a slope. */
+const LANDING = 0.5;
+/** A runner leaves the ground when, this long from now, it would be this far above it (less is needed off the top of a ramp). */
+const FLIGHT_TIME = 0.12;
+const FLIGHT_GAP = 0.35;
+const RAMP_GAP = 0.05;
+/** The body stays this close to the ground without falling, and may be this deep in it. */
+const SKIN = 0.004;
+const SLACK = 1e-4;
+/** Longest move at once, as a share of the body's radius, so nothing thin is passed through. */
+const STRIDE = 0.35;
+
+const toward = (v: number, to: number, by: number) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
+
+/** What happened during a tick. */
+export type Outcome = 'alive' | 'dead';
+
+/** Moves the character on by one tick. Changes `c`. */
+export function stepCharacter(c: Character, input: Controls, world: PlayWorld, body: Body, profile: CharacterProfile): Outcome {
+  const { gravity, jumpSpeed } = jumpNumbers(profile);
+  const move = Math.max(-1, Math.min(1, input.move));
+  const target = move * (input.run ? profile.runSpeed : profile.walkSpeed);
+  if (move !== 0) c.facing = move > 0 ? 1 : -1;
+
+  c.buffer = input.jump && !c.jumpHeld ? BUFFER : Math.max(0, c.buffer - TICK);
+  c.jumpHeld = input.jump;
+  c.coyote = c.grounded ? COYOTE : Math.max(0, c.coyote - TICK);
+
+  if (c.grounded) walk(c, target, profile);
+  else {
+    const over = target !== 0 && Math.sign(target) === Math.sign(c.vx) && Math.abs(c.vx) > Math.abs(target);
+    if (!over) c.vx = toward(c.vx, target, (target === 0 ? AIR_DRAG : AIR_ACCELERATION) * TICK);
+  }
+
+  if (c.buffer > 0 && c.coyote > 0) {
+    // On top of the speed it has, so running up a slope jumps higher; running down one does not make it lower.
+    c.vy = Math.min(0, c.vy) - jumpSpeed;
+    c.grounded = false;
+    c.rising = true;
+    c.coyote = 0;
+    c.buffer = 0;
+  }
+  if (c.vy >= 0 || c.grounded) c.rising = false;
+  const pull = gravity * (c.vy < 0 && c.rising && !input.jump ? CUT : 1);
+
+  const speed = Math.hypot(c.vx, c.vy) + pull * TICK;
+  const n = Math.max(1, Math.ceil((speed * TICK) / (body.radius * STRIDE)));
+  for (let i = 0; i < n; i++) {
+    if (c.grounded) moveOnGround(c, input, world, body, profile, gravity, TICK / n);
+    else moveInAir(c, input, world, body, pull, TICK / n);
+    if (touchesDeadly(world, body, c.x, c.y)) return 'dead';
+  }
+  return 'alive';
+}
+
+/** Speeds up or slows down along the ground. */
+function walk(c: Character, target: number, p: CharacterProfile): void {
+  const [tx, ty] = [-c.ny, c.nx];
+  const v = c.vx * tx + c.vy * ty;
+  // Downhill is faster, and uphill slower.
+  const goal = target * (1 + GRADE * ty * Math.sign(target));
+  const same = goal !== 0 && Math.sign(goal) === Math.sign(v);
+  const by = goal === 0 ? p.friction : same && Math.abs(v) > Math.abs(goal) ? MOMENTUM_LOSS : p.acceleration * (goal * v < 0 ? TURN : 1);
+  const next = toward(v, goal, by * TICK);
+  c.vx = next * tx;
+  c.vy = next * ty;
+}
+
+function moveOnGround(c: Character, input: Controls, world: PlayWorld, body: Body, p: CharacterProfile, gravity: number, dt: number): void {
+  const [x0, y0] = [c.x, c.y];
+  const along = c.vx * -c.ny + c.vy * c.nx;
+  c.x += c.vx * dt;
+  c.y += c.vy * dt;
+  const far = Math.abs(along) * dt;
+
+  let stopped = false;
+  for (let i = 0; i < 10; i++) {
+    const hit = deepest(world, body, c.x, c.y, SLACK);
+    if (!hit) break;
+    // Ground lifts the feet straight up, so standing on a slope never creeps. Anything else is a wall.
+    if (canStand(hit.ny)) c.y -= hit.depth / -hit.ny;
+    else {
+      const across = hit.depth / Math.abs(hit.nx);
+      if (across <= far * 2 + 0.01) c.x += Math.sign(hit.nx) * across;
+      else [c.x, c.y] = [c.x + hit.nx * hit.depth, c.y + hit.ny * hit.depth];
+      if (hit.nx * along < 0) stopped = true;
+    }
+  }
+  if (!clear(world, body, c)) {
+    [c.x, c.y] = [x0, y0];
+    stopped = true;
+  }
+
+  const ground = footing(world, body, c.x, c.y - SKIN, far * 2.5 + SKIN * 4, !input.down);
+  if (!ground || !canStand(ground.ny)) {
+    if (stopped) c.vx = c.vy = 0;
+    if (wedged(world, body, c.x, c.y + SKIN)) [c.nx, c.ny, c.vy] = [0, -1, 0];
+    else c.grounded = false;
+    return;
+  }
+  const fall = ground.drop - SKIN;
+  if (fall > SKIN && !stopped && leaps(c, world, body, p, gravity, input)) {
+    c.grounded = false;
+    return;
+  }
+  c.y += fall;
+  if (!clear(world, body, c)) c.y -= fall;
+  [c.nx, c.ny] = [ground.nx, ground.ny];
+  const v = stopped ? 0 : along;
+  c.vx = v * -c.ny;
+  c.vy = v * c.nx;
+  c.stride += Math.abs(c.x - x0);
+}
+
+/** Whether a runner flies off where the ground drops away, instead of following it down. Walking always follows. */
+function leaps(c: Character, world: PlayWorld, body: Body, p: CharacterProfile, gravity: number, input: Controls): boolean {
+  if (Math.hypot(c.vx, c.vy) < p.walkSpeed * 1.25) return false;
+  const x = c.x + c.vx * FLIGHT_TIME;
+  const y = c.y + c.vy * FLIGHT_TIME + (gravity * FLIGHT_TIME * FLIGHT_TIME) / 2;
+  const gap = c.vy < 0 ? RAMP_GAP : FLIGHT_GAP;
+  if (deepest(world, body, x, y, SLACK)) return false;
+  const below = footing(world, body, x, y, gap, !input.down);
+  return below === null;
+}
+
+function moveInAir(c: Character, input: Controls, world: PlayWorld, body: Body, pull: number, dt: number): void {
+  const [x0, y0] = [c.x, c.y];
+  c.x += c.vx * dt;
+  c.y += c.vy * dt + (pull * dt * dt) / 2;
+  c.vy += pull * dt;
+  const speed = Math.hypot(c.vx, c.vy);
+  if (speed > MAX_SPEED) [c.vx, c.vy] = [(c.vx / speed) * MAX_SPEED, (c.vy / speed) * MAX_SPEED];
+
+  // Thin platforms catch the feet on their way down.
+  if (c.y > y0 && !input.down) {
+    let top: number | null = null;
+    for (const l of world.ledges) {
+      if (y0 > l.y + 1e-6 || c.y < l.y || c.x <= l.x0 - body.radius * TOES || c.x >= l.x1 + body.radius * TOES) continue;
+      if (top === null || l.y < top) top = l.y;
+    }
+    if (top !== null) {
+      const y = c.y;
+      c.y = top;
+      if (clear(world, body, c)) return land(c, 0, -1);
+      c.y = y;
+    }
+  }
+
+  for (let i = 0; i < 10; i++) {
+    const hit = deepest(world, body, c.x, c.y, SLACK);
+    if (!hit) break;
+    c.x += hit.nx * hit.depth;
+    c.y += hit.ny * hit.depth;
+    const into = c.vx * hit.nx + c.vy * hit.ny;
+    if (into < 0) {
+      if (canStand(hit.ny)) {
+        if (!clear(world, body, c)) continue;
+        return land(c, hit.nx, hit.ny);
+      }
+      stop(c, hit, into);
+    }
+  }
+  if (!clear(world, body, c)) {
+    [c.x, c.y] = [x0, y0];
+    c.vx = c.vy = 0;
+  }
+  // Held from both sides it cannot fall any further, and may jump out.
+  if (c.vy >= 0 && c.y - y0 < SKIN && wedged(world, body, c.x, c.y + SKIN)) land(c, 0, -1);
+}
+
+/** Takes away the speed going into a surface, and keeps the speed along it. */
+function stop(c: Character, hit: Contact, into: number): void {
+  c.vx -= into * hit.nx;
+  c.vy -= into * hit.ny;
+}
+
+function land(c: Character, nx: number, ny: number): void {
+  const [tx, ty] = [-ny, nx];
+  const v = c.vx * tx + c.vy * ty * LANDING;
+  [c.nx, c.ny] = [nx, ny];
+  c.vx = v * tx;
+  c.vy = v * ty;
+  c.grounded = true;
+  c.rising = false;
+}
+
+/** Whether the body is where it may be. A little depth is allowed, as pushing out of one surface can press into another. */
+function clear(world: PlayWorld, body: Body, c: Character): boolean {
+  return deepest(world, body, c.x, c.y, SKIN) === null;
+}

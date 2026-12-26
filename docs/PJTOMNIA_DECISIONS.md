@@ -442,6 +442,21 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | Running is held (Shift, or a trigger on a gamepad); without it the character walks, so it is clear when stamina is being spent | User (answered Claude Code question, v3 step 1) |
 | 2026-12-26 | The character stands and walks on slopes up to about 50°, and slides down steeper ones gaining speed. Downhill is faster, uphill slower, and running off the top of a ramp launches it | User (answered Claude Code question, v3 step 1) |
 | 2026-12-26 | Kill floors respawn the character from step 1, so respawning can be tested. Breakable, crumbling and bumper ground is plain solid and water does nothing until their own steps | User (answered Claude Code question, v3 step 1) |
+| 2026-12-26 | Play has a button in the bar above an open level, and Enter plays too (Enter already opens a level from the map). Esc or Stop goes back to the level exactly as it was: same view, tool and selection | Claude Code, v3 step 1 |
+| 2026-12-26 | Play controls: arrows or A/D, Space, W or Up to jump, Shift to run, Down or S to drop, R to respawn; on a gamepad the stick or D-pad, A, right trigger, View and Menu. They are data in one file, separate from the editing shortcuts, because they are held and not pressed | Claude Code, v3 step 1 |
+| 2026-12-26 | The character starts at walk 6 and run 12 tiles a second, a jump 4 tiles high, and 10 tiles far at a run. Gravity is worked out from the jump, so those numbers are exact on flat ground; step 2 makes them settings | Claude Code, v3 step 1 |
+| 2026-12-26 | All solid ground and the room's walls are fused into one outline when play starts, so the character cannot catch on the joins between tiles, slopes and freehand shapes. If shapes cannot be fused, they stay separate and still hold the character | Claude Code, v3 step 1 |
+| 2026-12-26 | The character's body is an upright pill, as tall as the player figure and 0.42 of that wide, so it passes over small bumps and rounded ground smoothly. A step of one tile needs a hop | Claude Code, v3 step 1 |
+| 2026-12-26 | The simulation runs 120 fixed steps a second and controls count at the moment they were pressed, so the same run comes out the same at any frame rate. After a hitch it carries on instead of racing to catch up | Claude Code, v3 step 1 |
+| 2026-12-26 | A jump still counts just after leaving a ledge (0.09 s) and just before landing (0.12 s), as in most platformers, so jumps feel fair | Claude Code, v3 step 1 |
+| 2026-12-26 | Running off a ramp launches the character only from about 18° or steeper; gentler ones and walking stay on the ground, so small slopes do not make it hop | Claude Code, v3 step 1 |
+| 2026-12-26 | Kill floors need a clear touch: the body counts as slightly smaller for them (about 0.08 tiles all round), so a near miss is not a death. Where a kill floor overlaps ground, the kill floor wins | Claude Code, v3 step 1 |
+| 2026-12-26 | Door openings are closed while playing, shown by a dashed line, because walking between levels is v3.1 | Claude Code, v3 step 1 |
+| 2026-12-26 | Play shows one camera view, with black bars if the window has another shape, so what is on screen is what a player would see. The smallest zone the character is in decides; with no zone the camera stops at the room's walls, with 0.3 tiles more so the walls are visible | Claude Code, v3 step 1 |
+| 2026-12-26 | Routes, jump arcs, callouts, wires, zones, photos and the player figure are hidden while playing, and so is anything left outside the room | Claude Code, v3 step 1 |
+| 2026-12-26 | Play pauses when Omnia loses the keyboard or its tab is hidden, so a held key cannot get stuck. A key or a click carries on | Claude Code, v3 step 1 |
+| 2026-12-26 | What's New now lists v2 and v3 steps together | Claude Code, v3 step 1 |
+| 2026-12-26 | Fix to v2: ground whose first edge was a curve was filled up to a straight line across it, which hid its outline there and showed ground where there was none. It is now filled exactly to the curve, so the character's feet match what is drawn | Claude Code, v3 step 1 |
 
 ## Open questions
 

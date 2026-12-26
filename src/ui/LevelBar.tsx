@@ -40,7 +40,7 @@ export function DrawModeToggle(props: { editor: Editor; testId: string; onPick?:
   );
 }
 
-/** The bar over an open level: back to the map, which room this is, its size, how you draw, the levels next door and the presets. */
+/** The bar over an open level: back to the map, which room this is, its size, playing it, how you draw, the levels next door and the presets. */
 export function LevelBar(props: { editor: Editor; prefs: PrefsStore; view: CanvasView | null; roomId: string }) {
   const { editor, prefs, view, roomId } = props;
   useSubscribe(editor);
@@ -67,6 +67,9 @@ export function LevelBar(props: { editor: Editor; prefs: PrefsStore; view: Canva
       <span class="muted" data-testid="level-size">
         {levelSizeText(editor, roomId)}
       </span>
+      <button type="button" class="btn primary" data-testid="level-play" title={`Play this level (${shortcutLabel(DEFAULT_KEYMAP, 'level.play', IS_MAC)})`} onClick={() => view?.play.start()}>
+        ▶ Play
+      </button>
       <DrawModeToggle editor={editor} testId="draw-mode" onPick={() => view?.canvas.focus()} />
       <button
         type="button"

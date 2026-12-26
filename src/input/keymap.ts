@@ -51,6 +51,7 @@ export const LEVEL_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'view.markup',
   'view.photos',
   'view.neighbours',
+  'level.play',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -90,6 +91,7 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'view.markup',
   'view.photos',
   'view.neighbours',
+  'level.play',
   'ground.type1',
   'ground.type2',
   'ground.type3',
@@ -163,6 +165,7 @@ export type ActionId =
   | 'view.fitSelection'
   | 'outliner.search'
   | 'level.open'
+  | 'level.play'
   | 'cancel';
 
 export interface KeyBinding {
@@ -247,6 +250,8 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'outliner.search', keys: ['Mod+F'] },
   // Open the level inside the selected room (an addition to the design's list; Esc goes back).
   { action: 'level.open', keys: ['Enter'] },
+  // Play the open level (v3 step 1). The controls while playing are in playControls.ts.
+  { action: 'level.play', keys: ['Enter'] },
   { action: 'preset.save', keys: ['Mod+Shift+P'] },
   // Mod+O and Mod+Shift+S are additions to the design's list (Open, Save As).
   { action: 'file.save', keys: ['Mod+S'] },

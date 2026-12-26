@@ -1,0 +1,165 @@
+import type { Rect, Vec } from '../model/types';
+import { bodyOf, type Body } from './body';
+import { characterAt, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from './character';
+import { aim, type CameraZone } from './playCamera';
+import type { PlayWorld } from './playWorld';
+import type { CharacterProfile } from './profile';
+import { nearestFit } from './spawn';
+
+/**
+ * One go at playing a level. It holds everything that changes while playing
+ * and never touches the document. Time moves in ticks of a fixed length, and
+ * what the player does is applied at the tick it happened in, so a run does
+ * not depend on how often the screen is drawn. Measured in tiles; times
+ * given to it are in milliseconds.
+ */
+
+const TICK_MS = TICK * 1000;
+/** After a hitch longer than this the level carries on from where it was, instead of catching up. */
+const LONGEST_FRAME = 100;
+/** How quickly the camera catches up (a share of the distance, each second). */
+const CAMERA_EASE = 9;
+
+export interface PlaySetup {
+  world: PlayWorld;
+  profile: CharacterProfile;
+  /** The character's height. */
+  height: number;
+  /** One camera view. */
+  screen: { width: number; height: number };
+  zones: readonly CameraZone[];
+  /** Where the feet start. */
+  start: Vec;
+}
+
+/** What is drawn at one moment. */
+export interface PlayFrame {
+  /** The character's feet. */
+  x: number;
+  y: number;
+  character: Character;
+  /** What the camera shows. */
+  view: Rect;
+  /** Where the character last met a kill floor, and how long ago (seconds), for a moment afterwards. */
+  death: (Vec & { age: number }) | null;
+}
+
+const DEATH_SHOWN = 0.45;
+
+export class PlaySession {
+  readonly body: Body;
+  character: Character;
+  spawn: Vec;
+  /** How many ticks have passed. */
+  ticks = 0;
+  deaths = 0;
+  private was: { x: number; y: number };
+  private camera: Vec;
+  private cameraWas: Vec;
+  private controls: Controls = NO_CONTROLS;
+  private queue: { at: number; controls: Controls }[] = [];
+  /** The time the level has been played up to; null until it starts, and after a pause. */
+  private clock: number | null = null;
+  private ahead = 0;
+  private death: { x: number; y: number; tick: number } | null = null;
+
+  constructor(readonly setup: PlaySetup) {
+    this.body = bodyOf(setup.height);
+    this.spawn = { ...setup.start };
+    this.character = characterAt(this.spawn.x, this.spawn.y);
+    this.was = { ...this.spawn };
+    this.camera = this.target();
+    this.cameraWas = this.camera;
+  }
+
+  /** The player's controls changed. */
+  control(at: number, controls: Controls): void {
+    this.queue.push({ at, controls });
+  }
+
+  /** Plays on to a time. */
+  advance(now: number): void {
+    this.clock = Math.max(this.clock ?? now, now - LONGEST_FRAME);
+    while (this.clock + TICK_MS <= now) {
+      this.clock += TICK_MS;
+      this.takeControls(this.clock);
+      this.tick();
+    }
+    this.ahead = (now - this.clock) / TICK_MS;
+  }
+
+  /** Stops the clock and lets go of everything. The next `advance` carries on. */
+  pause(): void {
+    this.clock = null;
+    this.queue = [];
+    this.controls = NO_CONTROLS;
+  }
+
+  private takeControls(now: number): void {
+    while (this.queue.length > 0 && this.queue[0]!.at <= now) {
+      const next = this.queue.shift()!.controls;
+      const jumped = next.jump !== this.controls.jump;
+      this.controls = next;
+      // A tap shorter than a tick must still be seen: letting go waits for the next one.
+      if (jumped) return;
+    }
+  }
+
+  private tick(): void {
+    const { world, profile } = this.setup;
+    const c = this.character;
+    this.was = { x: c.x, y: c.y };
+    this.cameraWas = this.camera;
+    this.ticks++;
+    if (stepCharacter(c, this.controls, world, this.body, profile) === 'dead') {
+      this.deaths++;
+      this.death = { x: c.x, y: c.y, tick: this.ticks };
+      this.respawn();
+      return;
+    }
+    const to = this.target();
+    const share = 1 - Math.exp(-CAMERA_EASE * TICK);
+    this.camera = { x: this.camera.x + (to.x - this.camera.x) * share, y: this.camera.y + (to.y - this.camera.y) * share };
+  }
+
+  /** Back to where this go started, at once. */
+  respawn(): void {
+    const { facing, jumpHeld } = this.character;
+    // A button still held does not make it jump as it appears.
+    this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld };
+    this.was = { ...this.spawn };
+    this.camera = this.target();
+    this.cameraWas = this.camera;
+  }
+
+  /** Puts the character as near to a spot as it fits, and makes that where it respawns. Returns false if there is no room anywhere. */
+  place(at: Vec): boolean {
+    const spot = nearestFit(this.setup.world, this.body, at);
+    if (!spot) return false;
+    this.spawn = spot;
+    this.death = null;
+    this.respawn();
+    return true;
+  }
+
+  private target(): Vec {
+    const { zones, world, screen } = this.setup;
+    const { x, y } = this.character;
+    return aim(x, y - this.body.height / 2, zones, world.bounds, screen);
+  }
+
+  /** What to draw now: part of the way from the last tick to this one, so movement is smooth on any screen. */
+  frame(): PlayFrame {
+    const { width, height } = this.setup.screen;
+    const c = this.character;
+    const mix = (a: number, b: number) => a + (b - a) * Math.min(1, this.ahead);
+    const age = this.death ? (this.ticks - this.death.tick) * TICK : Infinity;
+    return {
+      x: mix(this.was.x, c.x),
+      y: mix(this.was.y, c.y),
+      character: c,
+      view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
+      death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
+    };
+  }
+}

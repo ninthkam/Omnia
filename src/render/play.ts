@@ -1,0 +1,123 @@
+import type { Opening } from '../geometry/openings';
+import type { Character } from '../play/character';
+import type { PlayFrame } from '../play/session';
+import type { Rect, Vec } from '../model/types';
+import type { Theme } from '../themes/theme';
+import { worldToScreen, type Camera } from '../view/camera';
+import { renderLevel, type LevelScene } from './level';
+import type { TerrainScene } from './terrain';
+
+/** Draws a level being played: the level itself, then the character, with everything outside one camera view covered. */
+export interface PlayScene {
+  level: LevelScene & TerrainScene;
+  frame: PlayFrame;
+  /** The openings, which are shut while playing one level. */
+  openings: readonly Opening[];
+}
+
+export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
+  const { level, frame } = s;
+  const { camera, theme, tile, origin } = level;
+  renderLevel(ctx, level);
+  drawBarriers(ctx, level, s.openings);
+  const at = (p: Vec) => worldToScreen(camera, { x: p.x * tile + origin.x, y: p.y * tile + origin.y });
+  const tall = level.player * camera.zoom;
+  if (frame.death) drawDeath(ctx, at(frame.death), tall, frame.death.age, theme);
+  drawRunner(ctx, at(frame), tall, frame.character, theme);
+
+  // Only what the camera shows.
+  const { x, y, width, height } = viewOnScreen(level, frame.view);
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.rect(0, 0, level.width, level.height);
+  ctx.rect(x, y, width, height);
+  ctx.fill('evenodd');
+}
+
+function viewOnScreen(s: Pick<LevelScene, 'camera' | 'tile' | 'origin'>, view: Rect): Rect {
+  const p = worldToScreen(s.camera, { x: view.x * s.tile + s.origin.x, y: view.y * s.tile + s.origin.y });
+  const k = s.tile * s.camera.zoom;
+  return { x: p.x, y: p.y, width: view.width * k, height: view.height * k };
+}
+
+/** The camera that shows a view (in tiles) as large as fits, in the middle of the canvas. Whole pixels, so walls do not shimmer as it moves. */
+export function cameraFor(view: Rect, tile: number, origin: Vec, canvas: { width: number; height: number }, dpr: number): Camera {
+  const zoom = Math.min(canvas.width / (view.width * tile), canvas.height / (view.height * tile));
+  const px = 1 / (zoom * dpr);
+  const start = (from: number, size: number, room: number) => Math.round((from - (room / zoom - size) / 2) / px) * px;
+  return {
+    zoom,
+    x: start(view.x * tile + origin.x, view.width * tile, canvas.width),
+    y: start(view.y * tile + origin.y, view.height * tile, canvas.height),
+  };
+}
+
+/** A dashed line across each opening, as the character cannot leave through it yet. */
+function drawBarriers(ctx: CanvasRenderingContext2D, s: LevelScene, openings: readonly Opening[]): void {
+  ctx.save();
+  ctx.strokeStyle = s.theme.level.figure;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([3, 5]);
+  ctx.beginPath();
+  for (const o of openings) {
+    if (!o.onWall || o.door.type !== 'open') continue;
+    const [a, b] = [worldToScreen(s.camera, o.seg.a), worldToScreen(s.camera, o.seg.b)];
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** One step of the walk, in tiles for a character two tiles tall. */
+const STEP = 1.5;
+
+/** The stick figure of the Player tool, with arms and legs that move. `h` is its height on screen. */
+export function drawRunner(ctx: CanvasRenderingContext2D, feet: Vec, h: number, c: Character, theme: Theme): void {
+  const moving = c.grounded ? Math.min(1, Math.hypot(c.vx, c.vy) / 8) : 0;
+  const swing = c.grounded ? Math.sin((c.stride / STEP) * Math.PI) * 0.24 * moving : 0;
+  const airborne = !c.grounded;
+  // Leans the way it is going.
+  const lean = Math.max(-0.1, Math.min(0.1, c.vx * 0.007));
+  const p = (x: number, y: number): [number, number] => [feet.x + (x * c.facing + lean * y) * h, feet.y - y * h];
+  const still = airborne ? 0 : 1 - moving;
+  const legs: [number, number][] = airborne ? [[0.2, 0.14], [-0.16, 0.05]] : [[0.15 * still + swing, 0.02 + Math.max(0, -swing) * 0.3], [-0.15 * still - swing, 0.02 + Math.max(0, swing) * 0.3]];
+  const arms: [number, number][] = airborne ? [[0.2, 0.72], [-0.2, 0.7]] : [[0.18 * still - swing * 0.9, 0.46], [-0.18 * still + swing * 0.9, 0.46]];
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(...p(...legs[0]!));
+  ctx.lineTo(...p(0, 0.38));
+  ctx.lineTo(...p(...legs[1]!));
+  ctx.moveTo(...p(0, 0.38));
+  ctx.lineTo(...p(0, 0.72));
+  ctx.moveTo(...p(...arms[0]!));
+  ctx.lineTo(...p(0, 0.64));
+  ctx.lineTo(...p(...arms[1]!));
+  const [hx, hy] = p(0.02, 0.85);
+  ctx.moveTo(hx + h * 0.12, hy);
+  ctx.arc(hx, hy, h * 0.12, 0, Math.PI * 2);
+  const w = Math.max(1.5, h * 0.06);
+  ctx.strokeStyle = theme.icon.halo;
+  ctx.lineWidth = w + 4;
+  ctx.stroke();
+  ctx.strokeStyle = theme.level.figure;
+  ctx.lineWidth = w;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A ring that opens where the character met a kill floor. */
+function drawDeath(ctx: CanvasRenderingContext2D, feet: Vec, h: number, age: number, theme: Theme): void {
+  const t = Math.min(1, age / 0.45);
+  ctx.save();
+  ctx.globalAlpha = 1 - t;
+  ctx.strokeStyle = theme.level.surfaces.kill.color;
+  ctx.lineWidth = Math.max(2, h * 0.08);
+  ctx.beginPath();
+  ctx.arc(feet.x, feet.y - h / 2, h * (0.3 + t * 0.7), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}

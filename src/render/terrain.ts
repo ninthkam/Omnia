@@ -386,6 +386,9 @@ function addRing(p: Path2D, s: Placing, points: readonly ShapePoint[]): void {
     const c1 = worldToScreen(s.camera, place(c[0]));
     const c2 = worldToScreen(s.camera, place(c[1]));
     p.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, q.x, q.y);
+    // Filling joins the end to the start with a straight line. Back along a curved first edge, so that line has no
+    // length: it would fill the sliver between itself and the curve, and cover the outline there.
+    if (i === n) p.bezierCurveTo(c2.x, c2.y, c1.x, c1.y, at[0]!.x, at[0]!.y);
   }
 }
 

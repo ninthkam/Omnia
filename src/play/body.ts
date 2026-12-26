@@ -1,0 +1,172 @@
+import type { Edge, PlayWorld } from './playWorld';
+
+/**
+ * The character's body and what it touches. It is an upright pill: a round
+ * foot and head, with straight sides between, so it glides over bumps and
+ * rounded ledges. `x`, `y` is where the feet are. Measured in tiles.
+ */
+
+export interface Body {
+  /** Half the body's width, which is also how round its ends are. */
+  radius: number;
+  height: number;
+}
+
+/** The figure is this wide for its height, as it is drawn. */
+const WIDTH = 0.42;
+
+export function bodyOf(height: number): Body {
+  return { radius: (height * WIDTH) / 2, height };
+}
+
+/** The steepest ground that can be stood on, and how much of its normal points up. */
+export const STAND_ANGLE = 50;
+export const STAND = Math.cos(((STAND_ANGLE + 0.1) * Math.PI) / 180);
+
+/** Whether ground whose normal is (`_`, `ny`) can be stood on. Up is negative. */
+export const canStand = (ny: number) => ny <= -STAND;
+
+/** Where the body meets something: how deep, and which way is out. */
+export interface Contact {
+  depth: number;
+  nx: number;
+  ny: number;
+}
+
+/** The deepest place where a body at (x, y) is in the ground by more than `slack`, or null. */
+export function deepest(world: PlayWorld, body: Body, x: number, y: number, slack: number): Contact | null {
+  const r = body.radius;
+  let out: Contact | null = null;
+  for (const e of world.solid.near(x - r, y - body.height, x + r, y)) {
+    const c = touch(e, x, y - body.height + r, y - r, r);
+    if (c && c.depth > slack && (!out || c.depth > out.depth)) out = { ...c };
+  }
+  return out;
+}
+
+const hit: Contact = { depth: 0, nx: 0, ny: 0 };
+
+/**
+ * Where an edge meets a pill whose middle line runs from (x, top) down to
+ * (x, foot). Edges are only solid from the front. The result is used again by
+ * the next call.
+ */
+function touch(e: Edge, x: number, top: number, foot: number, r: number): Contact | null {
+  const [dx, dy] = [e.bx - e.ax, e.by - e.ay];
+  // The middle line crosses the edge: out by the shortest way along the edge's normal.
+  if (dx !== 0) {
+    const t = (x - e.ax) / dx;
+    if (t >= 0 && t <= 1) {
+      const y = e.ay + dy * t;
+      if (y > top && y < foot) {
+        const back = Math.min((top - e.ay) * e.ny, (foot - e.ay) * e.ny) + (x - e.ax) * e.nx;
+        [hit.depth, hit.nx, hit.ny] = [r - back, e.nx, e.ny];
+        return hit;
+      }
+    }
+  }
+  // Otherwise the nearest points are at an end of one or the other.
+  let best = Infinity;
+  let [px, py] = [0, 0];
+  const see = (ox: number, oy: number) => {
+    const d = ox * ox + oy * oy;
+    if (d < best) [best, px, py] = [d, ox, oy];
+  };
+  const long = dx * dx + dy * dy;
+  for (const cy of top === foot ? [top] : [top, foot]) {
+    const t = Math.max(0, Math.min(1, ((x - e.ax) * dx + (cy - e.ay) * dy) / long));
+    see(x - (e.ax + dx * t), cy - (e.ay + dy * t));
+  }
+  see(x - e.ax, Math.max(top, Math.min(foot, e.ay)) - e.ay);
+  see(x - e.bx, Math.max(top, Math.min(foot, e.by)) - e.by);
+  if (best >= r * r) return null;
+  // Seen from behind: the front of the same ground is dealt with on its own.
+  if (px * e.nx + py * e.ny < -1e-9) return null;
+  const d = Math.sqrt(best);
+  if (d < 1e-9) [hit.depth, hit.nx, hit.ny] = [r, e.nx, e.ny];
+  else [hit.depth, hit.nx, hit.ny] = [r - d, px / d, py / d];
+  return hit;
+}
+
+/** Ground under the feet: how far below, and its normal. */
+export interface Footing {
+  drop: number;
+  nx: number;
+  ny: number;
+  ledge: boolean;
+}
+
+/** How far to the side of a thin platform's end the feet still hold, as a share of the body's radius. */
+export const TOES = 0.6;
+
+/** The first ground met by lowering the body from (x, y), up to `reach` down. Thin platforms count when `ledges` is set. */
+export function footing(world: PlayWorld, body: Body, x: number, y: number, reach: number, ledges: boolean): Footing | null {
+  const r = body.radius;
+  const cy = y - r;
+  let drop = Infinity;
+  let [nx, ny] = [0, -1];
+  let ledge = false;
+  for (const e of world.solid.near(x - r, cy, x + r, y + reach)) {
+    if (e.ny < 0) {
+      // On to the edge itself: the round foot meets it where its normal points.
+      const px = x - e.nx * r;
+      const dx = e.bx - e.ax;
+      const t = (px - e.ax) / dx;
+      if (t >= 0 && t <= 1) {
+        const d = e.ay + (e.by - e.ay) * t - (cy - e.ny * r);
+        if (d < drop && d > -r) [drop, nx, ny, ledge] = [d, e.nx, e.ny, false];
+      }
+    }
+    // On to one of its corners.
+    for (const [vx, vy] of [[e.ax, e.ay], [e.bx, e.by]] as const) {
+      const off = x - vx;
+      if (Math.abs(off) >= r) continue;
+      const up = Math.sqrt(r * r - off * off);
+      const d = vy - up - cy;
+      if (d < drop && d > -r) {
+        const [cnx, cny] = [off / r, -up / r];
+        if (cnx * e.nx + cny * e.ny >= 0) [drop, nx, ny, ledge] = [d, cnx, cny, false];
+      }
+    }
+  }
+  if (ledges) {
+    for (const l of world.ledges) {
+      const d = l.y - y;
+      if (d < drop && d > -0.03 && x > l.x0 - r * TOES && x < l.x1 + r * TOES) [drop, nx, ny, ledge] = [d, 0, -1, true];
+    }
+  }
+  return drop <= reach ? { drop, nx, ny, ledge } : null;
+}
+
+/** Whether ground too steep to stand on holds a body from both sides, as at the bottom of a V, or between a slope and a wall. */
+export function wedged(world: PlayWorld, body: Body, x: number, y: number): boolean {
+  const r = body.radius;
+  // How well each side holds it up: how far its normal points up for how far it points across.
+  let [left, right] = [Infinity, Infinity];
+  for (const e of world.solid.near(x - r, y - body.height, x + r, y)) {
+    const c = touch(e, x, y - body.height + r, y - r, r);
+    if (!c) continue;
+    if (c.nx > 1e-6) left = Math.min(left, c.ny / c.nx);
+    else if (c.nx < -1e-6) right = Math.min(right, c.ny / -c.nx);
+  }
+  return left + right < -0.02;
+}
+
+/** A near miss is not a hit: the body is this much smaller for kill floors (a share of its radius). */
+const MERCY = 0.2;
+
+/** Whether the body touches a kill floor. */
+export function touchesDeadly(world: PlayWorld, body: Body, x: number, y: number): boolean {
+  if (world.deadly.edges.length === 0) return false;
+  const give = body.radius * MERCY;
+  const r = body.radius - give;
+  for (const e of world.deadly.near(x - r, y - body.height + give, x + r, y - give)) if (touch(e, x, y - body.height + body.radius, y - body.radius, r)) return true;
+  return false;
+}
+
+/** Whether the body fits at a place: in the open, and clear of the ground and of kill floors. */
+export function fits(world: PlayWorld, body: Body, x: number, y: number): boolean {
+  const { bounds: b } = world;
+  if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1 + 1e-6) return false;
+  return world.isOpen({ x, y: y - body.height / 2 }) && deepest(world, body, x, y, 1e-3) === null && !touchesDeadly(world, body, x, y);
+}

@@ -50,6 +50,8 @@ let view: CanvasView | null = null;
 
 window.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; // a popup has the keyboard
+  // While a level is played the keys move the character. Saving still works.
+  if (view?.play.active && matchAction(e, DEFAULT_KEYMAP, IS_MAC) !== 'file.save') return;
   // Arrow keys on a focused slider move the slider, not the selection.
   if (e.key.startsWith('Arrow') && (e.target as HTMLInputElement | null)?.type === 'range') return;
   if (isTypingTarget(e.target)) {
@@ -76,7 +78,7 @@ window.addEventListener('keydown', (e) => {
 // Copy, cut and paste use the browser's clipboard events, so the system
 // clipboard works (including between tabs) without a permission prompt.
 let pasteStep = 1;
-const popupOpen = () => document.querySelector('dialog[open]') !== null;
+const popupOpen = () => document.querySelector('dialog[open]') !== null || view?.play.active === true;
 const copySelection = () => {
   if (editor.levelRoomId !== null) return serializeTerrain(selectedToCopy(editor), editor.doc.pictures);
   const c = copySource(editor);
@@ -85,7 +87,7 @@ const copySelection = () => {
 // While a level is open, copy, cut and paste act on its terrain, never on the map.
 const hasCopyable = () => editor.levelRoomId !== null ? editor.elementSelection.size > 0 : [...editor.selection].some((id) => editor.index.room(id) || editor.index.isItem(id));
 document.addEventListener('copy', (e) => {
-  if (isTypingTarget(e.target) || !hasCopyable() || !e.clipboardData) return;
+  if (isTypingTarget(e.target) || view?.play.active || !hasCopyable() || !e.clipboardData) return;
   e.clipboardData.setData('text/plain', copySelection());
   e.preventDefault();
   pasteStep = 1;
