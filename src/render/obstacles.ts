@@ -1,4 +1,4 @@
-import { isMine, isWind, WIND_SPEED, windSpeed, windWay } from '../model/obstacles';
+import { isMine, isWind, WIND_SPEED, windSpeed, wayOf } from '../model/obstacles';
 import type { LevelElement, MineElement, Side, Vec, WindElement } from '../model/types';
 import type { Mine } from '../play/hazards';
 import { stateOf } from '../play/signals';
@@ -71,7 +71,7 @@ const scatter = (n: number) => {
 function addLines(p: Path2D, s: LevelScene, e: WindElement, time: number): void {
   const { tile } = s;
   const zoom = s.camera.zoom;
-  const [ux, uy] = TURN[windWay(e)];
+  const [ux, uy] = TURN[wayOf(e)];
   const speed = windSpeed(e);
   const strong = Math.sqrt(speed / WIND_SPEED.start);
   const flat = uy === 0;

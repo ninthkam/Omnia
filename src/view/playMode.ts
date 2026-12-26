@@ -325,6 +325,8 @@ export class PlayMode {
         signals: frame.signals,
         items: frame.items,
         hazards: frame.hazards,
+        hunters: frame.hunters,
+        share: frame.share,
         time: frame.time,
         savedAt: frame.savedAt,
         player: playerHeight(settings),

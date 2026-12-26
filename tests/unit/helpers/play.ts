@@ -5,7 +5,7 @@ import { buildWorld, type PlayWorld } from '../../../src/play/playWorld';
 import { movesOf, type Kit, type Moves } from '../../../src/play/profile';
 import { createProject } from '../../../src/model/project';
 import { createRoom } from '../../../src/model/rooms';
-import type { BlockElement, DroneElement, LaunchPadElement, LevelElement, MineElement, MoverElement, PlatformElement, RollerElement, ShapeElement, Side, SurfaceKind, TrapDoorElement, TriggerElement, TriggerKind, WindElement, WireElement } from '../../../src/model/types';
+import type { BlockElement, ChaserElement, CrusherElement, DroneElement, LaunchPadElement, LevelElement, MineElement, MoverElement, PlatformElement, RollerElement, ShapeElement, Side, SurfaceKind, TrapDoorElement, TriggerElement, TriggerKind, TurretElement, WindElement, WireElement } from '../../../src/model/types';
 
 /** Levels and runs for testing play mode, in tiles. */
 
@@ -35,6 +35,13 @@ export const launchPad = (x: number, y: number, width: number, aimX: number, aim
 export const mine = (x: number, y: number, size = 1, toggle = false): MineElement => ({ id: id(), type: 'mine', x: x * TILE, y: y * TILE, size: size * TILE, ...(toggle && { toggle }) });
 export const drone = (stops: readonly At[], more: Pick<DroneElement, 'speed' | 'loop'> = {}, size = 1): DroneElement => ({ id: id(), type: 'drone', size: size * TILE, path: pathOf(stops), ...more });
 export const wind = (x: number, y: number, width: number, height: number, way: Side, speed?: number): WindElement => ({ id: id(), type: 'wind', x: x * TILE, y: y * TILE, width: width * TILE, height: height * TILE, way, ...(speed && { speed }) });
+
+type Sees = { size?: number; range?: number; speed?: number };
+const seer = (x: number, y: number, usual: number, { size = usual, ...more }: Sees) => ({ id: id(), x: x * TILE, y: y * TILE, size: size * TILE, ...more });
+/** By their middle. */
+export const crusher = (x: number, y: number, way: Side, more: Sees = {}): CrusherElement => ({ type: 'crusher', way, ...seer(x, y, 2, more) });
+export const chaser = (x: number, y: number, more: Sees = {}): ChaserElement => ({ type: 'chaser', ...seer(x, y, 1, more) });
+export const turret = (x: number, y: number, more: Sees = {}): TurretElement => ({ type: 'turret', ...seer(x, y, 1, more) });
 
 /** By the top-left corner of its box. */
 export const trigger = (kind: TriggerKind, x: number, y: number, width = kind === 'plate' ? 2 : 1, height = kind === 'plate' ? 0.25 : 1): TriggerElement => ({ id: id(), type: 'trigger', kind, x: x * TILE, y: y * TILE, width: width * TILE, height: height * TILE });

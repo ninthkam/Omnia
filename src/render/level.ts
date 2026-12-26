@@ -7,6 +7,7 @@ import { roomOutline } from '../geometry/roomOutline';
 import type { GridSettings, LevelElement, Rect, Requirement, Room, Vec } from '../model/types';
 import { isItem } from '../model/terrain';
 import type { Hazards } from '../play/hazards';
+import type { Hunters } from '../play/hunters';
 import type { Items } from '../play/items';
 import { stateOf, type Signals } from '../play/signals';
 import type { Shown } from '../play/travel';
@@ -27,6 +28,7 @@ import { drawAppearing, drawAreas, drawTriggerGhost, drawTriggers, drawWireDraft
 import { drawBeats, drawCallouts, drawMarkupLines } from './markup';
 import { drawMoving } from './moving';
 import { drawMines, drawWind } from './obstacles';
+import { drawSeers, drawSight } from './seers';
 import { drawPhotos, type PhotoSource } from './photos';
 import { drawPieces } from './pieces';
 import { drawEraser, drawHoverTile, drawInk, drawTerrain, drawTerrainSelection, type TerrainScene } from './terrain';
@@ -88,6 +90,9 @@ export interface LevelScene {
   items?: Items;
   /** Which mines are armed, and how long it has been played (seconds), for the wind. */
   hazards?: Hazards;
+  /** What crushers, chase drones and turrets are up to, and how far it is from the last tick to the next (0 to 1). */
+  hunters?: Hunters;
+  share?: number;
   time?: number;
   savedAt?: string | null;
   /** Set for a picture of the level: nothing is flagged, `alone` leaves out everything outside the room, and the background can be left out. */
@@ -218,10 +223,14 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   drawWind(ctx, s, visible, outside);
   drawAreas(ctx, s, visible, outside);
   drawZones(ctx, s, visible, outside);
+  // All of them: one out of sight may see into it.
+  if (!s.moved && !s.picture && s.terrain.markup) drawSight(ctx, s, s.contents);
   endGroup(ctx);
   beginGroup(ctx, 'moving', 'Moving things');
   drawMines(ctx, s, visible, outside);
   drawMoving(ctx, s, visible, outside);
+  // While it is played they may be far from where they were put.
+  drawSeers(ctx, s, s.hunters ? s.contents : visible, outside);
   drawTriggers(ctx, s, visible, outside);
   endGroup(ctx);
   beginGroup(ctx, 'routes', 'Jumps and routes');

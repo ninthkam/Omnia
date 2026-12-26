@@ -3,7 +3,7 @@ import { roomOutline } from '../geometry/roomOutline';
 import { groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isArea, isTrigger } from '../model/logic';
 import { isDrone, isMoving } from '../model/moving';
-import { isMine, isStillObstacle, isWind } from '../model/obstacles';
+import { isMine, isSeer, isStillObstacle, isWind, middleBox } from '../model/obstacles';
 import { isItem, isPlatform, isTerrain } from '../model/terrain';
 import type { LevelElement, MovingElement, Room, TriggerElement } from '../model/types';
 import type { Theme } from '../themes/theme';
@@ -17,7 +17,7 @@ import { groundPath } from './terrain';
 /**
  * The levels inside rooms, as the world map shows them: ground and platforms
  * in a softer version of the room's colour (special surfaces in their own),
- * moving things as outlines, mines and drones in the colour of danger, wind as a faint box, levers and plates as small marks, and items as dots. Player figures are left out. Each level's shapes
+ * moving things as outlines, mines, drones, crushers and turrets in the colour of danger, wind as a faint box, levers and plates as small marks, and items as dots. Player figures are left out. Each level's shapes
  * are prepared once, measured from the level's origin, and reused until its
  * contents change; moving its room only moves where they are drawn.
  */
@@ -52,7 +52,7 @@ interface Shapes {
   items: Path2D | null;
   /** Moving things, as outlines where they start. */
   moving: Path2D | null;
-  /** Patrol drones, as outlines where they start, and mines, as dots. */
+  /** Drones, crushers and turrets, as outlines where they start, and mines, as dots. */
   drones: Path2D | null;
   mines: Path2D | null;
   wind: Path2D | null;
@@ -108,8 +108,19 @@ function shapesAt(ctx: CanvasRenderingContext2D | null, elements: readonly Level
   const moving = things.length ? make() : null;
   for (const e of things) addMapOutline(moving!, e, at, camera.zoom);
   const flying = elements.filter(isDrone);
-  const drones = flying.length ? make() : null;
+  const seers = elements.filter(isSeer);
+  const drones = flying.length + seers.length ? make() : null;
   for (const e of flying) addMapOutline(drones!, e, at, camera.zoom);
+  for (const e of seers) {
+    const b = middleBox(e);
+    const p = at(b.x, b.y);
+    const r = (b.width / 2) * camera.zoom;
+    if (e.type === 'crusher') drones!.rect(p.x, p.y, r * 2, r * 2);
+    else {
+      drones!.moveTo(p.x + r * 2, p.y + r);
+      drones!.arc(p.x + r, p.y + r, r, 0, Math.PI * 2);
+    }
+  }
   const balls = elements.filter(isMine);
   const mines = balls.length ? make() : null;
   for (const e of balls) {

@@ -227,12 +227,17 @@ export function holdAt(world: PlayWorld, body: Body, x: number, y: number, side:
 /** A near miss is not a hit: the body is this much smaller for kill floors (a share of its radius). */
 const MERCY = 0.2;
 
-/** Whether the body touches a kill floor, a rolling object, a drone or a mine. */
+/** The face of a crusher is solid, so the body never gets into it: being this near is enough. */
+const AT_FACE = 0.03;
+
+/** Whether the body touches a kill floor, a rolling object, a drone, a mine, a rocket or the face of a crusher. */
 export function touchesDeadly(world: PlayWorld, body: Body, x: number, y: number): boolean {
   const give = body.radius * MERCY;
   const r = body.radius - give;
   for (const ball of world.travel.nearRollers) if ((ball.on || ball.kind === 'roller') && meets(ball, body, x, y, r)) return true;
   for (const mine of world.hazards.near) if (isDeadly(mine) && meets(mine, body, x, y, r)) return true;
+  for (const ball of world.hunters.near) if (meets(ball, body, x, y, r)) return true;
+  for (const face of world.hunters.faces) if (touch(face, x, y - body.height + body.radius, y - body.radius, body.radius + AT_FACE)) return true;
   if (world.deadly.edges.length === 0) return false;
   for (const e of world.deadly.near(x - r, y - body.height + give, x + r, y - give)) if (touch(e, x, y - body.height + body.radius, y - body.radius, r)) return true;
   return false;

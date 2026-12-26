@@ -13,7 +13,7 @@ import { isArc, isCallout, isRoute } from '../model/markup';
 import { isTrigger, isWire, triggerKind, TRIGGER_KINDS } from '../model/logic';
 import { isZone } from '../model/zones';
 import { isMoving, MOVING_KINDS, MOVING_LABELS } from '../model/moving';
-import { isMine, isWind } from '../model/obstacles';
+import { isMine, isSeer, isWind, OBSTACLE_LABELS } from '../model/obstacles';
 import type { LevelElement } from '../model/types';
 import { openingsOf } from '../geometry/openings';
 import { openingText } from '../render/openings';
@@ -188,6 +188,7 @@ function nameOf(e: LevelElement): string | null {
   if (isMoving(e)) return MOVING_LABELS[e.type].toLowerCase();
   if (isMine(e)) return 'mine';
   if (isWind(e)) return 'box of wind';
+  if (isSeer(e)) return OBSTACLE_LABELS[e.type].toLowerCase();
   if (isTrigger(e)) return TRIGGER_NAMES[triggerKind(e)];
   if (isWire(e)) return 'wire';
   if (isZone(e)) return 'camera zone';
@@ -196,7 +197,7 @@ function nameOf(e: LevelElement): string | null {
 
 const TRIGGER_NAMES = { lever: 'lever', plate: 'pressure plate', area: 'trigger area' };
 
-const NAMES = ['block', 'slope', 'shape', 'platform', 'item', 'player figure', ...MOVING_KINDS.map((k) => MOVING_LABELS[k].toLowerCase()), 'mine', 'patrol drone', 'box of wind', ...TRIGGER_KINDS.map((k) => TRIGGER_NAMES[k]), 'wire', 'camera zone', 'jump arc', 'route', 'callout'];
+const NAMES = ['block', 'slope', 'shape', 'platform', 'item', 'player figure', ...MOVING_KINDS.map((k) => MOVING_LABELS[k].toLowerCase()), 'mine', 'patrol drone', 'box of wind', 'crusher', 'chase drone', 'rocket turret', ...TRIGGER_KINDS.map((k) => TRIGGER_NAMES[k]), 'wire', 'camera zone', 'jump arc', 'route', 'callout'];
 
 /** "2 blocks, 1 slope". */
 function terrainText(elements: readonly LevelElement[]): string {

@@ -251,6 +251,36 @@ export interface MineElement extends LevelElement {
   toggle?: boolean;
 }
 
+/** What a crusher, a chase drone and a rocket turret share. `x`, `y` is the middle, and `size` the width and height. */
+interface SeeingElement extends LevelElement {
+  x: number;
+  y: number;
+  size: number;
+  /** How far it sees, in tiles; without it, as usual for its kind (see `sightOf`). */
+  range?: number;
+  /** How fast it, or its rocket, goes, in tiles a second; without it, as usual for its kind. */
+  speed?: number;
+}
+
+/** A heavy block that charges at whoever comes in front of its one deadly face, then goes back. */
+export interface CrusherElement extends SeeingElement {
+  type: 'crusher';
+  /** Where its deadly face is, which is the way it charges. */
+  way: Side;
+}
+
+/** A drone that follows whoever it sees. Touching it is deadly. */
+export interface ChaserElement extends SeeingElement {
+  type: 'chaser';
+}
+
+/** A turret that fires rockets at whoever it sees. Only the rockets are deadly. */
+export interface TurretElement extends SeeingElement {
+  type: 'turret';
+}
+
+export type SeerElement = CrusherElement | ChaserElement | TurretElement;
+
 /** A box of wind that pushes the player. */
 export interface WindElement extends LevelElement {
   type: 'wind';

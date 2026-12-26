@@ -45,9 +45,12 @@ export interface SceneRoom {
     callouts?: [x: number, y: number, tx: number, ty: number, text: string, idea?: boolean][];
     /** Player figures by their feet. */
     figures?: [number, number][];
-    /** Mines by their middle, patrol drones by the middles of their stops, and wind by its box. */
+    /** Mines by their middle, patrol drones by the middles of their stops, crushers, chase drones and turrets by their middle, and wind by its box. */
     mines?: [x: number, y: number, toggle?: boolean][];
     drones?: { path: [number, number][]; loop?: boolean; speed?: number }[];
+    crushers?: [x: number, y: number, way: 'n' | 'e' | 's' | 'w', range?: number][];
+    chasers?: [x: number, y: number][];
+    turrets?: [x: number, y: number][];
     wind?: [x: number, y: number, w: number, h: number, way: 'n' | 'e' | 's' | 'w', speed?: number][];
     /** Triggers by the top-left corner of their box; a size is only needed for an area. */
     triggers?: [kind: 'lever' | 'plate' | 'area', x: number, y: number, w?: number, h?: number][];
@@ -167,6 +170,9 @@ export async function load(
         }),
         ...(r.terrain.mines ?? []).map(([x, y, toggle]) => ({ id: id(), type: 'mine', x: x * t, y: y * t, size: t, ...(toggle && { toggle }) })),
         ...(r.terrain.drones ?? []).map((d) => ({ id: id(), type: 'drone', size: t, path: d.path.map(([x, y]) => ({ x: x * t, y: y * t })), ...(d.loop && { loop: true }), ...(d.speed && { speed: d.speed }) })),
+        ...(r.terrain.crushers ?? []).map(([x, y, way, range]) => ({ id: id(), type: 'crusher', x: x * t, y: y * t, size: 2 * t, way, ...(range && { range }) })),
+        ...(r.terrain.chasers ?? []).map(([x, y]) => ({ id: id(), type: 'chaser', x: x * t, y: y * t, size: t })),
+        ...(r.terrain.turrets ?? []).map(([x, y]) => ({ id: id(), type: 'turret', x: x * t, y: y * t, size: t })),
         ...(r.terrain.wind ?? []).map(([x, y, w, h, way, speed]) => ({ id: id(), type: 'wind', x: x * t, y: y * t, width: w * t, height: h * t, way, ...(speed && { speed }) })),
         ...(r.terrain.arcs ?? []).map((a) => {
           const [from, top, to] = a.map(([x, y]) => ({ x: x * t, y: y * t }));

@@ -7,6 +7,7 @@ import { combineRects } from '../geometry/rectRegion';
 import { flowSpeedOf, groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isBlock, isPlatform, isShape } from '../model/terrain';
 import { hazardsOf, type Hazards } from './hazards';
+import { huntersOf, type Hunters } from './hunters';
 import { itemsOf, type Items } from './items';
 import { newPiece, type Piece, type PieceKind, type Touched } from './pieces';
 import { signalsOf, type Signals } from './signals';
@@ -67,8 +68,8 @@ export class EdgeGrid {
     });
   }
 
-  /** Edges near a box, except of pieces that are gone. The list is used again by the next call: this runs many times a frame. */
-  near(x0: number, y0: number, x1: number, y1: number): readonly Edge[] {
+  /** Edges near a box, except of pieces that are gone, and those of `moving`. The list is used again by the next call: this runs many times a frame. */
+  near(x0: number, y0: number, x1: number, y1: number, moving: readonly Mover[] = this.moving): readonly Edge[] {
     const { found, stamps } = this;
     found.length = 0;
     const stamp = ++this.stamp;
@@ -83,7 +84,7 @@ export class EdgeGrid {
         if (touchesBox(e, x0, y0, x1, y1)) found.push(e);
       }
     });
-    for (const m of this.moving) for (const e of m.edges) if (touchesBox(e, x0, y0, x1, y1)) found.push(e);
+    for (const m of moving) for (const e of m.edges) if (touchesBox(e, x0, y0, x1, y1)) found.push(e);
     return found;
   }
 
@@ -113,6 +114,8 @@ export interface PlayWorld {
   items: Items;
   /** Mines and wind. */
   hazards: Hazards;
+  /** Crushers, chase drones and rocket turrets. */
+  hunters: Hunters;
   /** The room's box. */
   bounds: Box;
   /** Whether a point is in the open: in the room, and not in the ground or a kill floor. */
@@ -174,6 +177,7 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
   const ys = rects.flatMap((r) => [r.y / tile, (r.y + r.height) / tile]);
   const boxes = deadly.map((rings) => boxOf(rings[0]!));
   const travel = travelOf(elements, tile);
+  const hunters = huntersOf(elements, travel, tile);
   ledges.push(...travel.movers.flatMap((m) => m.ledge ?? []));
   const doors = travel.doors.flatMap((d): Edge[] => [
     { ax: d.x0, ay: d.y, bx: d.x1, by: d.y, nx: 0, ny: -1, piece: d },
@@ -187,9 +191,10 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     ledges,
     changed: new Set(),
     travel,
-    signals: signalsOf(elements, doorIds, travel, items, hazards, tile),
+    signals: signalsOf(elements, doorIds, travel, items, hazards, hunters, tile),
     items,
     hazards,
+    hunters,
     climbs: front.some((f) => f.climbable),
     isClimbable: ({ x, y }) => {
       const p = { x: x * tile, y: y * tile };

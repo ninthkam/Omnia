@@ -5,7 +5,7 @@ import type { Editor } from '../editor/editor';
 import { openingsOf } from '../geometry/openings';
 import { isTrigger, isWire, triggerKind, TRIGGER_KINDS, TRIGGER_LABELS } from '../model/logic';
 import { isMoving, MOVING_LABELS } from '../model/moving';
-import { isMine, isWind, OBSTACLE_LABELS } from '../model/obstacles';
+import { isStillObstacle, OBSTACLE_LABELS } from '../model/obstacles';
 import { isItem } from '../model/terrain';
 import type { LevelElement, TriggerKind, WireElement } from '../model/types';
 import type { CanvasView } from '../view/canvasView';
@@ -68,7 +68,7 @@ export function wireEnd(editor: Editor, roomId: string, id: string): End {
   if (e && isTrigger(e)) return { name: TRIGGER_LABELS[triggerKind(e)], effect: '', selectable: true };
   if (e && isItem(e)) return { name: e.label || iconKindLabel(e.kind), effect: 'appears', selectable: true };
   if (e && isMoving(e)) return { name: MOVING_LABELS[e.type], effect: e.type === 'trapDoor' ? 'opens' : e.type === 'launchPad' ? 'switches on' : 'starts moving', selectable: true };
-  if (e && (isMine(e) || isWind(e))) return { name: OBSTACLE_LABELS[e.type], effect: e.type === 'mine' ? 'becomes dangerous' : 'starts blowing', selectable: true };
+  if (e && isStillObstacle(e)) return { name: OBSTACLE_LABELS[e.type], effect: e.type === 'mine' ? 'becomes dangerous' : e.type === 'wind' ? 'starts blowing' : 'wakes up', selectable: true };
   const o = openingsOf(roomId, editor.index.doorsOfRoom(roomId)).find((x) => x.door.id === id);
   if (o) return { name: o.toRoomId ? `Door to ${editor.index.room(o.toRoomId)?.name || 'unnamed room'}` : 'Exit door', effect: 'opens', selectable: false };
   // On a hidden layer, or in another room since the rooms were split.

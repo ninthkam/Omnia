@@ -1,4 +1,5 @@
 import { newId } from '../../model/ids';
+import { SEER_START } from '../../model/obstacles';
 import type { LevelElement, Vec } from '../../model/types';
 import type { LevelFrame, ToolHost, ToolPointer } from '../tool';
 import { DrawTool } from './drawTool';
@@ -10,12 +11,12 @@ type Gesture = { id: string; world: Vec; screen: Vec; dragged: boolean };
 /** Travel (screen px) before a press becomes a drag. */
 const DRAG_THRESHOLD = 4;
 
-/** Sizes to begin with, in tiles. */
+/** Sizes to begin with, in tiles; see `SEER_START` for the others. */
 const MINE = 1;
 const DRONE = 1;
 
 /**
- * Obstacles tool. A click places a mine (a drag moves it until it is let go),
+ * Obstacles tool. A click places a mine, crusher, chase drone or turret (a drag moves it until it is let go),
  * a drag from where a patrol drone starts leads to its first stop, and a
  * dragged box is filled with wind.
  */
@@ -39,6 +40,13 @@ export class ObstacleTool extends DrawTool<Gesture> {
       case 'mine': {
         const size = MINE * tile;
         return { id, type: 'mine', ...middle(p.world, size), size, ...(editor.mineToggle && { toggle: true }) } as LevelElement;
+      }
+      case 'crusher':
+      case 'chaser':
+      case 'turret': {
+        const { obstacleKind: type } = editor;
+        const size = SEER_START[type].size * tile;
+        return { id, type, ...middle(p.world, size), size, ...(type === 'crusher' && { way: editor.crusherWay }) } as LevelElement;
       }
       case 'drone': {
         const size = DRONE * tile;

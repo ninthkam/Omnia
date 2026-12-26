@@ -13,6 +13,7 @@ import { drawTriggers } from './logic';
 import { STILL, type LevelScene } from './level';
 import { drawMoving } from './moving';
 import { drawMines, drawWind } from './obstacles';
+import { drawSeers } from './seers';
 import { drawOpening, drawWallPieces, fadeBack, onScreen } from './openings';
 import { beginGroup, endGroup, newPath } from './paths';
 import { addOutline, themedRoomColors } from './rooms';
@@ -81,6 +82,7 @@ function drawOne(ctx: CanvasRenderingContext2D, s: LevelScene & TerrainScene, ne
     drawWind(ctx, s, visible, NOTHING);
     drawMines(ctx, s, visible, NOTHING);
     drawMoving(ctx, s, visible, NOTHING);
+    drawSeers(ctx, s, visible, NOTHING);
     drawTriggers(ctx, s, visible, NOTHING);
     drawItems(ctx, s, visible, NOTHING);
     ctx.restore();

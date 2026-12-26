@@ -4,6 +4,7 @@ import { characterAt, LAST_BREATH, NO_CONTROLS, stepCharacter, TICK, type Charac
 import { aim, type CameraZone } from './playCamera';
 import { exitAt, type Exit } from './exits';
 import type { Hazards } from './hazards';
+import { chaserAt, type Hunters } from './hunters';
 import { hasNow, type Items, type PlayItem, type Touch } from './items';
 import { keepWorld, resetWorld, stepWorld, type Piece } from './pieces';
 import type { PlayWorld } from './playWorld';
@@ -58,6 +59,9 @@ export interface PlayFrame {
   lever: Trigger | null;
   items: Items;
   hazards: Hazards;
+  hunters: Hunters;
+  /** How far it is from the last tick to the next, from 0 to 1. */
+  share: number;
   /** How long this go has lasted, in seconds. */
   time: number;
   /** The save point it goes back to. */
@@ -262,11 +266,13 @@ export class PlaySession {
       y: mix(this.was.y, c.y),
       character: c,
       changed: this.setup.world.changed,
-      moved: (id) => shownAt(this.setup.world.travel, id, share),
+      moved: (id) => shownAt(this.setup.world.travel, id, share) ?? chaserAt(this.setup.world.hunters, id, share),
       signals: this.setup.world.signals,
       lever: leverAt(this.setup.world.signals, c, this.body),
       items: this.setup.world.items,
       hazards: this.setup.world.hazards,
+      hunters: this.setup.world.hunters,
+      share,
       time: this.ticks * TICK + this.ahead * TICK,
       savedAt: this.saved?.id ?? null,
       touched: this.touched && (this.ticks - this.touched.tick) * TICK < TOUCH_SHOWN ? this.touched.touch : null,

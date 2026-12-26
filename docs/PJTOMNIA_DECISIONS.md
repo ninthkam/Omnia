@@ -587,6 +587,19 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | The world map shows mines and drones in the danger colour and wind as a faint box. Lines of wind move only while playing | Claude Code, v3 step 6a |
 | 2026-12-26 | Save format 23 adds mines, patrol drones and wind. Older worlds open unchanged | Claude Code, v3 step 6a |
 | 2026-12-26 | While they wait for a trigger, mines and drones are drawn dim and are harmless, and wind is still | Claude Code, v3 step 6a |
+| 2026-12-26 | Keys 4 to 6 of the Obstacles tool are the crusher, the chase drone and the rocket turret. The size, range and speed of each can be changed | Claude Code, v3 step 6b |
+| 2026-12-26 | Something sees the character when its view of the character's middle is clear. Ground, kill floors, shut trap doors and moving blocks are in the way; thin platforms, water and wind are not. One set into the ground can still see out of it | Claude Code, v3 step 6b |
+| 2026-12-26 | A crusher sees in a strip as wide as itself, in front of its spikes. Chase drones and turrets see all round | Claude Code, v3 step 6b |
+| 2026-12-26 | The spikes of a crusher are deadly at all times, also when it rests or goes back, so what is drawn as deadly always is. Its corners are not, so standing on it or brushing past is safe | Claude Code, v3 step 6b |
+| 2026-12-26 | A crusher charges at 14 tiles a second and goes back at 3. It does not charge again until it is back in its place, which leaves time to pass | Claude Code, v3 step 6b |
+| 2026-12-26 | A crusher is solid like a moving block: it carries, pushes and squashes, and presses pressure plates in its way. Thin platforms do not stop it | Claude Code, v3 step 6b |
+| 2026-12-26 | A chase drone goes home the way it came, or straight as soon as that is free, so it is never lost. If ground holds it up while it searches, it gives up there | Claude Code, v3 step 6b |
+| 2026-12-26 | A chase drone at 5 tiles a second is a little slower than a walk (6), so it can always be outrun but not ignored | Claude Code, v3 step 6b |
+| 2026-12-26 | A rocket turns about 125 degrees a second and bursts after 6 seconds at most, so it cannot circle for ever. It keeps following the character out of sight of its turret | Claude Code, v3 step 6b |
+| 2026-12-26 | A turret starts its half second of aiming again each time it loses sight | Claude Code, v3 step 6b |
+| 2026-12-26 | Ranges of all obstacles show faintly while editing, and stronger for those selected. They hide with the markup (H) and are never in pictures or in play | Claude Code, v3 step 6b |
+| 2026-12-26 | What is deadly is drawn in red. Crushers and turrets are yellow like moving things, with red spikes and barrels, as they are solid or harmless otherwise | Claude Code, v3 step 6b |
+| 2026-12-26 | Save format 24 adds crushers, chase drones and rocket turrets. Older worlds open unchanged | Claude Code, v3 step 6b |
 
 ## Open questions
 

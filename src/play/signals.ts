@@ -2,6 +2,7 @@ import { isTrigger, isWire, triggerKind } from '../model/logic';
 import type { LevelElement, TriggerKind, Vec } from '../model/types';
 import type { Body } from './body';
 import type { Hazards } from './hazards';
+import type { Hunters } from './hunters';
 import type { Items } from './items';
 import { switchDoor, type Mover, type Roller, type Travel } from './travel';
 
@@ -50,7 +51,7 @@ const REACH = 1;
 const NEAR = 0.1;
 
 /** `tile` is the size of a tile in map units, and `doors` the ids of the doors in the room's walls. */
-export function signalsOf(elements: readonly LevelElement[], doors: readonly string[], travel: Travel, items: Items, hazards: Hazards, tile: number): Signals {
+export function signalsOf(elements: readonly LevelElement[], doors: readonly string[], travel: Travel, items: Items, hazards: Hazards, hunters: Hunters, tile: number): Signals {
   const triggers = elements.filter(isTrigger).map((e): Trigger => {
     const box = { x0: e.x / tile, y0: e.y / tile, x1: (e.x + e.width) / tile, y1: (e.y + e.height) / tile };
     const kind = triggerKind(e);
@@ -68,7 +69,7 @@ export function signalsOf(elements: readonly LevelElement[], doors: readonly str
   }
   const links = new Map<string, Link>();
   for (const [id, list] of by) {
-    const apply = effectOn(id, travel, hazards) ?? (items.byId.has(id) || walls.has(id) ? () => undefined : null);
+    const apply = effectOn(id, travel, hazards, hunters) ?? (items.byId.has(id) || walls.has(id) ? () => undefined : null);
     if (!apply) continue;
     links.set(id, { by: list, stays: items.byId.has(id), apply, on: false });
     apply(false);
@@ -77,13 +78,13 @@ export function signalsOf(elements: readonly LevelElement[], doors: readonly str
 }
 
 /** What being set off does to a moving thing or an obstacle, or null if it is none. */
-function effectOn(id: string, travel: Travel, hazards: Hazards): ((on: boolean) => void) | null {
+function effectOn(id: string, travel: Travel, hazards: Hazards, hunters: Hunters): ((on: boolean) => void) | null {
   const thing = travel.byId.get(id);
   if (thing?.kind === 'trapDoor') {
     thing.wired = true;
     return (on) => switchDoor(travel, thing, on);
   }
-  const goes = thing ?? travel.pads.find((p) => p.id === id) ?? hazards.byId.get(id);
+  const goes = thing ?? travel.pads.find((p) => p.id === id) ?? hazards.byId.get(id) ?? hunters.byId.get(id);
   return goes ? (on) => void (goes.on = on) : null;
 }
 
@@ -91,6 +92,7 @@ type Box = Pick<Trigger, 'x0' | 'y0' | 'x1' | 'y1'>;
 
 /** Whether a thing could ever touch a box on its way. */
 function passes(t: Mover | Roller, b: Box): boolean {
+  if (t.kind === 'mover' && t.strip) return t.strip.x0 < b.x1 && t.strip.x1 > b.x0 && t.strip.y0 < b.y1 && t.strip.y1 > b.y0;
   const [w, h] = t.kind === 'mover' ? [t.width / 2, t.height / 2] : [t.radius, t.radius];
   const { points } = t.track;
   const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];

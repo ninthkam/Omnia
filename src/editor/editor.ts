@@ -85,6 +85,7 @@ export class Editor {
   private _obstacleKind: ObstacleKind = 'mine';
   private _mineToggle = false;
   private _windWay: Side = 'e';
+  private _crusherWay: Side = 's';
   private _routeKind: RouteKind = 'intended';
   private _triggerKind: TriggerKind = 'lever';
   private _zoneKind: ZoneKind = 'follow';
@@ -284,7 +285,7 @@ export class Editor {
     this.emit();
   }
 
-  /** What the Obstacles tool draws, whether a new mine arms when it is touched, and which way new wind blows (session state). */
+  /** What the Obstacles tool draws, whether a new mine arms when it is touched, and which way new wind blows and a new crusher faces (session state). */
   get obstacleKind(): ObstacleKind {
     return this._obstacleKind;
   }
@@ -312,6 +313,16 @@ export class Editor {
   set windWay(v: Side) {
     if (v === this._windWay) return;
     this._windWay = v;
+    this.emit();
+  }
+
+  get crusherWay(): Side {
+    return this._crusherWay;
+  }
+
+  set crusherWay(v: Side) {
+    if (v === this._crusherWay) return;
+    this._crusherWay = v;
     this.emit();
   }
 

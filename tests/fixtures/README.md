@@ -77,3 +77,5 @@ old build before changing the layout, and a migration in
   rolling objects.
 - `v23-obstacles.omnia.json`: schema version 23 (v3 step 6a): the v22 speeds sample with mines, patrol drones, wind and a wire to
   some of it.
+- `v24-hunters.omnia.json`: schema version 24 (v3 step 6b): the v23 obstacles sample with crushers, chase drones and rocket
+  turrets, some with their own range and speed.

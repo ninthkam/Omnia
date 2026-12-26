@@ -6,7 +6,7 @@ import { isOnMap, levelContents } from '../model/levelContents';
 import { levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { roomBounds, unionRects } from '../model/rooms';
 import { isMoving, MOVING_KINDS } from '../model/moving';
-import { isWind, OBSTACLE_KINDS } from '../model/obstacles';
+import { isCrusher, isWind, OBSTACLE_KINDS } from '../model/obstacles';
 import { copyElements, isTrigger, TRIGGER_KINDS, withTheirWires } from '../model/logic';
 import { withPictures } from '../commands/photos';
 import { isTrace } from '../model/photos';
@@ -246,7 +246,7 @@ function flip(editor: Editor, view: CanvasView | null): void {
 
 /** Whether flipping does anything to it. */
 export function canFlip(e: LevelElement): boolean {
-  return isShape(e) || isMoving(e) || isWind(e) || isArc(e) || isRoute(e);
+  return isShape(e) || isMoving(e) || isWind(e) || isCrusher(e) || isArc(e) || isRoute(e);
 }
 
 export function flipSelected(editor: Editor): void {

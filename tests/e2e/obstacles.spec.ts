@@ -142,3 +142,87 @@ test('a wire can lead to wind, which waits for its lever', async ({ page }) => {
   await until(page, 'c.y < 10');
   await page.keyboard.up('ArrowRight');
 });
+
+test('4 to 6 place a crusher, a chase drone and a turret, which are changed in the inspector', async ({ page }) => {
+  const errors = await open(page);
+  await page.keyboard.press('o');
+  await page.keyboard.press('4');
+  await expect(page.getByTestId('obstacle-crusher')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('crusher-draws-e').click();
+  await click(page, 6.2, 5.2);
+  await page.keyboard.press('5');
+  await click(page, 12.5, 4.5);
+  await page.keyboard.press('6');
+  await click(page, 20.5, 6.5);
+  expect(await hook(page, (o) => o.editor.undoDepth)).toBe(3);
+  const [crusher, chaser, turret] = await elements(page);
+  expect(crusher).toMatchObject({ type: 'crusher', size: 2 * T, way: 'e' });
+  expect([crusher.x % T, crusher.y % T]).toEqual([0, 0]);
+  expect(chaser).toMatchObject({ type: 'chaser', x: 12.5 * T, y: 4.5 * T, size: T });
+  expect(turret).toMatchObject({ type: 'turret', x: 20.5 * T, y: 6.5 * T, size: T });
+  await select(page, 'crusher');
+  await expect(page.getByTestId('crusher-range')).toHaveValue('12');
+  await expect(page.getByTestId('crusher-speed')).toHaveValue('14');
+  await page.getByTestId('crusher-way-s').click();
+  await page.getByTestId('crusher-range').fill('8');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('crusher-size').fill('3');
+  await page.keyboard.press('Enter');
+  expect((await elements(page))[0]).toMatchObject({ way: 's', range: 8, size: 3 * T });
+  await select(page, 'turret');
+  await expect(page.getByTestId('turret-range')).toHaveValue('16');
+  await page.getByTestId('turret-speed').fill('12');
+  await page.keyboard.press('Enter');
+  expect((await elements(page))[2]).toMatchObject({ speed: 12 });
+  await page.getByTestId('canvas').focus();
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ControlOrMeta+z');
+  expect(await elements(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a crusher, a chase drone and a rocket each kill, ground gives cover, and the world never changes', async ({ page }) => {
+  const errors = await open(page, { ...FLOOR, blocks: [[[0, 16, 64, 4]], [[38, 10, 2, 6]]], crushers: [[10, 5, 's']], chasers: [[26.5, 11.5]], turrets: [[50.5, 15.5]] });
+  const before = await world(page);
+  await page.keyboard.press('Enter');
+  await place(page, 10, 16);
+  await until(page, 's.deaths === 1');
+  await place(page, 24, 16);
+  await until(page, 's.deaths === 2');
+  // Behind the wall no rocket comes, and out in the open one does.
+  await place(page, 36.5, 16);
+  await until(page, 's.ticks % 240 === 239');
+  expect(await page.evaluate(() => (window as any).__omnia.view.play.session.setup.world.hunters.turrets[0].seen)).toBe(0);
+  await place(page, 43, 16);
+  await until(page, 's.setup.world.hunters.turrets[0].rocket !== null');
+  await until(page, 's.deaths > 2');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('level-bar')).toBeVisible();
+  expect(await world(page)).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('ranges show while editing, and not with the markup hidden or in play', async ({ page }) => {
+  await open(page, { ...FLOOR, turrets: [[30.5, 8.5]] });
+  /** How much red there is on the canvas. */
+  const red = () =>
+    page.evaluate(async () => {
+      const { view } = (window as any).__omnia;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const { data } = view.canvas.getContext('2d').getImageData(0, 0, view.canvas.width, view.canvas.height);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i]! > data[i + 1]! + 30 && data[i]! > data[i + 2]! + 20) n++;
+      return n;
+    });
+  const shown = await red();
+  await page.keyboard.press('h');
+  const hidden = await red();
+  expect(hidden).toBeGreaterThan(0);
+  expect(hidden).toBeLessThan(shown / 2);
+  await page.keyboard.press('h');
+  // Not the same to the pixel: Chrome smooths lines differently once a canvas has been read a few times.
+  expect(await red()).toBeGreaterThan(shown / 2);
+  // Too far from the turret for it to fire. Larger in play, it is still only the turret that is red.
+  await page.keyboard.press('Enter');
+  const { zoom, ratio } = await page.evaluate(() => ({ zoom: (window as any).__omnia.view.play.camera.zoom, ratio: devicePixelRatio }));
+  expect(await red()).toBeLessThan((T * zoom * ratio) ** 2);
+});

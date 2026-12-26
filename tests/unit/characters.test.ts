@@ -121,7 +121,9 @@ describe('the file', () => {
     expect(JSON.parse(serializeProject(parseProject(heavy)))).toEqual(upgraded(heavy));
     const fast = readFileSync(new URL('../fixtures/v22-speeds.omnia.json', import.meta.url), 'utf8');
     expect(JSON.parse(serializeProject(parseProject(fast)))).toEqual(upgraded(fast));
-    const newest = readFileSync(new URL('../fixtures/v23-obstacles.omnia.json', import.meta.url), 'utf8');
+    const windy = readFileSync(new URL('../fixtures/v23-obstacles.omnia.json', import.meta.url), 'utf8');
+    expect(JSON.parse(serializeProject(parseProject(windy)))).toEqual(upgraded(windy));
+    const newest = readFileSync(new URL('../fixtures/v24-hunters.omnia.json', import.meta.url), 'utf8');
     expect(JSON.parse(serializeProject(parseProject(newest)))).toEqual(JSON.parse(newest));
     expect(movesOf(parseProject(newest))).toMatchObject({ canDash: false, canGlide: true, canWallSlide: false, canWallJump: true, canClimb: false, dashLength: 7.5, stamina: { climb: 14, refill: 33 } });
     expect(movesOf(parseProject(newest))).toMatchObject({ canSwim: false, swimSpeed: 9, buoyancy: -5, weight: 2.5, breakHeight: 3, stamina: { air: 20 } });

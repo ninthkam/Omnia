@@ -3,7 +3,7 @@ import { isProperArea, polygonCentre } from '../geometry/polygon';
 import { bodyBox, isMoving, movingBounds, translateMoving } from './moving';
 import { isMarkup, markupBounds, markupStart, translateMarkup } from './markup';
 import { isTrigger, isWire } from './logic';
-import { isMine, isStillObstacle, isWind, mineBox } from './obstacles';
+import { isMine, isSeer, isStillObstacle, isWind, middleBox } from './obstacles';
 import { isTrace } from './photos';
 import { isZone } from './zones';
 import type { BlockElement, FigureElement, ItemElement, LevelElement, PlatformElement, Rect, ShapeElement, ShapePoint, TerrainElement, Vec } from './types';
@@ -94,7 +94,7 @@ export function elementBounds(e: LevelElement, player = 0): Rect | null {
   if (isPlatform(e)) return { x: e.x, y: e.y, width: e.width, height: 0 };
   if (isMoving(e)) return movingBounds(e);
   if (isMarkup(e)) return markupBounds(e);
-  if (isMine(e)) return mineBox(e);
+  if (isMine(e) || isSeer(e)) return middleBox(e);
   if (isTrigger(e) || isZone(e) || isTrace(e) || isWind(e)) return { x: e.x, y: e.y, width: e.width, height: e.height };
   if (isItem(e)) return { x: e.x - e.size / 2, y: e.y - e.size / 2, width: e.size, height: e.size };
   if (isFigure(e)) return { x: e.x - (player * FIGURE_WIDTH) / 2, y: e.y - player, width: player * FIGURE_WIDTH, height: player };

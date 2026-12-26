@@ -1418,6 +1418,55 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-6b',
+    title: "What's new: crushers, chase drones and turrets",
+    slides: [
+      {
+        title: 'Obstacles that see',
+        body: [
+          'The Obstacles tool ({tool.obstacle}) has three more. Click to place one:',
+          '- [4] Crusher, and choose which way it charges.',
+          '- [5] Chase drone.',
+          '- [6] Rocket turret.',
+          '- Each acts once it sees the player: near enough, with nothing in between. Walls, slopes and moving blocks all hide them.',
+          '- A faint outline shows how far each one sees. Change that, its size and its speed on the right.',
+        ],
+        image: '/whats-new/v3-step-6b/draw.png',
+        imageAlt: 'The Obstacles tool in a level with two crushers, a chase drone and a rocket turret, each with a faint outline of how far it sees',
+      },
+      {
+        title: 'Crushers',
+        body: [
+          'A crusher charges when the character is in front of its spikes. It stops at the first ground, holds for half a second, then goes back slowly.',
+          '- Only the side with spikes is deadly. The others are solid: stand on them, or be pushed by them.',
+          '- Run past to make it charge, then go while it is on its way back.',
+        ],
+        image: '/whats-new/v3-step-6b/crusher.png',
+        imageAlt: 'The character has just run past under a crusher, which is on its way down, with a second one ahead',
+      },
+      {
+        title: 'Chase drones',
+        body: [
+          'It flies straight at the character while it sees them, a little slower than a walk, and slides along ground in its way.',
+          '- Out of sight, it goes to where it last saw them, looks round for two seconds, and flies home.',
+          '- Its eye is open while it hunts.',
+        ],
+        image: '/whats-new/v3-step-6b/chase.png',
+        imageAlt: 'A chase drone with its eye open flies down at the character, with two crushers on the ceiling',
+      },
+      {
+        title: 'Rocket turrets',
+        body: [
+          'After half a second of clear view it fires a rocket, which keeps turning after the character. The turret itself does no harm.',
+          '- Rockets turn slowly and burst on ground, so dodge late or put a wall in between.',
+          '- One rocket at a time: the next comes a second and a half after the last one burst.',
+        ],
+        image: '/whats-new/v3-step-6b/turret.png',
+        imageAlt: 'A turret on a ledge has fired a rocket at the character, who stands on a hill',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

@@ -437,6 +437,7 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Swap tiles and freehand for one drag', keys: 'Mod+drag' },
       { label: 'Pick a mover, rolling object, trap door…', actions: ['ground.type1', 'ground.type2', 'ground.type3', 'ground.type4'] },
       { label: 'Pick a mine, patrol drone or wind', actions: ['ground.type1', 'ground.type2', 'ground.type3'] },
+      { label: 'Pick a crusher, chase drone or rocket turret', actions: ['ground.type4', 'ground.type5', 'ground.type6'] },
       { label: 'Intended, secret or return route', actions: ['ground.type1', 'ground.type2', 'ground.type3'] },
       { label: 'Lever, pressure plate or area', actions: ['ground.type1', 'ground.type2', 'ground.type3'] },
       { label: 'Follow or fixed camera zone', actions: ['ground.type1', 'ground.type2'] },

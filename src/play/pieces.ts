@@ -2,6 +2,7 @@ import type { Body } from './body';
 import type { Character } from './character';
 import type { PlayWorld } from './playWorld';
 import { resetHazards, stepHazards } from './hazards';
+import { resetHunters, stepHunters } from './hunters';
 import { keepItems, resetItems, stepItems, type Touch } from './items';
 import { keepSignals, resetSignals, stateOf, stepSignals } from './signals';
 import { keepTravel, openDoor, resetTravel, stepTravel, type Mover, type TrapDoor } from './travel';
@@ -56,6 +57,7 @@ export function stepWorld(world: PlayWorld, dt: number, at: Character, body: Bod
   const touched = stepItems(world.items, at, body, (id) => stateOf(world.signals, id) === 'waits');
   stepSignals(world.signals, at, body);
   stepHazards(world.hazards, at, body);
+  stepHunters(world, dt, at, body);
   stepTravel(world.travel, dt, at, body);
   world.solid.moving = world.travel.nearMovers;
   for (const piece of world.changed) {
@@ -74,6 +76,7 @@ export function resetWorld(world: PlayWorld): void {
   world.changed.clear();
   resetItems(world.items);
   resetHazards(world.hazards);
+  resetHunters(world.hunters);
   resetSignals(world.signals);
   resetTravel(world.travel);
   world.solid.moving = world.travel.nearMovers;

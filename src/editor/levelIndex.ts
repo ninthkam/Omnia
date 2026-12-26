@@ -11,7 +11,7 @@ import { isZone, zoneTag } from '../model/zones';
 import { estimateText, type MeasureText } from '../model/items';
 import { beatPlace, beatsOf, calloutBox, distanceToLine, distanceToMarkup, lineTouches, isCallout, isMarkup, isRoute, markupBounds, markupTouches, type CalloutBox } from '../model/markup';
 import { bodyBox, distanceToPath, isMoving } from '../model/moving';
-import { isMine, isStillObstacle, isWind } from '../model/obstacles';
+import { isMine, isSeer, isStillObstacle, isWind } from '../model/obstacles';
 import { groundKind, SURFACE_ORDER } from '../model/surfaces';
 import { elementBounds, isBlock, isFigure, isItem, isPlatform, isShape } from '../model/terrain';
 import type { Beat, CalloutElement, Id, LevelElement, Rect, RouteElement, TriggerElement, Vec, WireElement, ZoneElement } from '../model/types';
@@ -263,7 +263,7 @@ export class LevelIndex {
       .map((id) => this.byId.get(id)!);
   }
 
-  /** The topmost element under a point: callouts, the tags of camera zones, items, figures, mines, levers and plates, moving things, jumps, routes and wires, platforms, paths, the edges of areas and zones, ground, then wind. Thin things can be picked from `reach` away. Tags are only found when given `px`, the size of a screen pixel. */
+  /** The topmost element under a point: callouts, the tags of camera zones, items, figures, mines, things that see, levers and plates, moving things, jumps, routes and wires, platforms, paths, the edges of areas and zones, ground, then wind. Thin things can be picked from `reach` away. Tags are only found when given `px`, the size of a screen pixel. */
   elementAt(p: Vec, reach: number, px = 0): LevelElement | null {
     const near = this.elementsIn({ x: p.x - reach, y: p.y - reach, width: reach * 2, height: reach * 2 })
       .filter((e) => this.open(e))
@@ -273,7 +273,7 @@ export class LevelIndex {
     const tagged = near.find((e) => isZone(e) && this.onTag(e, p, px));
     if (tagged) return tagged;
     const item = near.find((e) => {
-      const pad = isTrigger(e) && triggerKind(e) !== 'area' ? reach / 2 : isItem(e) || isFigure(e) || isMine(e) ? 0 : null;
+      const pad = isTrigger(e) && triggerKind(e) !== 'area' ? reach / 2 : isItem(e) || isFigure(e) || isMine(e) || isSeer(e) ? 0 : null;
       return pad !== null && rectContains(inflateRect(this.boundsOf(e.id)!, pad), p);
     });
     if (item) return item;

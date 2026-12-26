@@ -1,12 +1,14 @@
 import { aimPoint, bodyBox, isDrone, isLaunchPad, isLoop, isMover, isRoller, isTrapDoor, speedOf, type PathElement } from '../model/moving';
-import type { LevelElement, MoverElement, Vec } from '../model/types';
+import { isCrusher, middleBox, STEP, wayOf } from '../model/obstacles';
+import type { CrusherElement, LevelElement, MoverElement, Vec } from '../model/types';
 import type { Body } from './body';
 import type { Edge, Ledge } from './playWorld';
 
 /**
  * The moving things of a level while it is played: movers, rolling objects,
  * patrol drones, trap doors and launch pads. Where something is depends only on how far it
- * has gone, so a run is always the same. Measured in tiles and seconds.
+ * has gone, so a run is always the same. The blocks of crushers are here too, but
+ * hunters.ts moves them. Measured in tiles and seconds.
  */
 
 /** A path to travel, measured along its legs. */
@@ -41,6 +43,8 @@ export interface Mover extends Traveller {
   readonly height: number;
   readonly edges: readonly Edge[];
   readonly ledge: Ledge | null;
+  /** For the block of a crusher, all that it could ever pass over; null for anything that follows a path. */
+  readonly strip: { x0: number; y0: number; x1: number; y1: number } | null;
 }
 
 /** A ball or a patrol drone. Touching it is the end. */
@@ -101,7 +105,7 @@ const NEAR = 8;
 
 /** `tile` is the size of a tile in map units. */
 export function travelOf(elements: readonly LevelElement[], tile: number): Travel {
-  const movers = elements.filter(isMover).map((e) => newMover(e, tile));
+  const movers = [...elements.filter(isMover).map((e) => newMover(e, tile)), ...elements.filter(isCrusher).map((e) => crusherBlock(e, tile))];
   const rollers = elements.filter((e) => isRoller(e) || isDrone(e)).map((e): Roller => ({ ...newTraveller(e, tile), kind: e.type, radius: e.size / tile / 2, turn: 0 }));
   const doors = elements.filter(isTrapDoor).map((e): TrapDoor => ({ id: e.id, kind: 'trapDoor', x0: e.x / tile, x1: (e.x + e.width) / tile, y: e.y / tile, wired: false, held: false, open: false, age: 0 }));
   const pads = elements.filter(isLaunchPad).map((e): Pad => {
@@ -123,11 +127,22 @@ function newTraveller(e: PathElement, tile: number): Traveller {
 }
 
 function newMover(e: MoverElement, tile: number): Mover {
-  const t = newTraveller(e, tile);
-  const [width, height] = [e.width / tile, e.height / tile];
+  return moverOf(newTraveller(e, tile), e.width / tile, e.height / tile, null);
+}
+
+function crusherBlock(e: CrusherElement, tile: number): Mover {
+  const at = { x: e.x / tile, y: e.y / tile };
+  const b = middleBox(e);
+  const way = STEP[wayOf(e)];
+  const far = (v: number, w: number, end: 1 | -1) => (w === end ? end * Infinity : v / tile);
+  const strip = { x0: far(b.x, way.x, -1), y0: far(b.y, way.y, -1), x1: far(b.x + b.width, way.x, 1), y1: far(b.y + b.height, way.y, 1) };
+  return moverOf({ id: e.id, track: { points: [at], at: [0], long: 0, end: 'back' }, speed: 0, on: true, gone: 0, ...at, dx: 0, dy: 0 }, e.size / tile, e.size / tile, strip);
+}
+
+function moverOf(t: Traveller, width: number, height: number, strip: Mover['strip']): Mover {
   const edges: Edge[] = [];
   const ledge: Ledge | null = height > 0 ? null : { x0: 0, x1: 0, y: 0, piece: null };
-  const m: Mover = { ...t, kind: 'mover', width, height, edges, ledge };
+  const m: Mover = { ...t, kind: 'mover', width, height, edges, ledge, strip };
   if (ledge) ledge.piece = m;
   else for (const [nx, ny] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) edges.push({ ax: 0, ay: 0, bx: 0, by: 0, nx, ny, piece: m });
   settle(m);
@@ -175,6 +190,7 @@ const isNear = (t: Traveller, w: number, h: number, at: Vec) => Math.abs(t.x - a
 /** One tick of everything that moves. `at` is where the character's feet are. */
 export function stepTravel(t: Travel, dt: number, at: Vec, body: Body): void {
   for (const m of t.movers) {
+    if (m.strip) continue;
     go(m, m.speed * dt);
     settle(m);
   }
@@ -229,9 +245,9 @@ export function resetTravel(t: Travel): void {
   [t.nearMovers, t.nearRollers] = [t.movers, t.rollers];
 }
 
-/** Remembers where movers and rolling objects are. What it returns puts them back there after a reset. Trap doors are left to what holds them open, and drones start again. */
+/** Remembers where movers and rolling objects are. What it returns puts them back there after a reset. Trap doors are left to what holds them open, and drones and crushers start again. */
 export function keepTravel(t: Travel): () => void {
-  const was = [...t.movers, ...t.rollers.filter((r) => r.kind === 'roller')].map((m) => [m, m.gone, m.x, m.y, m.kind === 'mover' ? 0 : m.turn] as const);
+  const was = [...t.movers.filter((m) => !m.strip), ...t.rollers.filter((r) => r.kind === 'roller')].map((m) => [m, m.gone, m.x, m.y, m.kind === 'mover' ? 0 : m.turn] as const);
   return () => {
     for (const [m, gone, x, y, turn] of was) {
       [m.gone, m.x, m.y] = [gone, x, y];

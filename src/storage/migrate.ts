@@ -160,6 +160,8 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
   21: (data) => data,
   /** 22 -> 23 (v3 step 6a): mines, patrol drones and wind, which are new types in a level. */
   22: (data) => data,
+  /** 23 -> 24 (v3 step 6b): crushers, chase drones and rocket turrets, which are new types in a level. */
+  23: (data) => data,
 };
 
 /**

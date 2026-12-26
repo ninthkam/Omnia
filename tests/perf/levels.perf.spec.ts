@@ -1075,3 +1075,82 @@ test('playing a level with 4,000 pieces and 2,600 obstacles is smooth', async ({
   expect(Math.min(mines!, gusts!, drones!)).toBeGreaterThan(600);
   check(r);
 });
+
+test('playing a level with 4,000 pieces and 2,000 obstacles that see is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const opened = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const t = 8;
+    const change = (e: any, i: number) => {
+      const at = e.rects?.[0] ?? e.points?.[1] ?? e;
+      if (i % 2 === 0) return e;
+      const type = ['crusher', 'chaser', 'turret'][i % 3];
+      return { id: e.id, type, x: at.x + t, y: at.y + t, size: (type === 'crusher' ? 2 : 1) * t, range: 40, ...(type === 'crusher' && { way: ['n', 'e', 's', 'w'][i % 4] }) };
+    };
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: r.level.elements.map(change) } } : r));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    const from = performance.now();
+    view.play.start();
+    const took = performance.now() - from;
+    view.play.session.place({ x: 200, y: 60 });
+    return took;
+  });
+  expect(opened).toBeLessThan(1000);
+  await startFrames(page);
+  let busiest = 0;
+  for (let i = 0; i < 6; i++) {
+    const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(way);
+    await page.keyboard.press('Space', { delay: 200 });
+    await page.waitForTimeout(400);
+    await page.keyboard.up(way);
+    busiest = Math.max(busiest, await page.evaluate(() => {
+      const { hunters } = (window as any).__omnia.view.play.session.setup.world;
+      return hunters.crushers.filter((c: any) => c.doing !== 'rest').length + hunters.chasers.filter((c: any) => c.doing !== 'rest').length + hunters.turrets.filter((t: any) => t.rocket).length;
+    }));
+  }
+  const r = await stopFrames(page);
+  const count = await page.evaluate(() => {
+    const { hunters } = (window as any).__omnia.view.play.session.setup.world;
+    return hunters.crushers.length + hunters.chasers.length + hunters.turrets.length;
+  });
+  report(`4,000 pieces, ${count} obstacles that see 40 tiles (opens in ${Math.round(opened)} ms, up to ${busiest} at work)`, r);
+  expect(count).toBeGreaterThan(1800);
+  expect(busiest).toBeGreaterThan(0);
+  check(r);
+});
+
+test('editing a level with 2,000 ranges showing is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const t = 8;
+    const change = (e: any, i: number) => {
+      const at = e.rects?.[0] ?? e.points?.[1] ?? e;
+      if (i % 2 === 0) return e;
+      const type = ['crusher', 'chaser', 'turret'][i % 3];
+      return { id: e.id, type, x: at.x + t, y: at.y + t, size: (type === 'crusher' ? 2 : 1) * t, ...(type === 'crusher' && { way: 's' }) };
+    };
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: r.level.elements.map(change) } } : r));
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.canvas.focus();
+  });
+  const box = (await page.getByTestId('canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await startFrames(page);
+  for (let i = 0; i < 90; i++) {
+    await page.mouse.wheel(i % 30 < 15 ? 12 : -12, 6);
+    await page.waitForTimeout(16);
+  }
+  const r = await stopFrames(page);
+  report('2,000 ranges while panning', r);
+  check(r);
+});

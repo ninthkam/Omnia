@@ -1,4 +1,4 @@
-import { isMine, isWind, windSpeed, windWay } from '../model/obstacles';
+import { isMine, isWind, windSpeed, wayOf } from '../model/obstacles';
 import { isItem } from '../model/terrain';
 import type { LevelElement, Side, Vec } from '../model/types';
 import type { Body } from './body';
@@ -62,7 +62,7 @@ export function hazardsOf(elements: readonly LevelElement[], tile: number): Haza
     return [{ id: e.id, x: e.x / tile, y: e.y / tile, radius: (e.size / tile / 2) * (icon ? ICON : 1), toggle, on: true, touched: false, armed: false }];
   });
   const gusts = elements.filter(isWind).map((e): Gust => {
-    const [x, y] = WAY[windWay(e)];
+    const [x, y] = WAY[wayOf(e)];
     const speed = windSpeed(e);
     return { id: e.id, x0: e.x / tile, y0: e.y / tile, x1: (e.x + e.width) / tile, y1: (e.y + e.height) / tile, vx: x * speed, vy: y * speed, on: true };
   });
