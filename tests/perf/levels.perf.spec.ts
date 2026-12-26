@@ -900,3 +900,67 @@ test('playing a level with 4,000 pieces, half of them moving, is smooth', async 
   expect(near).toBeGreaterThan(3);
   check(r);
 });
+
+test('playing a level with 4,000 pieces, 400 triggers and 2,800 wires is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  const opened = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const t = 8;
+    const movers: string[] = [];
+    const triggers: string[] = [];
+    const change = (e: any, i: number) => {
+      const at = e.rects?.[0] ?? e.points?.[1] ?? e;
+      if (i % 10 === 5) {
+        triggers.push(e.id);
+        const kind = ['plate', 'area', 'lever', 'plate'][triggers.length % 4];
+        return { id: e.id, type: 'trigger', kind, x: at.x, y: at.y, width: (kind === 'area' ? 6 : 2) * t, height: (kind === 'area' ? 6 : 0.5) * t };
+      }
+      if (i % 5 === 1 || i % 10 === 3) {
+        movers.push(e.id);
+        return { id: e.id, type: 'mover', width: 3 * t, height: i % 2 ? 2 * t : 0, path: [{ x: at.x + t, y: at.y + t }, { x: at.x + 9 * t, y: at.y + t }] };
+      }
+      return e;
+    };
+    const rooms = sheet.rooms.map((r: any) => {
+      if (r.id !== id) return r;
+      const elements = r.level.elements.map(change);
+      const wires = Array.from({ length: 1600 }, (_, i) => ({ id: `w${i}`, type: 'wire', from: triggers[i % triggers.length], to: movers[(i * 7) % movers.length], text: '' }));
+      // One area over the whole level sets everything going, so blocks press plates on their way too.
+      const all = { id: 'all', type: 'trigger', kind: 'area', x: 0, y: 0, width: 400 * t, height: 240 * t };
+      const more = movers.map((to, i) => ({ id: `a${i}`, type: 'wire', from: 'all', to, text: '' }));
+      return { ...r, level: { ...r.level, elements: [...elements, all, ...wires, ...more] } };
+    });
+    editor.replaceDocument({ ...editor.doc, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    const from = performance.now();
+    view.play.start();
+    const took = performance.now() - from;
+    // In a column with an area every 12 tiles, to fall through and run about in.
+    view.play.session.place({ x: 182, y: 60 });
+    return took;
+  });
+  expect(opened).toBeLessThan(1000);
+  await startFrames(page);
+  let [on, going] = [0, 0];
+  for (let i = 0; i < 6; i++) {
+    const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(way);
+    await page.keyboard.press('Space', { delay: 200 });
+    await page.keyboard.press('e', { delay: 50 });
+    await page.waitForTimeout(250);
+    await page.keyboard.up(way);
+    const now = await page.evaluate(() => {
+      const { signals, travel } = (window as any).__omnia.view.play.session.setup.world;
+      return [signals.triggers.filter((t: any) => t.on).length, travel.movers.filter((m: any) => m.on).length];
+    });
+    [on, going] = [Math.max(on, now[0]!), Math.max(going, now[1]!)];
+  }
+  const r = await stopFrames(page);
+  report(`4,000 pieces, 400 triggers (opens in ${Math.round(opened)} ms, ${on} set off, ${going} going)`, r);
+  expect(on).toBeGreaterThan(3);
+  expect(going).toBe(1200);
+  check(r);
+});

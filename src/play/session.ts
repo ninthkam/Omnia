@@ -5,6 +5,7 @@ import { aim, type CameraZone } from './playCamera';
 import { resetWorld, stepWorld, type Piece } from './pieces';
 import type { PlayWorld } from './playWorld';
 import type { Moves } from './profile';
+import { leverAt, type Signals, type Trigger } from './signals';
 import { nearestFit } from './spawn';
 import { shownAt, type Shown } from './travel';
 
@@ -47,6 +48,9 @@ export interface PlayFrame {
   changed: ReadonlySet<Piece>;
   /** Where a moving thing is, by its id. */
   moved: (id: string) => Shown | null;
+  signals: Signals;
+  /** The lever it could pull now. */
+  lever: Trigger | null;
   /** Where the character last died, and how long ago (seconds), for a moment afterwards. */
   death: (Vec & { age: number }) | null;
   /** The character's health while falls can hurt, and what it was before the last hit, for a moment afterwards. */
@@ -105,8 +109,8 @@ export class PlaySession {
   }
 
   /** What the bar over the level mentions only when there is a use for it. */
-  get uses(): { dash: boolean; climb: boolean; swim: boolean } {
-    return { dash: this.moves.canDash || (this.moves.canSwimDash && this.setup.world.wet), climb: this.moves.canClimb && this.setup.world.climbs, swim: this.moves.canSwim && this.setup.world.wet };
+  get uses(): Record<'dash' | 'climb' | 'swim' | 'use', boolean> {
+    return { dash: this.moves.canDash || (this.moves.canSwimDash && this.setup.world.wet), climb: this.moves.canClimb && this.setup.world.climbs, swim: this.moves.canSwim && this.setup.world.wet, use: this.setup.world.signals.triggers.some((t) => t.kind === 'lever') };
   }
 
   /** The player's controls changed. */
@@ -136,7 +140,7 @@ export class PlaySession {
     while (this.queue.length > 0 && this.queue[0]!.at <= now) {
       const next = this.queue.shift()!.controls;
       const { controls } = this;
-      const tapped = next.jump !== controls.jump || next.dash !== controls.dash || next.up !== controls.up;
+      const tapped = next.jump !== controls.jump || next.dash !== controls.dash || next.up !== controls.up || next.use !== controls.use;
       this.controls = next;
       // A tap shorter than a tick must still be seen: letting go waits for the next one.
       if (tapped) return;
@@ -167,9 +171,9 @@ export class PlaySession {
   /** Back to where this go started, at once, with the level as it was. */
   respawn(): void {
     resetWorld(this.setup.world);
-    const { facing, jumpHeld, upHeld, dashHeld } = this.character;
+    const { facing, jumpHeld, upHeld, dashHeld, useHeld } = this.character;
     // A button still held does not make it jump or dash as it appears.
-    this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld, upHeld, dashHeld };
+    this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld, upHeld, dashHeld, useHeld };
     this.was = { ...this.spawn };
     this.hurt = null;
     this.camera = this.target();
@@ -208,6 +212,8 @@ export class PlaySession {
       character: c,
       changed: this.setup.world.changed,
       moved: (id) => shownAt(this.setup.world.travel, id, share),
+      signals: this.setup.world.signals,
+      lever: leverAt(this.setup.world.signals, c, this.body),
       view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
       death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
       stamina: this.moves.stamina && (this.moves.canRun || this.uses.climb || this.setup.world.wet) ? { now: c.stamina, tired: c.tired, under: c.under && !this.moves.canBreathe, drowning: c.drowning / LAST_BREATH } : null,

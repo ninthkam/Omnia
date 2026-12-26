@@ -94,7 +94,7 @@ function drawTriggerSet(ctx: CanvasRenderingContext2D, s: LevelScene, own: reado
   const solid = newPath(ctx);
   const soft = newPath(ctx);
   const sticks = newPath(ctx);
-  for (const e of own) addTrigger({ solid, soft, sticks }, boxOnScreen(s, e), triggerKind(e));
+  for (const e of own) addTrigger({ solid, soft, sticks }, boxOnScreen(s, e), triggerKind(e), s.signals?.byId.get(e.id)?.on);
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
   ctx.lineCap = 'round';
@@ -116,18 +116,19 @@ function drawTriggerSet(ctx: CanvasRenderingContext2D, s: LevelScene, own: reado
   ctx.lineCap = 'butt';
 }
 
-function addTrigger(p: { solid: Path2D; soft: Path2D; sticks: Path2D }, r: Rect, kind: TriggerKind): void {
+function addTrigger(p: { solid: Path2D; soft: Path2D; sticks: Path2D }, r: Rect, kind: TriggerKind, on = false): void {
   const bottom = r.y + r.height;
   if (kind === 'plate') {
     // A cap that goes down into its frame.
     const h = Math.max(3, r.height);
     p.soft.rect(r.x, bottom - h * 0.45, r.width, h * 0.45);
-    p.solid.rect(r.x + r.width * 0.08, bottom - h, r.width * 0.84, h * 0.55);
+    p.solid.rect(r.x + r.width * 0.08, bottom - h * (on ? 0.6 : 1), r.width * 0.84, h * (on ? 0.15 : 0.55));
     return;
   }
   const c = r.x + r.width / 2;
   const base = r.height * 0.26;
-  const knob = { x: c + r.width * 0.28, y: r.y + r.height * 0.2 };
+  // Pulled over to the other side.
+  const knob = { x: c + r.width * (on ? -0.28 : 0.28), y: r.y + r.height * 0.2 };
   p.sticks.moveTo(c, bottom - base);
   p.sticks.lineTo(knob.x, knob.y);
   const k = Math.max(1.5, r.width * 0.15);

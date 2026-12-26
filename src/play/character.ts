@@ -3,6 +3,7 @@ import { climb, grab } from './climb';
 import { smash, tread, type Piece, type Touched } from './pieces';
 import type { PlayWorld } from './playWorld';
 import { harmOf, jumpNumbers, type Moves } from './profile';
+import { leverAt } from './signals';
 import { settle, type Mover } from './travel';
 import { atSurface, burst, currentOn, headUnder, inDeep, leapSpeed, startBurst, swim } from './swim';
 
@@ -30,11 +31,13 @@ export interface Controls {
   /** Climbs up. With `upJumps` it also jumps, except where it climbs. */
   up: boolean;
   upJumps: boolean;
+  /** Pulls a lever. */
+  use: boolean;
   /** How far a stick is tilted up (1) or down (-1), for swimming; 0 when it is up and down that say so. */
   tilt: number;
 }
 
-export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false, dash: false, grab: false, up: false, upJumps: false, tilt: 0 };
+export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false, dash: false, grab: false, up: false, upJumps: false, use: false, tilt: 0 };
 
 export interface Character {
   /** Where the feet are. */
@@ -96,6 +99,7 @@ export interface Character {
   /** It let go by jumping: the grab button does nothing more until it is pressed again. */
   letGo: boolean;
 
+  useHeld: boolean;
   /** The mover it stands on. Its speed is then measured from there. */
   ride: Mover | null;
   /** Time left of the way a launch pad throws it, which it cannot steer. */
@@ -121,7 +125,7 @@ export function characterAt(x: number, y: number, facing: 1 | -1 = 1): Character
     x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, upHeld: false, stride: 0, peak: y, health: 1, stamina: 1, tired: false,
     pose: null, wallSide: 0, wallTime: 0, lastWall: 0, kickSide: 0, kickY: 0, lock: 0, doubled: false, dashed: false, floating: false, dash: 0, dashDir: 1, dashFrom: 0, dashWait: 0, dashHeld: false,
     hold: 0, ledge: null, letGo: false,
-    ride: null, thrown: 0,
+    useHeld: false, ride: null, thrown: 0,
     wet: false, under: false, leaping: false, drowning: 0, burst: 0, burstX: 0, burstY: 0,
   };
 }
@@ -206,6 +210,11 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   const runs = input.run && profile.canRun && !c.tired;
 
   if (!carry(c, input, world, body, profile)) return 'dead';
+  if (input.use && !c.useHeld) {
+    const lever = leverAt(world.signals, c, body);
+    if (lever) lever.on = !lever.on;
+  }
+  c.useHeld = input.use;
   c.wet = inDeep(c, world, body);
   c.under = headUnder(c, world, body);
   if (c.leaping && (!c.wet || c.vy >= 0)) c.leaping = false;
@@ -498,7 +507,7 @@ function pushOut(c: Character, world: PlayWorld, body: Body): void {
 /** Steps on a launch pad: thrown so that its feet get to the tip of the arrow, at the top of its flight if that is high enough. */
 function launch(c: Character, world: PlayWorld, gravity: number): void {
   if (!c.grounded && c.vy < 0) return;
-  const pad = world.travel.pads.find((q) => c.x >= q.x0 && c.x <= q.x1 && c.y <= q.foot + SKIN * 4 && c.y + Math.max(0, c.vy) * TICK >= q.top);
+  const pad = world.travel.pads.find((q) => q.on && c.x >= q.x0 && c.x <= q.x1 && c.y <= q.foot + SKIN * 4 && c.y + Math.max(0, c.vy) * TICK >= q.top);
   if (!pad) return;
   const across = pad.tip.x - c.x;
   const up = c.y - pad.tip.y;

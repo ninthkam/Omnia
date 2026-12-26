@@ -548,6 +548,15 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | A launch pad works out the throw from the character's own gravity, so the feet reach the tip whatever its settings. It rises at least 1 tile, and at least a quarter of the way across. It cannot steer until it gets there; a dash, a double jump or a wall ends the flight early. Weight makes no difference | Claude Code, v3 step 5b |
 | 2026-12-26 | While playing, moving things are drawn where they are, with a faint line for their path and no copies at the stops, which could be taken for platforms | Claude Code, v3 step 5b |
 | 2026-12-26 | Until step 5c, things that are wired to a trigger move by themselves like the rest, as nothing could set them off yet | Claude Code, v3 step 5b |
+| 2026-12-26 | Use is E on the keyboard and Y on a gamepad. It pulls the nearest lever within one tile of the body, in the air too, and the key shows over that lever. The bar over the level only mentions it when the level has a lever | Claude Code, v3 step 5c |
+| 2026-12-26 | Movers and rolling objects that are switched off stop where they are and carry on from there. A rolling object that waits is still deadly to touch | Claude Code, v3 step 5c |
+| 2026-12-26 | A plate is also held down by moving blocks and rolling objects, as the answer says "something". Thin platforms do not press it | Claude Code, v3 step 5c |
+| 2026-12-26 | A wired trap door no longer opens under the feet: it holds until it is set off, and stays open while the trigger is on. A wired launch pad only throws while its trigger is on | Claude Code, v3 step 5c |
+| 2026-12-26 | Items that have appeared stay until respawning, even if the trigger goes off again, so a key does not vanish as the character steps off a plate. Everything else goes by the trigger | Claude Code, v3 step 5c |
+| 2026-12-26 | Wired doors show as shut or open while playing, with a label. One that is set off counts as open whatever its type, except that one-way doors stay one-way | Claude Code, v3 step 5c |
+| 2026-12-26 | Things that wait are drawn at half colour, and trigger areas and wires stay hidden while playing | Claude Code, v3 step 5c |
+| 2026-12-26 | Wires from items, and from triggers left outside the room, count for nothing yet, so what they lead to goes by itself. Items set things off from step 5d | Claude Code, v3 step 5c |
+| 2026-12-26 | Fixed: moving things left outside the room were hidden while playing but could still be touched. They are now not there at all | Claude Code, v3 step 5c |
 
 ## Open questions
 

@@ -5,6 +5,8 @@ import { openingsOf, wallsWithGaps } from '../geometry/openings';
 import { inflateRect } from '../geometry/rect';
 import { roomOutline } from '../geometry/roomOutline';
 import type { GridSettings, LevelElement, Rect, Requirement, Room, Vec } from '../model/types';
+import { isItem } from '../model/terrain';
+import { stateOf, type Signals } from '../play/signals';
 import type { Shown } from '../play/travel';
 import type { Theme } from '../themes/theme';
 import { visibleWorldRect, type Camera } from '../view/camera';
@@ -12,7 +14,7 @@ import { drawDoors } from './doors';
 import type { IconGhost } from './items';
 import { drawGhosts, drawItems } from './levelItems';
 import { drawNeighbours } from './neighbours';
-import { drawOpening, drawOpeningLabel, drawWallPieces, fadeBack, onScreen } from './openings';
+import { drawOpening, drawOpeningLabel, drawWallPieces, fadeBack, onScreen, openingNow } from './openings';
 import { beginGroup, endGroup, newPath } from './paths';
 import { drawGrid, drawMarquee, drawSnapMarker, intersect, type RenderResult } from './renderer';
 import { addOutline, drawMeasure, drawRoomList, drawRoomNames, themedRoomColors, type RoomLayer } from './rooms';
@@ -77,6 +79,8 @@ export interface LevelScene {
   neighbours: readonly NeighbourLevel[];
   /** Where moving things are while the level is played, in tiles. Without it they are where they start, with their paths. */
   moved?: (id: string) => Shown | null;
+  /** What triggers have set off while the level is played. */
+  signals?: Signals;
   /** Set for a picture of the level: nothing is flagged, `alone` leaves out everything outside the room, and the background can be left out. */
   picture?: { alone: boolean; background: boolean };
 }
@@ -187,7 +191,9 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   }
   endGroup(ctx);
 
-  const visible = s.terrain.markup ? all : all.filter((e) => !isOverlay(e));
+  const { signals } = s;
+  // Items that wait for a trigger are not there yet.
+  const visible = (s.terrain.markup ? all : all.filter((e) => !isOverlay(e))).filter((e) => !signals || !isItem(e) || stateOf(signals, e.id) !== 'waits');
   const outside = s.picture ? NOTHING : new Set(outsideElements(room, s.contents, s.player));
   beginGroup(ctx, 'ground', 'Ground');
   drawTerrain(ctx, s, visible, outside, inside, (p) => addOutline(p, outline, camera, dpr, 0), color);
@@ -207,7 +213,7 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   endGroup(ctx);
   beginGroup(ctx, 'items', 'Items');
   const iconsDrawn = drawItems(ctx, s, visible, outside);
-  drawAppearing(ctx, s, visible);
+  if (!signals) drawAppearing(ctx, s, visible);
   endGroup(ctx);
 
   // Walls, with a gap at every opening.
@@ -215,9 +221,9 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const walls = wallsWithGaps(outline, openings);
   drawWallPieces(ctx, s, walls, theme.wall?.color ?? themedRoomColors(theme, color).stroke);
   let doorsDrawn = 0;
-  const shown = openings.filter((o) => onScreen(o, view));
-  for (const o of shown) if (drawOpening(ctx, s, o)) doorsDrawn++;
-  for (const o of shown) drawOpeningLabel(ctx, s, o);
+  const shown = openings.filter((o) => onScreen(o, view)).map((o) => openingNow(o, signals));
+  for (const [o, state] of shown) if (drawOpening(ctx, s, o, state)) doorsDrawn++;
+  for (const [o, state] of shown) drawOpeningLabel(ctx, s, o, state);
   endGroup(ctx);
   beginGroup(ctx, 'notes', 'Wires and callouts');
   drawWires(ctx, s, visible);

@@ -5,7 +5,7 @@ import { buildWorld, type PlayWorld } from '../../../src/play/playWorld';
 import { movesOf, type Moves } from '../../../src/play/profile';
 import { createProject } from '../../../src/model/project';
 import { createRoom } from '../../../src/model/rooms';
-import type { BlockElement, LaunchPadElement, LevelElement, MoverElement, PlatformElement, RollerElement, ShapeElement, SurfaceKind, TrapDoorElement } from '../../../src/model/types';
+import type { BlockElement, LaunchPadElement, LevelElement, MoverElement, PlatformElement, RollerElement, ShapeElement, SurfaceKind, TrapDoorElement, TriggerElement, TriggerKind, WireElement } from '../../../src/model/types';
 
 /** Levels and runs for testing play mode, in tiles. */
 
@@ -28,6 +28,10 @@ export const mover = (width: number, height: number, stops: readonly At[], more:
 export const roller = (size: number, stops: readonly At[], speed?: number): RollerElement => ({ id: id(), type: 'roller', size: size * TILE, path: pathOf(stops), ...(speed && { speed }) });
 export const trapDoor = (x: number, y: number, width: number): TrapDoorElement => ({ id: id(), type: 'trapDoor', x: x * TILE, y: y * TILE, width: width * TILE, hinge: 'left' });
 export const launchPad = (x: number, y: number, width: number, aimX: number, aimY: number): LaunchPadElement => ({ id: id(), type: 'launchPad', x: x * TILE, y: y * TILE, width: width * TILE, aim: { x: aimX * TILE, y: aimY * TILE } });
+
+/** By the top-left corner of its box. */
+export const trigger = (kind: TriggerKind, x: number, y: number, width = kind === 'plate' ? 2 : 1, height = kind === 'plate' ? 0.25 : 1): TriggerElement => ({ id: id(), type: 'trigger', kind, x: x * TILE, y: y * TILE, width: width * TILE, height: height * TILE });
+export const wire = (from: { id: string }, to: { id: string }): WireElement => ({ id: id(), type: 'wire', from: from.id, to: to.id, text: '' });
 
 export function world(width: number, height: number, elements: LevelElement[]): PlayWorld {
   return buildWorld(createRoom({ x: 0, y: 0, width: width * TILE, height: height * TILE }, 'layer', 'Room'), elements, TILE, { x: 0, y: 0 });

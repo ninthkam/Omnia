@@ -4,7 +4,9 @@ import { HURT_SHOWN, type PlayFrame } from '../play/session';
 import type { Rect, Vec } from '../model/types';
 import type { Theme } from '../themes/theme';
 import { worldToScreen, type Camera } from '../view/camera';
+import { fontAt } from './items';
 import { renderLevel, type LevelScene } from './level';
+import { openingNow } from './openings';
 import type { TerrainScene } from './terrain';
 
 /** Draws a level being played: the level itself, then the character, with everything outside one camera view covered. */
@@ -13,6 +15,8 @@ export interface PlayScene {
   frame: PlayFrame;
   /** The openings, which are shut while playing one level. */
   openings: readonly Opening[];
+  /** What pulls a lever, for the hint over one. */
+  useKey: string;
 }
 
 export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
@@ -24,6 +28,7 @@ export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
   const tall = level.player * camera.zoom;
   if (frame.death) drawDeath(ctx, at(frame.death), tall, frame.death.age, theme);
   drawRunner(ctx, at(frame), tall, frame.character, theme);
+  if (frame.lever) drawKey(ctx, at({ x: (frame.lever.x0 + frame.lever.x1) / 2, y: Math.min(frame.lever.y0, frame.y - level.player / tile) }), s.useKey, theme);
 
   // Only what the camera shows.
   const { x, y, width, height } = viewOnScreen(level, frame.view);
@@ -34,6 +39,26 @@ export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
   ctx.fill('evenodd');
   if (frame.health) drawHealth(ctx, { x, y }, frame.health, theme);
   if (frame.stamina) drawStamina(ctx, { x, y }, frame.health ? 1 : 0, frame.stamina, theme);
+}
+
+/** A key to press, just over a place. */
+function drawKey(ctx: CanvasRenderingContext2D, at: Vec, key: string, theme: Theme): void {
+  const size = 26;
+  const [x, y] = [at.x - size / 2, at.y - size - 12];
+  ctx.save();
+  ctx.fillStyle = theme.measure.background;
+  ctx.strokeStyle = theme.level.logic;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, size, size, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = fontAt(theme.labels.roomFont, 15);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = theme.measure.text;
+  ctx.fillText(key, at.x, y + size / 2 + 1);
+  ctx.restore();
 }
 
 const BAR = { width: 160, height: 10, inset: 16, between: 10 };
@@ -99,8 +124,8 @@ function drawBarriers(ctx: CanvasRenderingContext2D, s: LevelScene, openings: re
   ctx.lineWidth = 2;
   ctx.setLineDash([3, 5]);
   ctx.beginPath();
-  for (const o of openings) {
-    if (!o.onWall || o.door.type !== 'open') continue;
+  for (const [o, state] of openings.map((o) => openingNow(o, s.signals))) {
+    if (!o.onWall || o.door.type !== 'open' || state === 'shut') continue;
     const [a, b] = [worldToScreen(s.camera, o.seg.a), worldToScreen(s.camera, o.seg.b)];
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);

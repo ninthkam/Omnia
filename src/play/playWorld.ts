@@ -7,6 +7,7 @@ import { combineRects } from '../geometry/rectRegion';
 import { flowSpeedOf, groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isBlock, isPlatform, isShape } from '../model/terrain';
 import { newPiece, type Piece, type PieceKind, type Touched } from './pieces';
+import { signalsOf, type Signals } from './signals';
 import { travelOf, type Mover, type Travel } from './travel';
 import type { LevelElement, Room, Side, Surfaced, Vec } from '../model/types';
 
@@ -105,6 +106,8 @@ export interface PlayWorld {
   changed: Set<Piece>;
   /** What moves. */
   travel: Travel;
+  /** Triggers, and what they set off. */
+  signals: Signals;
   /** The room's box. */
   bounds: Box;
   /** Whether a point is in the open: in the room, and not in the ground or a kill floor. */
@@ -119,8 +122,8 @@ export interface PlayWorld {
   current(p: Vec): Vec;
 }
 
-/** `tile` is the size of a tile in map units, and `origin` where the level is measured from. */
-export function buildWorld(room: Room, elements: readonly LevelElement[], tile: number, origin: Vec): PlayWorld {
+/** `tile` is the size of a tile in map units, `origin` where the level is measured from, and `doorIds` the doors in the room's walls. */
+export function buildWorld(room: Room, elements: readonly LevelElement[], tile: number, origin: Vec, doorIds: readonly string[] = []): PlayWorld {
   const rects = roomRects(room.parts, origin);
   const inside = rectAreas(combineRects(rects));
   const solids: Area[] = [];
@@ -177,6 +180,7 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     ledges,
     changed: new Set(),
     travel,
+    signals: signalsOf(elements, doorIds, travel, tile),
     climbs: front.some((f) => f.climbable),
     isClimbable: ({ x, y }) => {
       const p = { x: x * tile, y: y * tile };

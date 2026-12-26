@@ -1,17 +1,16 @@
 import { LevelIndex } from '../editor/levelIndex';
 import type { Editor } from '../editor/editor';
-import { outsideElements } from '../geometry/levelTerrain';
 import { openingsOf, type Opening } from '../geometry/openings';
-import { combine, PAD_AT_REST, playAction, readPad, type PadState, type PlayAction } from '../input/playControls';
+import { combine, PAD_AT_REST, PLAY_HINTS, playAction, readPad, type PadState, type PlayAction } from '../input/playControls';
 import { isTypingTarget } from '../input/platform';
 import { cameraSize, clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { isTrace } from '../model/photos';
-import { isFigure, isTerrain } from '../model/terrain';
+import { isFigure } from '../model/terrain';
 import type { LevelElement, Project, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
 import { movesOf } from '../play/profile';
 import { PlaySession } from '../play/session';
-import { setUpPlay } from '../play/setup';
+import { inPlay, setUpPlay } from '../play/setup';
 import { STILL } from '../render/level';
 import { cameraFor, renderPlay } from '../render/play';
 import { getTheme } from '../themes';
@@ -27,6 +26,8 @@ export interface PlayHost {
   /** Draws now. */
   drawNow(): void;
 }
+
+const USE_HINT = PLAY_HINTS.find((h) => h.needs === 'use')!;
 
 interface Playing {
   session: PlaySession;
@@ -107,8 +108,7 @@ export class PlayMode {
       return false;
     }
     const player = playerHeight(doc.settings);
-    const outside = new Set(outsideElements(room, all, player));
-    const contents = all.filter((e) => !isTrace(e) && !isFigure(e) && (isTerrain(e) || !outside.has(e)));
+    const contents = inPlay(room, all, player).filter((e) => !isTrace(e) && !isFigure(e));
     const terrain = new LevelIndex().sync(contents, player, this.host.measureText(), editor.wireEnds);
     terrain.markup = false;
     this.now = { session: new PlaySession(setup), room, doc, tuned: doc, edits: editor.undoDepth, undone: 0, contents, terrain, openings };
@@ -289,6 +289,7 @@ export class PlayMode {
     renderPlay(ctx, {
       frame,
       openings: now.openings,
+      useKey: USE_HINT[this.usingPad ? 'pad' : 'keys'],
       level: {
         ...STILL,
         room: now.room,
@@ -307,6 +308,7 @@ export class PlayMode {
         terrain: now.terrain,
         ...(frame.changed.size > 0 && { changed: new Map([...frame.changed].map((p) => [p.id, p])) }),
         moved: frame.moved,
+        signals: frame.signals,
         player: playerHeight(settings),
         screen: cameraSize(settings),
         neighbours: [],

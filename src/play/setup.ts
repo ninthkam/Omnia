@@ -1,6 +1,7 @@
 import type { Opening } from '../geometry/openings';
 import { roomBounds } from '../model/rooms';
-import { isFigure } from '../model/terrain';
+import { isFigure, isTerrain } from '../model/terrain';
+import { outsideElements } from '../geometry/levelTerrain';
 import { cameraSize, levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { isZone, zoneKind } from '../model/zones';
 import type { LevelElement, Project, Room, Vec } from '../model/types';
@@ -10,13 +11,20 @@ import { movesOf } from './profile';
 import { nearestFit, standingFit } from './spawn';
 import type { PlaySetup } from './session';
 
+/** What of a level is there while it is played: ground is cut off at the walls, and anything else left outside the room is not there at all. */
+export function inPlay(room: Room, contents: readonly LevelElement[], player: number): LevelElement[] {
+  const outside = new Set(outsideElements(room, contents, player));
+  return contents.filter((e) => isTerrain(e) || !outside.has(e));
+}
+
 /** Reads a level and works out everything playing it needs. Nothing is changed. Null if the character fits nowhere in it. */
 export function setUpPlay(room: Room, contents: readonly LevelElement[], doc: Project, openings: readonly Opening[], selected: ReadonlySet<string> = new Set()): PlaySetup | null {
   const { settings } = doc;
   const tile = tileSize(settings);
   const origin = levelOrigin(room);
   if (!roomBounds(room)) return null;
-  const world = buildWorld(room, contents, tile, origin);
+  const doors = openings.filter((o) => o.onWall).map((o) => o.door.id);
+  const world = buildWorld(room, inPlay(room, contents, playerHeight(settings)), tile, origin, doors);
   const height = playerHeight(settings) / tile;
   const start = startOf(world, bodyOf(height), contents, openings, selected, tile, origin);
   if (!start) return null;

@@ -23,6 +23,8 @@ interface Traveller {
   readonly id: string;
   readonly track: Track;
   readonly speed: number;
+  /** Off while it waits for a trigger: it stays where it is. */
+  on: boolean;
   /** How far it has gone. */
   gone: number;
   /** Where its middle is, and how far that moved in the last tick. */
@@ -56,6 +58,10 @@ export interface TrapDoor {
   readonly x0: number;
   readonly x1: number;
   readonly y: number;
+  /** Opened by a trigger instead of by standing on it. */
+  wired: boolean;
+  /** Whether a trigger holds it open. */
+  held: boolean;
   open: boolean;
   /** How long ago it opened. */
   age: number;
@@ -63,6 +69,9 @@ export interface TrapDoor {
 
 /** Where a launch pad throws whoever steps on it: their feet get to the tip of its arrow. */
 export interface Pad {
+  readonly id: string;
+  /** Off while it waits for a trigger. */
+  on: boolean;
   readonly x0: number;
   readonly x1: number;
   readonly top: number;
@@ -94,11 +103,11 @@ const NEAR = 8;
 export function travelOf(elements: readonly LevelElement[], tile: number): Travel {
   const movers = elements.filter(isMover).map((e) => newMover(e, tile));
   const rollers = elements.filter(isRoller).map((e): Roller => ({ ...newTraveller(e, tile), kind: 'roller', radius: e.size / tile / 2, turn: 0 }));
-  const doors = elements.filter(isTrapDoor).map((e): TrapDoor => ({ id: e.id, kind: 'trapDoor', x0: e.x / tile, x1: (e.x + e.width) / tile, y: e.y / tile, open: false, age: 0 }));
+  const doors = elements.filter(isTrapDoor).map((e): TrapDoor => ({ id: e.id, kind: 'trapDoor', x0: e.x / tile, x1: (e.x + e.width) / tile, y: e.y / tile, wired: false, held: false, open: false, age: 0 }));
   const pads = elements.filter(isLaunchPad).map((e): Pad => {
     const box = bodyBox(e);
     const tip = aimPoint(e);
-    return { x0: e.x / tile, x1: (e.x + e.width) / tile, top: box.y / tile, foot: e.y / tile, tip: { x: tip.x / tile, y: tip.y / tile } };
+    return { id: e.id, on: true, x0: e.x / tile, x1: (e.x + e.width) / tile, top: box.y / tile, foot: e.y / tile, tip: { x: tip.x / tile, y: tip.y / tile } };
   });
   const byId = new Map([...movers, ...rollers, ...doors].map((e) => [e.id, e]));
   return { movers, rollers, doors, pads, nearMovers: movers, nearRollers: rollers, open: new Set(), byId };
@@ -110,7 +119,7 @@ function newTraveller(e: MoverElement | RollerElement, tile: number): Traveller 
   if (loop) points.push(points[0]!);
   const at = [0];
   for (let i = 1; i < points.length; i++) at.push(at[i - 1]! + Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y));
-  return { id: e.id, track: { points, at, long: at.at(-1)!, end: loop || e.type === 'roller' ? 'on' : 'back' }, speed: speedOf(e), gone: 0, ...points[0]!, dx: 0, dy: 0 };
+  return { id: e.id, track: { points, at, long: at.at(-1)!, end: loop || e.type === 'roller' ? 'on' : 'back' }, speed: speedOf(e), on: true, gone: 0, ...points[0]!, dx: 0, dy: 0 };
 }
 
 function newMover(e: MoverElement, tile: number): Mover {
@@ -141,7 +150,10 @@ export function settle(m: Mover, ago = 0): void {
 /** Moves on by some way. */
 function go(t: Traveller, far: number): void {
   const { points, at, long, end } = t.track;
-  if (long < 1e-6) return;
+  if (!t.on || long < 1e-6) {
+    t.dx = t.dy = 0;
+    return;
+  }
   const before = t.gone % long;
   t.gone += far;
   let along = t.gone % (end === 'back' ? long * 2 : long);
@@ -174,7 +186,8 @@ export function stepTravel(t: Travel, dt: number, at: Vec, body: Body): void {
   if (t.rollers.length > 0) t.nearRollers = t.rollers.filter((r) => isNear(r, r.radius * 2, r.radius * 2, at));
   for (const d of t.open) {
     d.age += dt;
-    if (d.age < DOOR_OPEN - SWING) continue;
+    if (d.held) d.age = Math.min(d.age, DOOR_OPEN - SWING);
+    if (d.held || d.age < DOOR_OPEN - SWING) continue;
     // It does not close on anyone.
     if (at.x > d.x0 - body.radius && at.x < d.x1 + body.radius && at.y > d.y + 1e-3 && at.y - body.height < d.y) d.age = DOOR_OPEN - SWING;
     else if (d.age >= DOOR_OPEN - 1e-9) {
@@ -190,6 +203,16 @@ export function openDoor(t: Travel, door: TrapDoor): void {
   t.open.add(door);
 }
 
+/** A trigger opens a trap door and holds it open, or lets it close. On its way it turns round where it is. */
+export function switchDoor(t: Travel, door: TrapDoor, on: boolean): void {
+  if (door.held === on) return;
+  door.held = on;
+  const swung = Math.min(door.age, SWING, DOOR_OPEN - door.age);
+  if (!on) door.age = DOOR_OPEN - swung;
+  else if (door.open) door.age = swung;
+  else openDoor(t, door);
+}
+
 /** How far open a trap door is, from 0 to 1. */
 export const swingOf = (d: TrapDoor): number => (d.open ? Math.max(0, Math.min(1, d.age / SWING, (DOOR_OPEN - d.age) / SWING)) : 0);
 
@@ -201,7 +224,7 @@ export function resetTravel(t: Travel): void {
     if (m.kind === 'mover') settle(m);
     else m.turn = 0;
   }
-  for (const d of t.open) d.open = false;
+  for (const d of t.open) d.open = d.held = false;
   t.open.clear();
   [t.nearMovers, t.nearRollers] = [t.movers, t.rollers];
 }

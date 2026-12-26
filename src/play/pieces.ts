@@ -1,6 +1,7 @@
-import type { Vec } from '../model/types';
 import type { Body } from './body';
+import type { Character } from './character';
 import type { PlayWorld } from './playWorld';
+import { resetSignals, stepSignals } from './signals';
 import { openDoor, resetTravel, stepTravel, type Mover, type TrapDoor } from './travel';
 
 /**
@@ -41,15 +42,16 @@ export function smash(world: PlayWorld, piece: Piece): void {
 
 /** Something is stood on. Trap doors drop open, and crumbling ground minds the first time. */
 export function tread(world: PlayWorld, piece: Touched | null, weight: number): void {
-  if (piece?.kind === 'trapDoor') return openDoor(world.travel, piece);
+  if (piece?.kind === 'trapDoor') return piece.wired ? undefined : openDoor(world.travel, piece);
   if (piece?.kind !== 'crumbling' || piece.left !== null) return;
   piece.left = CRUMBLE / weight;
   piece.age = 0;
   world.changed.add(piece);
 }
 
-/** One tick of the level itself, before the character's. `at` is where its feet are. */
-export function stepWorld(world: PlayWorld, dt: number, at: Vec, body: Body): void {
+/** One tick of the level itself, before the character's. */
+export function stepWorld(world: PlayWorld, dt: number, at: Character, body: Body): void {
+  stepSignals(world.signals, at, body);
   stepTravel(world.travel, dt, at, body);
   world.solid.moving = world.travel.nearMovers;
   for (const piece of world.changed) {
@@ -65,6 +67,7 @@ export function stepWorld(world: PlayWorld, dt: number, at: Vec, body: Body): vo
 export function resetWorld(world: PlayWorld): void {
   for (const piece of world.changed) [piece.gone, piece.left, piece.age] = [false, null, 0];
   world.changed.clear();
+  resetSignals(world.signals);
   resetTravel(world.travel);
   world.solid.moving = world.travel.nearMovers;
 }

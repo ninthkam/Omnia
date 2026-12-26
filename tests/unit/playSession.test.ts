@@ -163,6 +163,15 @@ describe('controls', () => {
     expect(combine(['up', 'grab'], PAD_AT_REST)).toEqual({ ...NO_CONTROLS, up: true, upJumps: true, grab: true });
   });
 
+  it('Use is E on the keyboard and Y on a gamepad', () => {
+    expect(playAction('KeyE')).toBe('use');
+    const pad = readPad({ axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 3, touched: false, value: i === 3 ? 1 : 0 })) });
+    expect([...pad.held]).toEqual(['use']);
+    expect(combine(['use'], PAD_AT_REST).use).toBe(true);
+    expect(combine([], pad).use).toBe(true);
+    expect(combine(['left'], PAD_AT_REST).use).toBe(false);
+  });
+
   it('a gamepad: stick with a dead middle, D-pad, buttons and a half-pressed trigger', () => {
     const pad = (axes: number[], pressed: Record<number, number> = {}) => readPad({ axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed[i] === 1, touched: false, value: pressed[i] ?? 0 })) });
     expect(combine([], pad([0.1, 0])).move).toBe(0);

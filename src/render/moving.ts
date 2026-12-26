@@ -1,5 +1,6 @@
 import { aimPoint, bodyBox, hasPath, isLoop, isMoving, isThin, legsOf } from '../model/moving';
 import type { LevelElement, MovingElement, Rect, Vec } from '../model/types';
+import { stateOf } from '../play/signals';
 import { worldToScreen } from '../view/camera';
 import { mixColor } from './color';
 import type { LevelScene } from './level';
@@ -33,7 +34,14 @@ interface Paths {
 export function drawMoving(ctx: CanvasRenderingContext2D, s: LevelScene, visible: readonly LevelElement[], outside: ReadonlySet<LevelElement>): void {
   const moving = visible.filter(isMoving);
   if (moving.length === 0) return;
-  drawSet(ctx, s, moving.filter((e) => !outside.has(e)), s.theme.level.moving);
+  const { signals } = s;
+  const color = s.theme.level.moving;
+  if (signals) {
+    // What waits for a trigger is dim.
+    const waits = (e: LevelElement) => stateOf(signals, e.id) === 'waits';
+    drawSet(ctx, s, moving.filter(waits), mixColor(s.theme.canvas.background, color, 0.5));
+    drawSet(ctx, s, moving.filter((e) => !waits(e)), color);
+  } else drawSet(ctx, s, moving.filter((e) => !outside.has(e)), color);
   drawSet(ctx, s, moving.filter((e) => outside.has(e)), s.theme.overlap.color);
   ctx.globalAlpha = 1;
 }
