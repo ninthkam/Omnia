@@ -321,7 +321,7 @@ function StartScreenBody(props: {
           </aside>
         </div>
       )}
-      {phase !== 'intro' && <div class="start-foot">Omnia v2</div>}
+      {phase !== 'intro' && <div class="start-foot">Omnia v3</div>}
 
       {dialog === 'settings' && <SettingsDialog prefs={prefs} onClose={() => setDialog(null)} />}
       {dialog === 'recover' && <RecoverDialog session={session} onClose={() => setDialog(null)} onRestored={enter} />}
