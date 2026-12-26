@@ -2,10 +2,12 @@ import { canStand, deepest, footing, touchesDeadly, TOES, walls, wedged, type Bo
 import { climb, grab } from './climb';
 import type { PlayWorld } from './playWorld';
 import { harmOf, jumpNumbers, type Moves } from './profile';
+import { atSurface, headUnder, inDeep, swim } from './swim';
 
 /**
- * The test character: how it stands, runs, jumps, falls, slides, dashes, glides and
- * tires (climbing is in climb.ts). One call of `stepCharacter` is one tick of a fixed length, and depends on nothing
+ * The test character: how it stands, runs, jumps, falls, slides, dashes, glides,
+ * wades, breathes and tires (climbing and swimming are in climb.ts and swim.ts).
+ * One call of `stepCharacter` is one tick of a fixed length, and depends on nothing
  * but its arguments, so the same controls always give the same run.
  * Measured in tiles and seconds; y grows downwards.
  */
@@ -26,9 +28,11 @@ export interface Controls {
   /** Climbs up. With `upJumps` it also jumps, except where it climbs. */
   up: boolean;
   upJumps: boolean;
+  /** How far a stick is tilted up (1) or down (-1), for swimming; 0 when it is up and down that say so. */
+  tilt: number;
 }
 
-export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false, dash: false, grab: false, up: false, upJumps: false };
+export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false, dash: false, grab: false, up: false, upJumps: false, tilt: 0 };
 
 export interface Character {
   /** Where the feet are. */
@@ -60,7 +64,7 @@ export interface Character {
   stamina: number;
   tired: boolean;
   /** What it is doing in place of falling or running, for drawing it. */
-  pose: 'slide' | 'glide' | 'dash' | 'climb' | null;
+  pose: 'slide' | 'glide' | 'dash' | 'climb' | 'swim' | null;
 
   /** The wall it touches, or just left (-1 is on its left), and the time left in which it can still jump off it. */
   wallSide: Side;
@@ -89,6 +93,14 @@ export interface Character {
   ledge: { x: number; y: number } | null;
   /** It let go by jumping: the grab button does nothing more until it is pressed again. */
   letGo: boolean;
+
+  /** Whether it is deep enough in water to swim, and whether its head is under. */
+  wet: boolean;
+  under: boolean;
+  /** Leaping out of the water: until it is out, or falls back, the water does not hold it. */
+  leaping: boolean;
+  /** How long it has been under water without air. */
+  drowning: number;
 }
 
 type Side = -1 | 0 | 1;
@@ -98,6 +110,7 @@ export function characterAt(x: number, y: number, facing: 1 | -1 = 1): Character
     x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, upHeld: false, stride: 0, peak: y, health: 1, stamina: 1, tired: false,
     pose: null, wallSide: 0, wallTime: 0, lastWall: 0, kickSide: 0, kickY: 0, lock: 0, doubled: false, dashed: false, floating: false, dash: 0, dashDir: 1, dashFrom: 0, dashWait: 0, dashHeld: false,
     hold: 0, ledge: null, letGo: false,
+    wet: false, under: false, leaping: false, drowning: 0,
   };
 }
 
@@ -143,6 +156,16 @@ const DASH_WAIT = 0.15;
 /** Once the bar is empty it tires until this share of it is back. */
 export const RESTED = 0.2;
 
+/** Without swimming, in water it moves at this share of its speed, jumps this share of its height, is pulled down this much less and sinks this fast. */
+const WADE = 0.5;
+const WADE_JUMP = 0.5;
+const WADE_PULL = 0.25;
+const SINK = 4;
+/** How quickly water takes away the speed of a fall. */
+const DRAG = 3.5;
+/** With no air left it lasts this long. */
+export const LAST_BREATH = 1;
+
 const toward = (v: number, to: number, by: number) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 
 /** What happened during a tick. */
@@ -156,7 +179,19 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   const dashSpeed = profile.dashLength / (dashTicks * TICK);
   const move = Math.max(-1, Math.min(1, input.move));
   const runs = input.run && profile.canRun && !c.tired;
-  const target = move * (runs ? profile.runSpeed : profile.walkSpeed);
+
+  c.wet = inDeep(c, world, body);
+  c.under = headUnder(c, world, body);
+  if (c.leaping && (!c.wet || c.vy >= 0)) c.leaping = false;
+  const swims = c.wet && profile.canSwim && !c.leaping;
+  const wades = c.wet && !profile.canSwim;
+  if (c.wet) {
+    // Water breaks a fall, and gives back what landing does.
+    c.peak = c.y;
+    c.doubled = c.dashed = false;
+    c.lastWall = c.kickSide = 0;
+  }
+  const target = move * (runs ? profile.runSpeed : profile.walkSpeed) * (wades ? WADE : 1);
 
   if (!input.grab) c.letGo = false;
   const mayHold = profile.canClimb && !c.tired;
@@ -180,7 +215,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   const beside = feelWalls(c, world, body, move);
   if (move !== 0 && c.lock <= 0 && c.dash === 0 && c.hold === 0) c.facing = move > 0 ? 1 : -1;
 
-  if (dashPressed && profile.canDash && !c.ledge && c.dash === 0 && c.dashWait <= 0 && !(c.dashed && !c.grounded)) {
+  if (dashPressed && profile.canDash && !c.wet && !c.ledge && c.dash === 0 && c.dashWait <= 0 && !(c.dashed && !c.grounded)) {
     // From a wall it goes away from it.
     if (c.hold !== 0 || (!c.grounded && (c.facing === 1 ? beside.right : beside.left))) c.facing = c.facing === 1 ? -1 : 1;
     c.dashDir = c.facing;
@@ -196,20 +231,33 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     const { stride } = c;
     climb(c, input, world, body, profile, TICK);
     c.pose = 'climb';
-    tire(c, profile, c.stride === stride ? 'hold' : 'climb');
-    return touchesDeadly(world, body, c.x, c.y) ? 'dead' : 'alive';
+    return breathe(c, profile, c.stride === stride ? 'hold' : 'climb') || touchesDeadly(world, body, c.x, c.y) ? 'dead' : 'alive';
+  }
+
+  if (swims && c.hold === 0) {
+    if (c.dash > 0) endDash(c, target);
+    if (c.buffer > 0 && profile.canJump && atSurface(c, world, body)) {
+      leave(c, -jumpSpeed);
+      c.leaping = true;
+    } else {
+      c.grounded = c.rising = c.floating = false;
+      c.lock = c.wallTime = 0;
+      swim(c, input, jumping, world, body, profile, TICK);
+      c.pose = 'swim';
+      return breathe(c, profile, 'rest') || touchesDeadly(world, body, c.x, c.y) ? 'dead' : 'alive';
+    }
   }
 
   if (c.dash > 0) setSpeed(c, c.dashDir * dashSpeed);
   else if (c.grounded) walk(c, target, profile);
   else if (c.lock > 0) c.lock = Math.max(0, c.lock - TICK);
   else {
-    const over = target !== 0 && Math.sign(target) === Math.sign(c.vx) && Math.abs(c.vx) > Math.abs(target);
+    const over = !wades && target !== 0 && Math.sign(target) === Math.sign(c.vx) && Math.abs(c.vx) > Math.abs(target);
     if (!over) c.vx = toward(c.vx, target, (target === 0 ? AIR_DRAG : AIR_ACCELERATION) * TICK);
   }
 
   if (c.hold !== 0) {
-    if (profile.canWallJump) {
+    if (profile.canWallJump && !c.wet) {
       // Holding on it can always kick off, but never higher than one jump above where it last did.
       const above = c.kickSide === c.hold ? Math.max(0, c.kickY - c.y) : 0;
       c.wallSide = c.hold;
@@ -222,11 +270,11 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   } else if (c.buffer > 0 && c.coyote > 0 && profile.canJump) {
     if (c.dash > 0) endDash(c, target);
     // On top of the speed it has, so running up a slope jumps higher; running down one does not make it lower.
-    leave(c, Math.min(0, c.vy) - jumpSpeed);
-  } else if (c.buffer > 0 && !c.grounded && c.wallTime > 0 && profile.canWallJump && (c.kickSide !== c.wallSide || c.y >= c.kickY - KICK_SLACK)) {
+    leave(c, wades ? -Math.sqrt(2 * gravity * WADE_PULL * profile.jumpHeight * WADE_JUMP) : Math.min(0, c.vy) - jumpSpeed);
+  } else if (c.buffer > 0 && !c.grounded && !c.wet && c.wallTime > 0 && profile.canWallJump && (c.kickSide !== c.wallSide || c.y >= c.kickY - KICK_SLACK)) {
     if (c.dash > 0) endDash(c, target);
     kick(c, profile, -jumpSpeed);
-  } else if (jumpPressed && !c.grounded) {
+  } else if (jumpPressed && !c.grounded && !c.wet) {
     if (profile.canDoubleJump && !c.doubled) {
       if (c.dash > 0) endDash(c, target);
       leave(c, Math.min(c.vy, -secondSpeed));
@@ -237,7 +285,7 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
   if (c.vy >= 0 || c.grounded) c.rising = false;
 
   // Down a wall, or on the air, it falls no faster than so much.
-  const falling = !c.grounded && c.dash === 0 && c.vy >= 0;
+  const falling = !c.grounded && c.dash === 0 && c.vy >= 0 && !c.wet;
   const sliding = falling && profile.canWallSlide && !input.down && ((move > HOLD && beside.right) || (move < -HOLD && beside.left));
   const gliding = falling && !sliding && profile.canGlide && c.floating;
   c.pose = c.dash > 0 ? 'dash' : sliding ? 'slide' : gliding ? 'glide' : null;
@@ -248,6 +296,12 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     else pull = Math.min(pull, (limit - c.vy) / TICK);
     // Once it has slowed down, the fall so far no longer counts.
     if (c.vy <= limit) c.peak = c.y;
+  }
+
+  if (wades && !c.grounded && c.dash === 0) {
+    pull *= WADE_PULL;
+    if (c.vy > SINK) [c.vy, pull] = [SINK + (c.vy - SINK) * Math.exp(-DRAG * TICK), 0];
+    else pull = Math.min(pull, (SINK - c.vy) / TICK);
   }
 
   const top = Math.max(MAX_SPEED, Math.hypot(profile.runSpeed, jumpSpeed, profile.canDoubleJump ? secondSpeed : 0) * 1.25, c.dash > 0 ? dashSpeed : 0);
@@ -264,22 +318,26 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     if (--c.dash === 0 || blocked) endDash(c, blocked ? null : target);
   }
   // Running is what tires, not standing at a run button, nor being in the air.
-  if (c.grounded) tire(c, profile, runs && c.dash === 0 && Math.abs(target) > profile.walkSpeed && Math.abs(along(c)) > profile.walkSpeed / 2 ? 'run' : 'rest');
-  return 'alive';
+  const doing = !c.grounded ? 'air' : runs && c.dash === 0 && Math.abs(target) > profile.walkSpeed && Math.abs(along(c)) > profile.walkSpeed / 2 ? 'run' : 'rest';
+  return breathe(c, profile, doing) ? 'dead' : 'alive';
 }
 
-/** What a tick takes from the stamina bar, or gives back. */
-function tire(c: Character, p: Moves, doing: 'run' | 'climb' | 'hold' | 'rest'): void {
+/** What a tick takes from the stamina bar, or gives back. Under water it is air, whatever it does. Returns whether it drowned. */
+function breathe(c: Character, p: Moves, doing: 'run' | 'climb' | 'hold' | 'rest' | 'air'): boolean {
   if (!p.stamina) {
     c.stamina = 1;
     c.tired = false;
-    return;
+    c.drowning = 0;
+    return false;
   }
-  const { size, run, climb, refill } = p.stamina;
-  const change = { run: -run, climb: -climb, hold: -climb / 2, rest: refill }[doing];
+  const { size, run, climb, air, refill } = p.stamina;
+  const change = c.under ? -air : { run: -run, climb: -climb, hold: -climb / 2, rest: refill, air: 0 }[doing];
   c.stamina = Math.max(0, Math.min(1, c.stamina + (change * TICK) / size));
   if (c.stamina === 0) c.tired = true;
   else if (c.stamina >= RESTED) c.tired = false;
+  // An empty bar leaves a moment to reach air.
+  c.drowning = c.under && c.stamina === 0 ? c.drowning + TICK : 0;
+  return c.drowning >= LAST_BREATH;
 }
 
 /** How far the stick must lean towards a wall to hold on to it. */

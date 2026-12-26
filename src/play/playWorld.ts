@@ -94,6 +94,9 @@ export interface PlayWorld {
   /** Whether there is climbable ground in it, and whether a point in the ground is made of it (and nothing drawn over it). */
   climbs: boolean;
   isClimbable(p: Vec): boolean;
+  /** Whether there is water in it, and whether an open point is in some. */
+  wet: boolean;
+  isWater(p: Vec): boolean;
 }
 
 /** `tile` is the size of a tile in map units, and `origin` where the level is measured from. */
@@ -104,14 +107,18 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
   const kills: Area[] = [];
   const ledges: Ledge[] = [];
   // Climbable ground, and what is drawn in front of it.
+  const water: { area: Area; box: ReturnType<typeof boxOf> }[] = [];
   const front: { climbable: boolean; area: Area; box: ReturnType<typeof boxOf> }[] = [];
   const over = (kind: GroundKind) => SURFACE_ORDER.indexOf(kind) - SURFACE_ORDER.indexOf('climbable');
   for (const e of elements) {
     if (isPlatform(e)) ledges.push({ x0: e.x / tile, x1: (e.x + e.width) / tile, y: e.y / tile });
     if (!isBlock(e) && !isShape(e)) continue;
     const kind = groundKind(e);
-    if (kind === 'water') continue; // from v3 step 4
     const areas = isBlock(e) ? rectAreas(e.rects) : [shapeRings(e)];
+    if (kind === 'water') {
+      water.push(...areas.map((area) => ({ area, box: boxOf(area[0]!) })));
+      continue;
+    }
     (kind === 'kill' ? kills : solids).push(...areas);
     if (over(kind) >= 0) front.push(...areas.map((area) => ({ climbable: kind === 'climbable', area, box: boxOf(area[0]!) })));
   }
@@ -131,9 +138,14 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     climbs: front.some((f) => f.climbable),
     isClimbable: ({ x, y }) => {
       const p = { x: x * tile, y: y * tile };
-      const here = front.filter((f) => p.x >= f.box.x0 && p.x <= f.box.x1 && p.y >= f.box.y0 && p.y <= f.box.y1 && areaContains(f.area, p));
+      const here = front.filter((f) => inBox(f.box, p) && areaContains(f.area, p));
       // Ground outside the room is not there.
       return here.length > 0 && here.every((f) => f.climbable) && inside.some((a) => areaContains(a, p));
+    },
+    wet: water.length > 0,
+    isWater: ({ x, y }) => {
+      const p = { x: x * tile, y: y * tile };
+      return water.some((w) => inBox(w.box, p) && areaContains(w.area, p));
     },
     bounds: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) },
     isOpen: (p) =>
@@ -169,6 +181,8 @@ function edgesOf(rings: Area, into: boolean): Edge[] {
     });
   });
 }
+
+const inBox = (b: ReturnType<typeof boxOf>, p: Vec) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1;
 
 function boxOf(ring: readonly Vec[]): { x0: number; y0: number; x1: number; y1: number } {
   const out = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };

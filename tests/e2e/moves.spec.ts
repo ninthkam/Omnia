@@ -140,3 +140,45 @@ test('running empties the bar, and stamina and Climb are set in the panel', asyn
   await expect(page.getByTestId('play-hints')).not.toContainText('Grab');
   await page.keyboard.press('Escape');
 });
+
+/** A pool between two banks. */
+const POOL: Scene = {
+  requirements: [{ name: 'Swimming Fins', color: '#5ad1ff', kind: 'ability' }],
+  rooms: [{ name: 'Pool', color: '#5ad1ff', parts: [[10, 10, 16, 6]], terrain: { blocks: [[[0, 22, 64, 2]], [[0, 10, 16, 12]], [[40, 10, 24, 12]]], surfaces: [['water', 16, 11, 24, 11]], figures: [[12, 10]] } }],
+};
+
+test('walks into water, swims, loses air under it, breathes at the surface and leaps out', async ({ page }) => {
+  await openRoomLevel(page, POOL, 'Pool');
+  const before = await page.evaluate(() => JSON.stringify((window as any).__omnia.editor.doc));
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('play-bar')).toContainText('Swim');
+  await page.keyboard.down('ArrowRight');
+  await until(page, "c.pose === 'swim'");
+  await page.keyboard.down('ArrowDown');
+  await until(page, 'c.under && c.y > 18 && c.stamina < 0.95');
+  await page.keyboard.up('ArrowDown');
+  await page.keyboard.down('w');
+  await until(page, '!c.under && c.stamina === 1 && c.x > 39');
+  await page.keyboard.up('w');
+  await page.keyboard.press('Space', { delay: 400 });
+  await until(page, 'c.grounded && c.x > 41 && c.y < 10.1');
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => JSON.stringify((window as any).__omnia.editor.doc))).toBe(before);
+});
+
+test('without Swim the character sinks and walks the bottom, and its settings are in the panel', async ({ page }) => {
+  await openRoomLevel(page, POOL, 'Pool', { characterInPlay: true });
+  await page.keyboard.press('Enter');
+  await page.getByTestId('ability-swim-link').selectOption({ label: 'Swimming Fins' });
+  await page.getByTestId('character-buoyancy').fill('-3');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('character-airDrain').fill('5');
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => { const { moves } = (window as any).__omnia.view.play.session; return [moves.canSwim, moves.buoyancy, moves.stamina.air]; })).toEqual([true, -3, 5]);
+  await page.getByLabel('Swimming Fins').last().uncheck();
+  await expect(page.getByTestId('play-bar')).not.toContainText('Swim');
+  await page.getByTestId('canvas').focus();
+  await page.evaluate(() => (window as any).__omnia.view.play.session.place({ x: 28, y: 14 }));
+  await until(page, 'c.grounded && c.under && c.y > 21.9');
+});

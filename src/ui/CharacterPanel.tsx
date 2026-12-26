@@ -104,8 +104,8 @@ export function CharacterPanel(props: { editor: Editor; view: CanvasView | null;
         <Row label="Infinite stamina" hint="Never tires, for testing.">
           <Toggle checked={character.infiniteStamina} testId="character-infiniteStamina" onChange={(v) => editor.dispatch(setInfiniteStamina(editor.doc, character.id, v))} />
         </Row>
-        {!character.infiniteStamina && (['stamina', 'runDrain', 'climbDrain', 'refill'] as const).map(tune)}
-        <p class="hint">Running and climbing use it up. It comes back on the ground while you do neither.</p>
+        {!character.infiniteStamina && (['stamina', 'runDrain', 'climbDrain', 'airDrain', 'refill'] as const).map(tune)}
+        <p class="hint">Running and climbing use it up, and under water it is air. It comes back on the ground, or with the head out of water.</p>
       </Section>
       <Section title="Player has">
         {player.length === 0 && <p class="hint">Your world has no abilities yet. Add one from a link above, a door or an item.</p>}

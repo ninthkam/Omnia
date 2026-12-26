@@ -62,12 +62,14 @@ function drawHealth(ctx: CanvasRenderingContext2D, corner: Vec, health: NonNulla
   });
 }
 
-/** In the colour of climbable ground. While the character is tired it is faint, with a line where it will have rested enough. */
+/** In the colour of climbable ground, or of water while it is air. While the character is tired it is faint, with a line where it will have rested enough; with no air left the last moment runs out in red. */
 function drawStamina(ctx: CanvasRenderingContext2D, corner: Vec, row: number, stamina: NonNullable<PlayFrame['stamina']>, theme: Theme): void {
-  const { color } = theme.level.surfaces.climbable;
+  const { climbable, water, kill } = theme.level.surfaces;
+  const { now, tired, under, drowning } = stamina;
   drawBar(ctx, corner, row, theme, (fill) => {
-    fill(0, stamina.now, color, stamina.tired ? 0.45 : 1);
-    if (stamina.tired) fill(RESTED - 0.006, RESTED + 0.006, theme.level.figure);
+    if (drowning > 0) fill(0, 1 - drowning, kill.color);
+    else fill(0, now, under ? water.color : climbable.color, tired && !under ? 0.45 : 1);
+    if (tired && !under) fill(RESTED - 0.006, RESTED + 0.006, theme.level.figure);
   });
 }
 
@@ -112,11 +114,12 @@ const STEP = 1.5;
 
 type Limb = readonly [number, number];
 
-/** Where hands and feet are while it slides, glides, dashes or climbs. It looks to the right here. */
+/** Where hands and feet are while it slides, glides, dashes, climbs or swims. It looks to the right here. */
 const POSES: Record<NonNullable<Character['pose']>, { legs: readonly [Limb, Limb]; arms: readonly [Limb, Limb] }> = {
   slide: { legs: [[0.17, 0.2], [0.13, 0.03]], arms: [[0.14, 0.88], [0.15, 0.6]] },
   glide: { legs: [[0.05, 0.04], [-0.12, 0.08]], arms: [[0.36, 0.88], [-0.36, 0.88]] },
   dash: { legs: [[-0.1, 0.1], [-0.3, 0.2]], arms: [[-0.12, 0.5], [-0.24, 0.56]] },
+  swim: { legs: [[0.09, 0.03], [-0.09, 0.03]], arms: [[0.24, 0.62], [-0.2, 0.55]] },
   climb: { legs: [[0.16, 0.18], [0.16, 0.18]], arms: [[0.17, 0.82], [0.17, 0.82]] },
 };
 
@@ -127,13 +130,21 @@ export function drawRunner(ctx: CanvasRenderingContext2D, feet: Vec, h: number, 
   const airborne = !c.grounded;
   // Leans the way it is going.
   const lean = c.pose === 'dash' ? 0.32 * c.facing : c.pose === 'slide' || c.pose === 'climb' ? 0.05 * c.facing : Math.max(-0.1, Math.min(0.1, c.vx * 0.007));
-  const p = (x: number, y: number): [number, number] => [feet.x + (x * c.facing + lean * y) * h, feet.y - y * h];
+  // A swimmer turns to lie along the way it goes, less so with its head out.
+  const speed = Math.hypot(c.vx, c.vy);
+  const turn = c.pose === 'swim' && speed > 1e-6 ? Math.atan2(c.vx * c.facing, -c.vy) * Math.min(1, speed / 6) * (c.under ? 0.9 : 0.5) : 0;
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const p = (px: number, py: number): [number, number] => {
+    const [x, y] = [px * cos + (py - 0.45) * sin, (py - 0.45) * cos - px * sin + 0.45];
+    return [feet.x + (x * c.facing + lean * y) * h, feet.y - y * h];
+  };
   const still = airborne ? 0 : 1 - moving;
   const pose = c.pose && POSES[c.pose];
   // Hand over hand, with the feet the other way round.
-  const reach = c.pose === 'climb' ? Math.sin((c.stride / STEP) * Math.PI * 1.5 + 0.9) * 0.15 : 0;
+  const reach = c.pose === 'climb' ? Math.sin((c.stride / STEP) * Math.PI * 1.5 + 0.9) * 0.15 : c.pose === 'swim' ? Math.sin((c.stride / STEP) * Math.PI * 2) * 0.13 : 0;
   const shift = ([[x1, y1], [x2, y2]]: readonly [Limb, Limb], by: number): readonly Limb[] => [[x1, y1 + by], [x2, y2 - by]];
-  const legs: readonly Limb[] = pose ? shift(pose.legs, -reach) : airborne ? [[0.2, 0.14], [-0.16, 0.05]] : [[0.15 * still + swing, 0.02 + Math.max(0, -swing) * 0.3], [-0.15 * still - swing, 0.02 + Math.max(0, swing) * 0.3]];
+  const kick = c.pose === 'swim' ? reach : 0;
+  const legs: readonly Limb[] = pose ? shift(pose.legs, -Math.abs(kick) - (c.pose === 'climb' ? reach : 0)).map(([x, y], i): Limb => [x + (i ? -kick : kick), Math.max(0.02, y)]) : airborne ? [[0.2, 0.14], [-0.16, 0.05]] : [[0.15 * still + swing, 0.02 + Math.max(0, -swing) * 0.3], [-0.15 * still - swing, 0.02 + Math.max(0, swing) * 0.3]];
   const arms: readonly Limb[] = pose ? shift(pose.arms, reach) : airborne ? [[0.2, 0.72], [-0.2, 0.7]] : [[0.18 * still - swing * 0.9, 0.46], [-0.18 * still + swing * 0.9, 0.46]];
   ctx.save();
   ctx.lineCap = 'round';

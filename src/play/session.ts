@@ -1,6 +1,6 @@
 import type { Rect, Vec } from '../model/types';
 import { bodyOf, type Body } from './body';
-import { characterAt, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from './character';
+import { characterAt, LAST_BREATH, NO_CONTROLS, stepCharacter, TICK, type Character, type Controls } from './character';
 import { aim, type CameraZone } from './playCamera';
 import type { PlayWorld } from './playWorld';
 import type { Moves } from './profile';
@@ -46,7 +46,7 @@ export interface PlayFrame {
   /** The character's health while falls can hurt, and what it was before the last hit, for a moment afterwards. */
   health: { now: number; before: number; age: number } | null;
   /** The stamina bar, unless nothing uses it. */
-  stamina: { now: number; tired: boolean } | null;
+  stamina: { now: number; tired: boolean; under: boolean; drowning: number } | null;
 }
 
 const DEATH_SHOWN = 0.45;
@@ -89,7 +89,7 @@ export class PlaySession {
       this.character.health = 1;
       this.hurt = null;
     }
-    if (!moves.stamina) [this.character.stamina, this.character.tired] = [1, false];
+    if (!moves.stamina) [this.character.stamina, this.character.tired, this.character.drowning] = [1, false, 0];
     this.moves = moves;
   }
 
@@ -99,8 +99,8 @@ export class PlaySession {
   }
 
   /** What the bar over the level mentions only when there is a use for it. */
-  get uses(): { dash: boolean; climb: boolean } {
-    return { dash: this.moves.canDash, climb: this.moves.canClimb && this.setup.world.climbs };
+  get uses(): { dash: boolean; climb: boolean; swim: boolean } {
+    return { dash: this.moves.canDash, climb: this.moves.canClimb && this.setup.world.climbs, swim: this.moves.canSwim && this.setup.world.wet };
   }
 
   /** The player's controls changed. */
@@ -197,7 +197,7 @@ export class PlaySession {
       character: c,
       view: { x: mix(this.cameraWas.x, this.camera.x) - width / 2, y: mix(this.cameraWas.y, this.camera.y) - height / 2, width, height },
       death: this.death && age < DEATH_SHOWN ? { x: this.death.x, y: this.death.y, age } : null,
-      stamina: this.moves.stamina && (this.moves.canRun || (this.moves.canClimb && this.setup.world.climbs)) ? { now: c.stamina, tired: c.tired } : null,
+      stamina: this.moves.stamina && (this.moves.canRun || this.uses.climb || this.setup.world.wet) ? { now: c.stamina, tired: c.tired, under: c.under, drowning: c.drowning / LAST_BREATH } : null,
       health: this.moves.fall ? { now: c.health, before: hurtAge < HURT_SHOWN ? this.hurt!.before : c.health, age: hurtAge } : null,
     };
   }

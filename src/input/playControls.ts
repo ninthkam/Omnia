@@ -49,12 +49,13 @@ export const PLAY_BUTTONS: readonly PadButton[] = [
 export const PLAY_STICK = { x: 0, y: 1, dead: 0.2, full: 0.9, upright: 0.6 };
 
 /** What the bar over the level says, keyboard first. Some only while the character can do it (and has something to climb). */
-export const PLAY_HINTS: readonly { label: string; keys: string; pad: string; needs?: 'dash' | 'climb' }[] = [
+export const PLAY_HINTS: readonly { label: string; keys: string; pad: string; needs?: 'dash' | 'climb' | 'swim' }[] = [
   { label: 'Move', keys: '← →', pad: 'Stick' },
   { label: 'Jump', keys: 'Space', pad: 'A' },
   { label: 'Run', keys: 'Shift', pad: 'RT' },
   { label: 'Dash', keys: 'X', pad: 'X', needs: 'dash' },
   { label: 'Grab', keys: 'C', pad: 'LT', needs: 'climb' },
+  { label: 'Swim', keys: '↑ ↓', pad: 'Stick', needs: 'swim' },
   { label: 'Drop', keys: '↓', pad: '↓' },
   { label: 'Respawn', keys: 'R', pad: 'View' },
 ];
@@ -68,9 +69,11 @@ export interface PadState {
   held: ReadonlySet<PlayAction>;
   /** The stick, from -1 to 1. */
   move: number;
+  /** How far it is tilted up (1) or down (-1). */
+  tilt: number;
 }
 
-export const PAD_AT_REST: PadState = { held: new Set(), move: 0 };
+export const PAD_AT_REST: PadState = { held: new Set(), move: 0, tilt: 0 };
 
 type PadLike = Pick<Gamepad, 'axes' | 'buttons'>;
 
@@ -80,8 +83,8 @@ export function readPad(pad: PadLike, buttons = PLAY_BUTTONS, stick = PLAY_STICK
   const x = pad.axes[stick.x] ?? 0;
   const y = pad.axes[stick.y] ?? 0;
   if (Math.abs(y) > stick.upright) held.add(y > 0 ? 'down' : 'up');
-  const far = Math.min(1, Math.max(0, (Math.abs(x) - stick.dead) / (stick.full - stick.dead)));
-  return { held, move: far * Math.sign(x) };
+  const far = (v: number) => Math.min(1, Math.max(0, (Math.abs(v) - stick.dead) / (stick.full - stick.dead))) * Math.sign(v);
+  return { held, move: far(x), tilt: -far(y) || 0 };
 }
 
 /** Keyboard and gamepad together, as what the character is told. `keys` are in the order they were pressed: of left and right, the later one wins. */
@@ -89,5 +92,5 @@ export function combine(keys: readonly PlayAction[], pad: PadState): Controls {
   const on = (a: PlayAction) => keys.includes(a) || pad.held.has(a);
   const side = keys.findLast((a) => a === 'left' || a === 'right');
   const padSide = pad.held.has('left') !== pad.held.has('right') ? (pad.held.has('left') ? -1 : 1) : pad.move;
-  return { ...NO_CONTROLS, move: side ? (side === 'left' ? -1 : 1) : padSide, run: on('run'), jump: on('jump'), down: on('down'), dash: on('dash'), grab: on('grab'), up: on('up'), upJumps: keys.includes('up') };
+  return { ...NO_CONTROLS, move: side ? (side === 'left' ? -1 : 1) : padSide, run: on('run'), jump: on('jump'), down: on('down'), dash: on('dash'), grab: on('grab'), up: on('up'), upJumps: keys.includes('up'), tilt: keys.includes('up') || keys.includes('down') ? 0 : pad.tilt };
 }

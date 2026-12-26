@@ -501,7 +501,7 @@ export interface Requirement {
 }
 
 /** Something the test character can do. Each later step of v3 adds its own. */
-export type AbilityId = 'run' | 'jump' | 'wallSlide' | 'wallJump' | 'doubleJump' | 'dash' | 'glide' | 'climb';
+export type AbilityId = 'run' | 'jump' | 'wallSlide' | 'wallJump' | 'doubleJump' | 'dash' | 'glide' | 'climb' | 'swim';
 
 export interface AbilitySetting {
   on: boolean;
@@ -525,10 +525,15 @@ export interface CharacterProfile {
   doubleJumpHeight: number;
   dashLength: number;
   climbSpeed: number;
+  swimSpeed: number;
+  /** How fast it floats up when it lets go in water; below 0 it sinks. */
+  buoyancy: number;
   /** The size of the stamina bar, and what running, climbing and rest do to it each second. */
   stamina: number;
   runDrain: number;
   climbDrain: number;
+  /** What being under water takes from the bar, which is also its air. */
+  airDrain: number;
   refill: number;
   /** Never tires, for testing. */
   infiniteStamina: boolean;

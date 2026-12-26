@@ -149,7 +149,7 @@ export class PlayMode {
     const was = now.session.uses;
     now.session.setMoves(moves);
     const { uses } = now.session;
-    if (uses.dash !== was.dash || uses.climb !== was.climb) this.tell();
+    if (uses.dash !== was.dash || uses.climb !== was.climb || uses.swim !== was.swim) this.tell();
   }
 
   /** Undoes a change to the character made since play started, and never an edit from before it. */
@@ -241,8 +241,8 @@ export class PlayMode {
     const held = new Set([...read.held].filter((a) => !this.stale.has(a)));
     const pressed = [...held].filter((a) => !this.lastPadActions.has(a));
     this.lastPadActions = read.held;
-    const same = read.move === this.pad.move && held.size === this.pad.held.size && [...held].every((a) => this.pad.held.has(a));
-    if (pressed.length > 0 || read.move !== 0) this.setUsingPad(true);
+    const same = read.move === this.pad.move && read.tilt === this.pad.tilt && held.size === this.pad.held.size && [...held].every((a) => this.pad.held.has(a));
+    if (pressed.length > 0 || read.move !== 0 || read.tilt !== 0) this.setUsingPad(true);
     if (pressed.includes('stop')) return this.stop();
     if (pressed.length > 0 && this.paused) {
       // The button that carries on does nothing else.
@@ -250,7 +250,7 @@ export class PlayMode {
       return this.resume();
     }
     if (pressed.includes('respawn')) this.now!.session.respawn();
-    this.pad = { held, move: read.move };
+    this.pad = { held, move: read.move, tilt: read.tilt };
     if (!same) this.send(at);
   }
 

@@ -132,6 +132,14 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
       return { climbSpeed, stamina, runDrain, climbDrain, refill, infiniteStamina, ...c, abilities: { climb: abilities.climb, ...(isRaw(c.abilities) ? c.abilities : {}) } };
     }),
   }),
+  /** 18 -> 19 (v3 step 4a): characters gain swimming, and air under water. */
+  18: (data) => ({
+    ...data,
+    characters: mapArray(data.characters, (c) => {
+      const { swimSpeed, buoyancy, airDrain, abilities } = createCharacter(FIRST_CHARACTER);
+      return { swimSpeed, buoyancy, airDrain, ...c, abilities: { swim: abilities.swim, ...(isRaw(c.abilities) ? c.abilities : {}) } };
+    }),
+  }),
 };
 
 /**

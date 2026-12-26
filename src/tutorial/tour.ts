@@ -476,6 +476,7 @@ export const SHORTCUT_GROUPS: { title: string; rows: ShortcutRow[] }[] = [
       { label: 'Dash', keys: 'X  J' },
       { label: 'Glide', keys: 'Jump in the air, and hold' },
       { label: 'Climb climbable ground', keys: 'Hold C or L, then ↑ ↓' },
+      { label: 'Swim (jump leaps out at the surface)', keys: '←  →  ↑  ↓' },
       { label: 'Drop through a thin platform', keys: '↓  S' },
       { label: 'Respawn', keys: 'R' },
       { label: 'Character settings', keys: 'K' },

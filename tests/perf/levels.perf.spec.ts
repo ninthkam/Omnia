@@ -778,3 +778,35 @@ test('playing a level with 4,000 pieces with every move on is smooth', async ({ 
   report('4,000 pieces, every move', r);
   check(r);
 });
+
+test('swimming in a level with 4,000 pieces, half of them water, is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  // One lake behind everything, so that it swims all the time.
+  const ticks = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const id = editor.levelRoomId;
+    const sheet = editor.doc.sheets[0];
+    const lake = { id: 'lake', type: 'block', surface: 'water', rects: [{ x: -10000, y: -10000, width: 20000, height: 20000 }] };
+    const rooms = sheet.rooms.map((r: any) => (r.id === id ? { ...r, level: { ...r.level, elements: [...r.level.elements.map((e: any, i: number) => (e.type !== 'platform' && i % 2 ? { ...e, surface: 'water' } : e)), lake] } } : r));
+    const character = { ...editor.doc.characters[0], infiniteStamina: true };
+    editor.replaceDocument({ ...editor.doc, characters: [character], play: { ...editor.doc.play, characterId: character.id }, sheets: [{ ...sheet, rooms }] });
+    editor.openLevel(id);
+    view.play.start();
+    return view.play.session.setup.world.wet;
+  });
+  expect(ticks).toBe(true);
+  await startFrames(page);
+  let swam = 0;
+  for (let i = 0; i < 6; i++) {
+    const keys = [i % 2 ? 'ArrowLeft' : 'ArrowRight', i % 3 ? 'ArrowUp' : 'ArrowDown'];
+    for (const key of keys) await page.keyboard.down(key);
+    await page.waitForTimeout(500);
+    if (await page.evaluate(() => (window as any).__omnia.view.play.session.character.pose === 'swim')) swam++;
+    for (const key of keys) await page.keyboard.up(key);
+  }
+  const r = await stopFrames(page);
+  report('4,000 pieces, swimming', r);
+  expect(swam).toBeGreaterThan(3);
+  check(r);
+});

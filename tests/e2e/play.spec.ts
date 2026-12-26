@@ -117,7 +117,8 @@ test('a click puts the character there and respawning goes back to it; the selec
   const spawn = await view(page, (v) => v.play.session.spawn);
   expect(spawn.x).toBeCloseTo(want.x, 1);
   expect(Math.abs(spawn.y - 13)).toBeLessThan(0.1);
-  await until(page, 'c.grounded');
+  // It is over the water, where it swims.
+  await until(page, "c.pose === 'swim'");
   await page.keyboard.down('ArrowLeft');
   await until(page, 's.deaths === 1 || c.x < 33.9');
   await page.keyboard.up('ArrowLeft');

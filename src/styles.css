@@ -2258,6 +2258,16 @@ body.dragging-preset * {
   margin-left: auto;
   font-size: 12px;
 }
+.play-hints > * {
+  flex: none;
+}
+/* The last one gives way when there are many. */
+.play-hints > .muted {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .play-paused {
   position: absolute;
   inset: 0;

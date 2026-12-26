@@ -1,0 +1,125 @@
+import { canStand, deepest, TOES, type Body } from './body';
+import type { Character, Controls } from './character';
+import type { PlayWorld } from './playWorld';
+import type { Moves } from './profile';
+
+/**
+ * Swimming: in any direction under water, floating when nothing is held, and
+ * resting at the surface with the head out. Measured in tiles and seconds.
+ */
+
+/** It swims once this share of its height is under water, and until less than the other is. Between them, a shallow pool never flickers. */
+const DEEP = 0.55;
+const SHALLOW = 0.45;
+/** Where its mouth is, and how much of it is under while it floats at the surface. */
+const HEAD = 0.85;
+const FLOAT = 0.72;
+/** How quickly it settles there, and how near counts as being there. */
+const SETTLE = 8;
+const NEAR = 0.35;
+/** How quickly it reaches the speed it swims at, and loses any more than that. */
+const STROKE = 9;
+const DRAG = 3.5;
+/** Longest move at once, as a share of the body's radius. */
+const STRIDE = 0.35;
+const SKIN = 0.004;
+
+export const inDeep = (c: Character, world: PlayWorld, body: Body): boolean => world.wet && world.isWater({ x: c.x, y: c.y - body.height * (c.wet ? SHALLOW : DEEP) });
+
+export const headUnder = (c: Character, world: PlayWorld, body: Body): boolean => world.wet && world.isWater({ x: c.x, y: c.y - body.height * HEAD });
+
+/** The height of the surface over a point in water, up to `reach` above it. Null if it is further, or under a ceiling. */
+function surfaceAbove(world: PlayWorld, x: number, y: number, reach: number): number | null {
+  let wet = y;
+  let dry = NaN;
+  for (let up = 0.2; up < reach + 0.2; up += 0.2) {
+    const at = y - Math.min(up, reach);
+    if (!world.isWater({ x, y: at })) {
+      dry = at;
+      break;
+    }
+    wet = at;
+  }
+  if (Number.isNaN(dry)) return null;
+  for (let i = 0; i < 10; i++) {
+    const at: number = (wet + dry) / 2;
+    if (world.isWater({ x, y: at })) wet = at;
+    else dry = at;
+  }
+  for (const e of world.solid.near(x, dry - 0.02, x, y)) {
+    if (e.ax === e.bx) continue;
+    const at = e.ay + ((e.by - e.ay) * (x - e.ax)) / (e.bx - e.ax);
+    if (at >= dry - 0.02 && at < y) return null;
+  }
+  return dry;
+}
+
+/** Where the feet are when it floats at the surface above it, if that is near. */
+function floatAt(c: Character, world: PlayWorld, body: Body): number | null {
+  const top = surfaceAbove(world, c.x, c.y - body.height * SHALLOW, body.height * 0.55 + 1);
+  return top === null ? null : top + body.height * FLOAT;
+}
+
+/** Whether it is near enough to the surface to leap out. */
+export function atSurface(c: Character, world: PlayWorld, body: Body): boolean {
+  const at = floatAt(c, world, body);
+  return at !== null && c.y - at < NEAR;
+}
+
+/** One tick of swimming. `strokes` is whether jump is held, which swims up. */
+export function swim(c: Character, input: Controls, strokes: boolean, world: PlayWorld, body: Body, p: Moves, dt: number): void {
+  let mx = Math.max(-1, Math.min(1, input.move));
+  let my = strokes ? -1 : input.tilt !== 0 ? -input.tilt : input.up ? -1 : input.down ? 1 : 0;
+  if (strokes && input.down) my = 0;
+  const long = Math.hypot(mx, my);
+  if (long > 1) [mx, my] = [mx / long, my / long];
+  const vx = mx * p.swimSpeed;
+  let vy = my !== 0 ? my * p.swimSpeed : -p.buoyancy;
+  // At the surface it comes to rest, instead of bobbing out of the water.
+  const rest = floatAt(c, world, body);
+  if (rest !== null) {
+    // On a shore it is not pulled back down, so it can swim until it stands.
+    const floor = c.y < rest ? deepest(world, body, c.x, c.y + 0.03, 1e-4) : null;
+    vy = Math.max(vy, floor && canStand(floor.ny) ? 0 : (rest - c.y) * SETTLE);
+  }
+
+  const fast = Math.hypot(c.vx, c.vy) > Math.max(p.swimSpeed, Math.abs(p.buoyancy)) + 0.5;
+  const keep = Math.exp(-(fast ? DRAG : STROKE) * dt);
+  c.vx = vx + (c.vx - vx) * keep;
+  c.vy = vy + (c.vy - vy) * keep;
+
+  const speed = Math.hypot(c.vx, c.vy);
+  const n = Math.max(1, Math.ceil((speed * dt) / (body.radius * STRIDE)));
+  for (let i = 0; i < n; i++) move(c, input, world, body, dt / n);
+  // It treads water when it is still.
+  c.stride += (speed + 1.2) * dt * 0.6;
+}
+
+function move(c: Character, input: Controls, world: PlayWorld, body: Body, dt: number): void {
+  const [x0, y0] = [c.x, c.y];
+  c.x += c.vx * dt;
+  c.y += c.vy * dt;
+  // Thin platforms hold it from above here too.
+  if (c.y > y0 && !input.down && input.tilt >= 0) {
+    for (const l of world.ledges) {
+      if (y0 > l.y + 1e-6 || c.y < l.y || c.x <= l.x0 - body.radius * TOES || c.x >= l.x1 + body.radius * TOES) continue;
+      c.y = l.y;
+      c.vy = 0;
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const hit = deepest(world, body, c.x, c.y, 1e-4);
+    if (!hit) break;
+    c.x += hit.nx * hit.depth;
+    c.y += hit.ny * hit.depth;
+    const into = c.vx * hit.nx + c.vy * hit.ny;
+    if (into < 0) {
+      c.vx -= into * hit.nx;
+      c.vy -= into * hit.ny;
+    }
+  }
+  if (deepest(world, body, c.x, c.y, SKIN) !== null) {
+    [c.x, c.y] = [x0, y0];
+    c.vx = c.vy = 0;
+  }
+}

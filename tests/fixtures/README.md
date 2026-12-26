@@ -67,3 +67,5 @@ old build before changing the layout, and a migration in
   double jump, dash and glide on both profiles, some switched on or off and one linked to an ability.
 - `v18-climbing.omnia.json`: schema version 18 (v3 step 3b): the v17 moves sample with climbing and stamina on both
   profiles (one linked to an ability the player lacks), and climbable ground on tiles and freehand in a level.
+- `v19-swimming.omnia.json`: schema version 19 (v3 step 4a): the v18 climbing sample with swimming and air on both
+  profiles (the one in use sinks, and has Swim linked to an ability the player lacks).

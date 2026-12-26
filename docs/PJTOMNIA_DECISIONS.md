@@ -501,6 +501,19 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | Stamina: 100 points; running takes 10 a second, climbing 14, holding still 7; 33 a second come back on the ground. When it is empty the character walks and cannot hold on until a fifth is back, which is marked on the bar | Claude Code, v3 step 3b |
 | 2026-12-26 | Stamina neither falls nor comes back in the air, so whether a jump is possible does not depend on what was done before it, except for being tired at the start | Claude Code, v3 step 3b |
 | 2026-12-26 | The bar of ground types wraps on to a second line in a narrow window, as seven types no longer fit beside the panel there | Claude Code, v3 step 3b |
+| 2026-12-26 | A character who cannot swim sinks, walks along the bottom with low, slow jumps, and drowns when the air runs out, so deep water is a barrier until Swim is found | User (answered Claude Code question, v3 step 4) |
+| 2026-12-26 | At the surface, with its head out, the character breathes and the bar refills, though the design only says it refills out of water. How far a tunnel is from the next surface then sets how hard it is | User (answered Claude Code question, v3 step 4) |
+| 2026-12-26 | Buoyancy arrives in step 4 and Weight in step 5, with bumpers and crumbling floors, where it does something of its own | User (answered Claude Code question, v3 step 4) |
+| 2026-12-26 | Each piece of water with a current has its own strength in tiles a second, so some can be too strong to swim against. Water drawn before gets a gentle one. Adds to the design, where currents have only a direction | User (answered Claude Code question, v3 step 4) |
+| 2026-12-26 | Save format 19: characters gain swim speed, buoyancy, air drain and the Swim ability, on in every world, older ones too. Water drawn before now affects the character | Claude Code, v3 step 4a |
+| 2026-12-26 | It swims once 55% of its height is under water and stops at 45%, so an edge never flickers. Anything shallower is only wet ground: it does not break a fall or slow a run | Claude Code, v3 step 4a |
+| 2026-12-26 | At the surface it floats with its head out and never bobs. Jump leaps out only from there; held deeper down it swims up, as do Up and W. On a sloping shore it swims until it can stand | Claude Code, v3 step 4a |
+| 2026-12-26 | Down and Up on a stick swim as fast as the stick is tilted. The play bar mentions swimming only in a level with water | Claude Code, v3 step 4a |
+| 2026-12-26 | Water gives back the second jump and the dash, and breaks a fall. Wall jump, wall slide, dash and glide wait for the air; climbing works under water | Claude Code, v3 step 4a |
+| 2026-12-26 | Without Swim it sinks at 4 tiles a second, moves at half speed and jumps half as high, and cannot jump again until it stands | Claude Code, v3 step 4a |
+| 2026-12-26 | The bar shows air in the colour of water, and drains at one rate under water whatever the character does. Once it is empty a red bar counts down the last second, then it drowns and respawns as from a kill floor | Claude Code, v3 step 4a |
+| 2026-12-26 | The bar also shows in any level with water. Infinite stamina means endless air too | Claude Code, v3 step 4a |
+| 2026-12-26 | Swimming numbers to start with: 7 tiles a second, buoyancy 1.5, air drain 10 a second, which is 10 seconds of a full bar | Claude Code, v3 step 4a |
 
 ## Open questions
 
