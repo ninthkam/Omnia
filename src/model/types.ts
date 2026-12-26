@@ -501,7 +501,7 @@ export interface Requirement {
 }
 
 /** Something the test character can do. Each later step of v3 adds its own. */
-export type AbilityId = 'run' | 'jump';
+export type AbilityId = 'run' | 'jump' | 'wallSlide' | 'wallJump' | 'doubleJump' | 'dash' | 'glide';
 
 export interface AbilitySetting {
   on: boolean;
@@ -519,6 +519,11 @@ export interface CharacterProfile {
   jumpDistance: number;
   acceleration: number;
   friction: number;
+  /** How fast it slides down a wall, and falls while gliding. */
+  slideSpeed: number;
+  glideSpeed: number;
+  doubleJumpHeight: number;
+  dashLength: number;
   /** Whether a long fall takes away health. */
   fallDamage: boolean;
   safeFall: number;

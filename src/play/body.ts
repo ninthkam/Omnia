@@ -152,6 +152,25 @@ export function wedged(world: PlayWorld, body: Body, x: number, y: number): bool
   return left + right < -0.02;
 }
 
+/** Walls are within this many degrees of upright, and count when this near (tiles). */
+const WALL = Math.sin((15.1 * Math.PI) / 180);
+const WALL_REACH = 0.05;
+
+/** Whether there is a wall right beside the body, on its left and on its right. */
+export function walls(world: PlayWorld, body: Body, x: number, y: number): { left: boolean; right: boolean } {
+  const r = body.radius + WALL_REACH;
+  const out = { left: false, right: false };
+  for (const e of world.solid.near(x - r, y - body.height, x + r, y)) {
+    if (Math.abs(e.ny) > WALL) continue;
+    const c = touch(e, x, y - body.height + body.radius, y - body.radius, r);
+    // At the ends of the body, only what is level with it counts.
+    if (!c || Math.abs(c.ny) > WALL) continue;
+    if (c.nx > 0) out.left = true;
+    else out.right = true;
+  }
+  return out;
+}
+
 /** A near miss is not a hit: the body is this much smaller for kill floors (a share of its radius). */
 const MERCY = 0.2;
 

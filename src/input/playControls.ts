@@ -6,7 +6,7 @@ import { NO_CONTROLS, type Controls } from '../play/character';
  * layout), so A and D stay under the same fingers.
  */
 
-export type PlayAction = 'left' | 'right' | 'jump' | 'run' | 'down' | 'respawn' | 'stop';
+export type PlayAction = 'left' | 'right' | 'jump' | 'run' | 'down' | 'dash' | 'respawn' | 'stop';
 
 export interface PlayKey {
   action: PlayAction;
@@ -19,6 +19,7 @@ export const PLAY_KEYS: readonly PlayKey[] = [
   { action: 'jump', keys: ['Space', 'ArrowUp', 'KeyW'] },
   { action: 'run', keys: ['ShiftLeft', 'ShiftRight'] },
   { action: 'down', keys: ['ArrowDown', 'KeyS'] },
+  { action: 'dash', keys: ['KeyX', 'KeyJ'] }, // one for each hand
   { action: 'respawn', keys: ['KeyR'] },
   { action: 'stop', keys: ['Escape'] },
 ];
@@ -35,6 +36,7 @@ export const PLAY_BUTTONS: readonly PadButton[] = [
   { action: 'down', buttons: [13] },
   { action: 'jump', buttons: [0] }, // A, or Cross
   { action: 'run', buttons: [7] }, // right trigger
+  { action: 'dash', buttons: [2] }, // X, or Square
   { action: 'respawn', buttons: [8] }, // View, or Share
   { action: 'stop', buttons: [9] }, // Menu, or Options
 ];
@@ -42,11 +44,12 @@ export const PLAY_BUTTONS: readonly PadButton[] = [
 /** The left stick: its two axes, how far it moves before it counts, how far is all the way, and how far down is down. */
 export const PLAY_STICK = { x: 0, y: 1, dead: 0.2, full: 0.9, down: 0.6 };
 
-/** What the bar over the level says, keyboard first. */
-export const PLAY_HINTS: readonly { label: string; keys: string; pad: string }[] = [
+/** What the bar over the level says, keyboard first. Some only while the character can do it. */
+export const PLAY_HINTS: readonly { label: string; keys: string; pad: string; needs?: 'canDash' }[] = [
   { label: 'Move', keys: '← →', pad: 'Stick' },
   { label: 'Jump', keys: 'Space', pad: 'A' },
   { label: 'Run', keys: 'Shift', pad: 'RT' },
+  { label: 'Dash', keys: 'X', pad: 'X', needs: 'canDash' },
   { label: 'Drop', keys: '↓', pad: '↓' },
   { label: 'Respawn', keys: 'R', pad: 'View' },
 ];
@@ -80,5 +83,5 @@ export function combine(keys: readonly PlayAction[], pad: PadState): Controls {
   const on = (a: PlayAction) => keys.includes(a) || pad.held.has(a);
   const side = keys.findLast((a) => a === 'left' || a === 'right');
   const padSide = pad.held.has('left') !== pad.held.has('right') ? (pad.held.has('left') ? -1 : 1) : pad.move;
-  return { ...NO_CONTROLS, move: side ? (side === 'left' ? -1 : 1) : padSide, run: on('run'), jump: on('jump'), down: on('down') };
+  return { ...NO_CONTROLS, move: side ? (side === 'left' ? -1 : 1) : padSide, run: on('run'), jump: on('jump'), down: on('down'), dash: on('dash') };
 }

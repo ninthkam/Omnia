@@ -9,7 +9,7 @@ import type { AbilityId, AbilitySetting, CharacterProfile, Project, Requirement 
 /** The id of the profile every world starts with. Ids only have to differ within a world. */
 export const FIRST_CHARACTER = 'character-1';
 
-export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'safeFall' | 'deadlyFall';
+export type CharacterNumber = 'walkSpeed' | 'runSpeed' | 'jumpHeight' | 'jumpDistance' | 'acceleration' | 'friction' | 'slideSpeed' | 'doubleJumpHeight' | 'dashLength' | 'glideSpeed' | 'safeFall' | 'deadlyFall';
 
 export interface NumberSpec {
   label: string;
@@ -30,16 +30,35 @@ export const CHARACTER_NUMBERS: Readonly<Record<CharacterNumber, NumberSpec>> = 
   jumpDistance: { label: 'Jump distance', unit: 'tiles', start: 10, min: 2, max: 40, step: 0.5, hint: 'A full jump at a run, over flat ground.' },
   acceleration: { label: 'Acceleration', unit: 'tiles/s²', start: 60, min: 5, max: 300, step: 5, hint: 'How quickly it gets up to speed on the ground.' },
   friction: { label: 'Friction', unit: 'tiles/s²', start: 55, min: 0, max: 300, step: 5, hint: 'How quickly it stops on the ground when you let go. Low is slippery.' },
+  slideSpeed: { label: 'Slide speed', unit: 'tiles/s', start: 4, min: 0.5, max: 15, step: 0.5, hint: 'How fast it comes down a wall it holds on to.' },
+  doubleJumpHeight: { label: 'Extra height', unit: 'tiles', start: 3, min: 0.5, max: 16, step: 0.25, hint: 'How high the second jump goes from where it is pressed.' },
+  dashLength: { label: 'Dash length', unit: 'tiles', start: 5, min: 1, max: 20, step: 0.5, hint: 'How far one dash goes. It does not fall on the way.' },
+  glideSpeed: { label: 'Fall speed', unit: 'tiles/s', start: 3, min: 0.5, max: 15, step: 0.5, hint: 'How fast it comes down while gliding.' },
   safeFall: { label: 'Safe fall', unit: 'tiles', start: 8, min: 0, max: 60, step: 1, hint: 'Falls up to this high do no harm.' },
   deadlyFall: { label: 'Deadly fall', unit: 'tiles', start: 20, min: 1, max: 100, step: 1, hint: 'A fall this high takes all of its health. In between, the harm grows evenly.' },
 };
 
 export const NUMBER_KEYS = Object.keys(CHARACTER_NUMBERS) as CharacterNumber[];
 
+export interface AbilitySpec {
+  id: AbilityId;
+  label: string;
+  hint: string;
+  /** Whether a new character has it switched on. */
+  start: boolean;
+  /** Its numbers, which the panel shows under it while it is on. */
+  numbers: readonly CharacterNumber[];
+}
+
 /** The abilities the panel lists, in order. */
-export const ABILITIES: readonly { id: AbilityId; label: string; hint: string }[] = [
-  { id: 'run', label: 'Run', hint: 'Off: it only walks.' },
-  { id: 'jump', label: 'Jump', hint: 'Off: it cannot jump at all.' },
+export const ABILITIES: readonly AbilitySpec[] = [
+  { id: 'run', label: 'Run', hint: 'Off: it only walks.', start: true, numbers: [] },
+  { id: 'jump', label: 'Jump', hint: 'Off: it cannot jump at all, from walls or in the air either.', start: true, numbers: [] },
+  { id: 'wallSlide', label: 'Wall slide', hint: 'Hold towards a wall while falling to come down it slowly.', start: true, numbers: ['slideSpeed'] },
+  { id: 'wallJump', label: 'Wall jump', hint: 'Jump on a wall to kick up and away from it, as high as a jump. One wall alone cannot be climbed this way.', start: true, numbers: [] },
+  { id: 'doubleJump', label: 'Double jump', hint: 'Jump once more in the air. It comes back on landing, or on reaching a facing wall.', start: false, numbers: ['doubleJumpHeight'] },
+  { id: 'dash', label: 'Dash', hint: 'A burst sideways. One in the air, until it lands or touches a wall.', start: false, numbers: ['dashLength'] },
+  { id: 'glide', label: 'Glide', hint: 'Press jump in the air and keep holding to float down.', start: false, numbers: ['glideSpeed'] },
 ];
 
 export const startingNumbers = (): Record<CharacterNumber, number> => Object.fromEntries(NUMBER_KEYS.map((k) => [k, CHARACTER_NUMBERS[k].start])) as Record<CharacterNumber, number>;
@@ -50,7 +69,7 @@ export function createCharacter(id: string, name = 'Default'): CharacterProfile 
     name,
     ...startingNumbers(),
     fallDamage: false,
-    abilities: Object.fromEntries(ABILITIES.map((a) => [a.id, { on: true, requirementId: null }])) as Record<AbilityId, AbilitySetting>,
+    abilities: Object.fromEntries(ABILITIES.map((a) => [a.id, { on: a.start, requirementId: null }])) as Record<AbilityId, AbilitySetting>,
   };
 }
 

@@ -16,8 +16,18 @@ export interface Moves {
   /** Getting up to speed, and slowing down with no direction held, on the ground (tiles a second, each second). */
   acceleration: number;
   friction: number;
+  slideSpeed: number;
+  glideSpeed: number;
+  doubleJumpHeight: number;
+  dashLength: number;
   canRun: boolean;
   canJump: boolean;
+  canWallSlide: boolean;
+  /** Jumping off walls and in the air also need `canJump`. */
+  canWallJump: boolean;
+  canDoubleJump: boolean;
+  canDash: boolean;
+  canGlide: boolean;
   /** Falls up to `safe` tiles do no harm and `deadly` ones take all health; null when falls never hurt. */
   fall: { safe: number; deadly: number } | null;
 }
@@ -25,7 +35,8 @@ export interface Moves {
 /** What the world's character in use can do now. */
 export function movesOf(doc: Project): Moves {
   const c = currentCharacter(doc);
-  const { walkSpeed, runSpeed, jumpHeight, jumpDistance, acceleration, friction } = c;
+  const { walkSpeed, runSpeed, jumpHeight, jumpDistance, acceleration, friction, slideSpeed, glideSpeed, doubleJumpHeight, dashLength } = c;
+  const canJump = canUse(doc, c, 'jump');
   return {
     walkSpeed,
     runSpeed,
@@ -33,8 +44,17 @@ export function movesOf(doc: Project): Moves {
     jumpDistance,
     acceleration,
     friction,
+    slideSpeed,
+    glideSpeed,
+    doubleJumpHeight,
+    dashLength,
     canRun: canUse(doc, c, 'run'),
-    canJump: canUse(doc, c, 'jump'),
+    canJump,
+    canWallSlide: canUse(doc, c, 'wallSlide'),
+    canWallJump: canJump && canUse(doc, c, 'wallJump'),
+    canDoubleJump: canJump && canUse(doc, c, 'doubleJump'),
+    canDash: canUse(doc, c, 'dash'),
+    canGlide: canUse(doc, c, 'glide'),
     fall: c.fallDamage ? { safe: c.safeFall, deadly: c.deadlyFall } : null,
   };
 }

@@ -12,6 +12,8 @@ export async function openRoomLevel(page: Page, scene: Scene, name: string, pref
   await page.getByTestId('canvas').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('level-bar')).toBeVisible();
+  // The level is fitted again once the panels around it have closed.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   return errors;
 }
 

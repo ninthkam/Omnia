@@ -1,9 +1,9 @@
-import { canStand, deepest, footing, touchesDeadly, TOES, wedged, type Body, type Contact } from './body';
+import { canStand, deepest, footing, touchesDeadly, TOES, walls, wedged, type Body, type Contact } from './body';
 import type { PlayWorld } from './playWorld';
 import { harmOf, jumpNumbers, type Moves } from './profile';
 
 /**
- * The test character: how it stands, runs, jumps, falls and slides. One call
+ * The test character: how it stands, runs, jumps, falls, slides, dashes and glides. One call
  * of `stepCharacter` is one tick of a fixed length, and depends on nothing
  * but its arguments, so the same controls always give the same run.
  * Measured in tiles and seconds; y grows downwards.
@@ -17,11 +17,12 @@ export interface Controls {
   move: number;
   run: boolean;
   jump: boolean;
-  /** Lets go of thin platforms. */
+  /** Lets go of thin platforms, and of walls. */
   down: boolean;
+  dash: boolean;
 }
 
-export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false };
+export const NO_CONTROLS: Controls = { move: 0, run: false, jump: false, down: false, dash: false };
 
 export interface Character {
   /** Where the feet are. */
@@ -48,10 +49,39 @@ export interface Character {
   peak: number;
   /** From 1 (all of it) to 0. */
   health: number;
+  /** What it is doing in place of falling or running, for drawing it. */
+  pose: 'slide' | 'glide' | 'dash' | null;
+
+  /** The wall it touches, or just left (-1 is on its left), and the time left in which it can still jump off it. */
+  wallSide: Side;
+  wallTime: number;
+  /** The last wall touched since it landed. */
+  lastWall: Side;
+  /** The wall it last jumped off since it landed or reached a facing one, and how high up. It can only do so again from there or below. */
+  kickSide: Side;
+  kickY: number;
+  /** Time left after jumping off a wall in which it cannot steer back. */
+  lock: number;
+  /** Whether the second jump, and the dash in the air, are used up. */
+  doubled: boolean;
+  dashed: boolean;
+  /** Whether jump was pressed in the air and is still held, which is what glides. */
+  floating: boolean;
+  /** Ticks left of a dash, which way it goes, the speed it had before, and the time until the next one. */
+  dash: number;
+  dashDir: 1 | -1;
+  dashFrom: number;
+  dashWait: number;
+  dashHeld: boolean;
 }
 
+type Side = -1 | 0 | 1;
+
 export function characterAt(x: number, y: number, facing: 1 | -1 = 1): Character {
-  return { x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, stride: 0, peak: y, health: 1 };
+  return {
+    x, y, vx: 0, vy: 0, grounded: false, nx: 0, ny: -1, facing, coyote: 0, buffer: 0, rising: false, jumpHeld: false, stride: 0, peak: y, health: 1,
+    pose: null, wallSide: 0, wallTime: 0, lastWall: 0, kickSide: 0, kickY: 0, lock: 0, doubled: false, dashed: false, floating: false, dash: 0, dashDir: 1, dashFrom: 0, dashWait: 0, dashHeld: false,
+  };
 }
 
 /** A jump counts for this long after walking off an edge, and when pressed this long before landing. */
@@ -81,6 +111,18 @@ const SLACK = 1e-4;
 /** Longest move at once, as a share of the body's radius, so nothing thin is passed through. */
 const STRIDE = 0.35;
 
+/** A jump off a wall still counts this long after leaving it. It goes away from the wall at this share of the run speed. */
+const WALL_COYOTE = 0.09;
+const KICK = 0.85;
+/** After jumping off a wall it cannot steer for this long, or for this share of a short jump. */
+const KICK_LOCK = 0.15;
+const KICK_SHARE = 0.2;
+/** How quickly sliding and gliding slow a fall down. */
+const GRIP = 110;
+/** About how fast a dash goes, and the rest between two of them. */
+const DASH_SPEED = 34;
+const DASH_WAIT = 0.15;
+
 const toward = (v: number, to: number, by: number) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 
 /** What happened during a tick. */
@@ -89,33 +131,81 @@ export type Outcome = 'alive' | 'dead';
 /** Moves the character on by one tick. Changes `c`. */
 export function stepCharacter(c: Character, input: Controls, world: PlayWorld, body: Body, profile: Moves): Outcome {
   const { gravity, jumpSpeed } = jumpNumbers(profile);
+  const secondSpeed = Math.sqrt(2 * gravity * profile.doubleJumpHeight);
+  const dashTicks = Math.max(1, Math.round(profile.dashLength / (DASH_SPEED * TICK)));
+  const dashSpeed = profile.dashLength / (dashTicks * TICK);
   const move = Math.max(-1, Math.min(1, input.move));
   const target = move * (input.run && profile.canRun ? profile.runSpeed : profile.walkSpeed);
-  if (move !== 0) c.facing = move > 0 ? 1 : -1;
 
-  c.buffer = input.jump && !c.jumpHeld ? BUFFER : Math.max(0, c.buffer - TICK);
+  const jumpPressed = input.jump && !c.jumpHeld;
+  const dashPressed = input.dash && !c.dashHeld;
+  c.buffer = jumpPressed ? BUFFER : Math.max(0, c.buffer - TICK);
   c.jumpHeld = input.jump;
+  c.dashHeld = input.dash;
   c.coyote = c.grounded ? COYOTE : Math.max(0, c.coyote - TICK);
+  c.dashWait = Math.max(0, c.dashWait - TICK);
+  if (!input.jump) c.floating = false;
 
-  if (c.grounded) c.peak = c.y;
-  if (c.grounded) walk(c, target, profile);
+  const beside = feelWalls(c, world, body, move);
+  if (move !== 0 && c.lock <= 0 && c.dash === 0) c.facing = move > 0 ? 1 : -1;
+
+  if (dashPressed && profile.canDash && c.dash === 0 && c.dashWait <= 0 && !(c.dashed && !c.grounded)) {
+    // From a wall it goes away from it.
+    if (!c.grounded && (c.facing === 1 ? beside.right : beside.left)) c.facing = c.facing === 1 ? -1 : 1;
+    c.dashDir = c.facing;
+    c.dashFrom = Math.max(0, along(c) * c.dashDir);
+    c.dash = dashTicks;
+    c.dashed = !c.grounded;
+    c.rising = c.floating = false;
+    c.lock = 0;
+  }
+
+  if (c.dash > 0) setSpeed(c, c.dashDir * dashSpeed);
+  else if (c.grounded) walk(c, target, profile);
+  else if (c.lock > 0) c.lock = Math.max(0, c.lock - TICK);
   else {
     const over = target !== 0 && Math.sign(target) === Math.sign(c.vx) && Math.abs(c.vx) > Math.abs(target);
     if (!over) c.vx = toward(c.vx, target, (target === 0 ? AIR_DRAG : AIR_ACCELERATION) * TICK);
   }
 
   if (c.buffer > 0 && c.coyote > 0 && profile.canJump) {
+    if (c.dash > 0) endDash(c, target);
     // On top of the speed it has, so running up a slope jumps higher; running down one does not make it lower.
-    c.vy = Math.min(0, c.vy) - jumpSpeed;
-    c.grounded = false;
-    c.rising = true;
-    c.coyote = 0;
-    c.buffer = 0;
+    leave(c, Math.min(0, c.vy) - jumpSpeed);
+  } else if (c.buffer > 0 && !c.grounded && c.wallTime > 0 && profile.canWallJump && (c.kickSide !== c.wallSide || c.y >= c.kickY - KICK_SLACK)) {
+    if (c.dash > 0) endDash(c, target);
+    c.kickY = c.kickSide === c.wallSide ? Math.max(c.kickY, c.y) : c.y;
+    c.kickSide = c.wallSide;
+    c.facing = c.wallSide === 1 ? -1 : 1;
+    c.vx = c.facing * (profile.canRun ? Math.max(profile.walkSpeed, profile.runSpeed * KICK) : profile.walkSpeed);
+    c.lock = Math.min(KICK_LOCK, (profile.jumpDistance / profile.runSpeed) * KICK_SHARE);
+    c.wallTime = 0;
+    leave(c, -jumpSpeed);
+  } else if (jumpPressed && !c.grounded) {
+    if (profile.canDoubleJump && !c.doubled) {
+      if (c.dash > 0) endDash(c, target);
+      leave(c, Math.min(c.vy, -secondSpeed));
+      c.doubled = true;
+    }
+    c.floating = true;
   }
   if (c.vy >= 0 || c.grounded) c.rising = false;
-  const pull = gravity * (c.vy < 0 && c.rising && !input.jump ? CUT : 1);
 
-  const top = Math.max(MAX_SPEED, Math.hypot(profile.runSpeed, jumpSpeed) * 1.25);
+  // Down a wall, or on the air, it falls no faster than so much.
+  const falling = !c.grounded && c.dash === 0 && c.vy >= 0;
+  const sliding = falling && profile.canWallSlide && !input.down && ((move > HOLD && beside.right) || (move < -HOLD && beside.left));
+  const gliding = falling && !sliding && profile.canGlide && c.floating;
+  c.pose = c.dash > 0 ? 'dash' : sliding ? 'slide' : gliding ? 'glide' : null;
+  let pull = c.dash > 0 ? 0 : gravity * (c.vy < 0 && c.rising && !input.jump ? CUT : 1);
+  if (sliding || gliding) {
+    const limit = sliding ? profile.slideSpeed : profile.glideSpeed;
+    if (c.vy > limit) [c.vy, pull] = [Math.max(limit, c.vy - GRIP * TICK), 0];
+    else pull = Math.min(pull, (limit - c.vy) / TICK);
+    // Once it has slowed down, the fall so far no longer counts.
+    if (c.vy <= limit) c.peak = c.y;
+  }
+
+  const top = Math.max(MAX_SPEED, Math.hypot(profile.runSpeed, jumpSpeed, profile.canDoubleJump ? secondSpeed : 0) * 1.25, c.dash > 0 ? dashSpeed : 0);
   const speed = Math.hypot(c.vx, c.vy) + pull * TICK;
   const n = Math.max(1, Math.ceil((speed * TICK) / (body.radius * STRIDE)));
   for (let i = 0; i < n; i++) {
@@ -123,7 +213,74 @@ export function stepCharacter(c: Character, input: Controls, world: PlayWorld, b
     else moveInAir(c, input, world, body, profile, pull, top, TICK / n);
     if (c.health <= 1e-9 || touchesDeadly(world, body, c.x, c.y)) return 'dead';
   }
+
+  if (c.dash > 0) {
+    const blocked = along(c) * c.dashDir < dashSpeed * DASH_STOP;
+    if (--c.dash === 0 || blocked) endDash(c, blocked ? null : target);
+  }
   return 'alive';
+}
+
+/** How far the stick must lean towards a wall to hold on to it. */
+const HOLD = 0.3;
+/** Coming back to the same height on a wall need not be exact. */
+const KICK_SLACK = 0.02;
+/** A dash ends when something takes away all but this share of its speed. */
+const DASH_STOP = 0.3;
+
+/** Speed to the right: along the ground, or across the air. */
+const along = (c: Character) => (c.grounded ? c.vx * -c.ny + c.vy * c.nx : c.vx);
+
+/** Sets the speed to the right, along the ground or straight across the air. */
+function setSpeed(c: Character, v: number): void {
+  [c.vx, c.vy] = c.grounded ? [v * -c.ny, v * c.nx] : [v, 0];
+}
+
+/** Ends a dash at the speed it started with, or the one asked for; with null, at a stop. */
+function endDash(c: Character, target: number | null): void {
+  setSpeed(c, target === null ? 0 : c.dashDir * Math.max(c.dashFrom, target * c.dashDir));
+  c.dash = 0;
+  c.dashWait = DASH_WAIT;
+}
+
+/** Starts a jump of any kind. */
+function leave(c: Character, vy: number): void {
+  c.vy = vy;
+  c.grounded = false;
+  c.rising = true;
+  c.floating = false;
+  c.coyote = 0;
+  c.buffer = 0;
+}
+
+const OPEN = { left: false, right: false };
+
+/** Notices the walls beside it, and what landing or reaching one gives back. */
+function feelWalls(c: Character, world: PlayWorld, body: Body, move: number): { left: boolean; right: boolean } {
+  if (c.grounded) {
+    c.peak = c.y;
+    c.lastWall = c.kickSide = 0;
+    c.wallTime = c.lock = 0;
+    c.doubled = c.dashed = c.floating = false;
+    return OPEN;
+  }
+  const beside = walls(world, body, c.x, c.y);
+  if (!beside.left && !beside.right) {
+    c.wallTime = Math.max(0, c.wallTime - TICK);
+    return beside;
+  }
+  const both = beside.left && beside.right;
+  const side: Side = both ? (move !== 0 ? (move > 0 ? 1 : -1) : c.facing) : beside.right ? 1 : -1;
+  // A facing wall gives back the second jump, and leaves it free to jump off either.
+  if (both || c.lastWall === -side) {
+    c.doubled = false;
+    c.kickSide = 0;
+    c.lock = 0;
+  }
+  c.lastWall = c.wallSide = side;
+  c.wallTime = WALL_COYOTE;
+  if (c.dash === 0) c.dashed = false;
+  return beside;
 }
 
 /** Speeds up or slows down along the ground. */

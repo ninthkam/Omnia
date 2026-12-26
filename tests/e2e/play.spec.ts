@@ -232,3 +232,17 @@ test('two keys for the same thing: letting one go does not let go of the other, 
   await until(page, 'c.vx === 0');
   await page.keyboard.up('Meta');
 });
+
+test('the level fills the window while playing, whichever panels are open', async ({ page }) => {
+  await openRoomLevel(page, SCENE, 'Hall');
+  const { width } = page.viewportSize()!;
+  for (const leftPanel of [true, false]) for (const rightPanel of [true, false]) for (const characterInPlay of [true, false]) {
+    await page.evaluate((p) => (window as any).__omnia.prefs.set(p), { leftPanel, rightPanel, characterInPlay });
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('play-bar')).toBeVisible();
+    const box = (await page.getByTestId('canvas').boundingBox())!;
+    expect(box, JSON.stringify({ leftPanel, rightPanel, characterInPlay })).toMatchObject({ x: 0, width: characterInPlay ? width - 292 : width });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('level-bar')).toBeVisible();
+  }
+});

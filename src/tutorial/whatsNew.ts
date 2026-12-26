@@ -1062,6 +1062,45 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3-step-3a',
+    title: "What's new: walls and air",
+    slides: [
+      {
+        title: 'Slide down walls and jump off them',
+        body: [
+          'Hold towards a wall while you fall to slide down it slowly. Press jump there to kick up and away.',
+          '- Two walls facing each other can be climbed by jumping between them.',
+          '- One wall alone cannot: you never gain height by coming back to it. A plain wall is a real barrier.',
+          '- Both moves are on to begin with. Switch them off in the character panel ({view.character}).',
+        ],
+        image: '/whats-new/v3-step-3a/walls.png',
+        imageAlt: 'The character sliding down the wall of a shaft',
+      },
+      {
+        title: 'Double jump and dash',
+        body: [
+          'Switch these on under Abilities. Each move that is on shows its own settings.',
+          '- Double jump: press jump again in the air. It comes back when you land or reach a facing wall.',
+          '- Dash: press [X] or [J] for a burst sideways, without falling. You get one in the air until you land or touch a wall.',
+          '- You set the length of a dash in tiles, so you can plan gaps around it.',
+        ],
+        image: '/whats-new/v3-step-3a/dash.png',
+        imageAlt: 'The character dashing across a gap, with the Abilities list beside it',
+      },
+      {
+        title: 'Glide',
+        body: [
+          'With Glide on, press jump in the air and keep holding to float down.',
+          '- Holding an ordinary jump does not glide, so your jumps stay as far as you set them.',
+          '- With double jump on as well, the same press does both: up first, then a glide.',
+          '- Gliding, or sliding down a wall, makes a long fall safe.',
+        ],
+        image: '/whats-new/v3-step-3a/glide.png',
+        imageAlt: 'The character gliding down past a thin platform',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

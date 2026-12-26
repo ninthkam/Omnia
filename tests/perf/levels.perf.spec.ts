@@ -745,3 +745,25 @@ test('playing a level with 4,000 pieces while a slider of the character is dragg
   report('4,000 pieces, tune while playing', r);
   check(r);
 });
+
+test('playing a level with 4,000 pieces with every move on is smooth', async ({ page }) => {
+  await openStress(page);
+  await fillLevel(page);
+  await page.evaluate(() => (window as any).__omnia.view.play.start());
+  await page.keyboard.press('k');
+  for (const id of ['doubleJump', 'dash', 'glide']) await page.getByTestId(`ability-${id}`).check();
+  await page.keyboard.press('k');
+  await startFrames(page);
+  // Bounces between the walls, dashing and gliding.
+  for (let i = 0; i < 6; i++) {
+    const way = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(way);
+    await page.keyboard.press('Space', { delay: 100 });
+    await page.keyboard.press('x', { delay: 50 });
+    await page.keyboard.press('Space', { delay: 300 });
+    await page.keyboard.up(way);
+  }
+  const r = await stopFrames(page);
+  report('4,000 pieces, every move', r);
+  check(r);
+});

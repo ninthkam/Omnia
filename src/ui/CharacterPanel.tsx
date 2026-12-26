@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { copyCharacter, deleteCharacter, pickCharacter, renameCharacter, resetCharacter, setAbility, setCharacterNumber, setFallDamage, setPlayerHas } from '../commands/characters';
 import type { Editor } from '../editor/editor';
 import { ABILITIES, canUse, CHARACTER_NUMBERS, currentCharacter, listedForPlayer, playerHas, type CharacterNumber } from '../model/characters';
@@ -82,16 +83,19 @@ export function CharacterPanel(props: { editor: Editor; view: CanvasView | null;
       </Section>
       <Section title="Movement">{(['walkSpeed', 'runSpeed', 'jumpHeight', 'jumpDistance', 'acceleration', 'friction'] as const).map(tune)}</Section>
       <Section title="Abilities">
-        {ABILITIES.map(({ id, label, hint }) => {
+        {ABILITIES.map(({ id, label, hint, numbers }) => {
           const { on, requirementId } = character.abilities[id];
           return (
-            <div class={`ability ${canUse(doc, character, id) ? '' : 'off'}`} key={id} title={hint}>
-              <label>
-                <Toggle checked={on} testId={`ability-${id}`} onChange={(v) => editor.dispatch(setAbility(editor.doc, character.id, id, { on: v }))} />
-                {label}
-              </label>
-              <RequirementField editor={editor} value={requirementId} mixed={false} prefer="ability" none="Not linked" testId={`ability-${id}-link`} assign={(d, req) => setAbility(d, character.id, id, { requirementId: req })} />
-            </div>
+            <Fragment key={id}>
+              <div class={`ability ${canUse(doc, character, id) ? '' : 'off'}`} title={hint}>
+                <label>
+                  <Toggle checked={on} testId={`ability-${id}`} onChange={(v) => editor.dispatch(setAbility(editor.doc, character.id, id, { on: v }))} />
+                  {label}
+                </label>
+                <RequirementField editor={editor} value={requirementId} mixed={false} prefer="ability" none="Not linked" testId={`ability-${id}-link`} assign={(d, req) => setAbility(d, character.id, id, { requirementId: req })} />
+              </div>
+              {on && numbers.length > 0 && <div class="ability-numbers">{numbers.map(tune)}</div>}
+            </Fragment>
           );
         })}
         <p class="hint">Link a move to an ability of your world, and the character only has it when the player does.</p>

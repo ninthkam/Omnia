@@ -91,17 +91,27 @@ function drawBarriers(ctx: CanvasRenderingContext2D, s: LevelScene, openings: re
 /** One step of the walk, in tiles for a character two tiles tall. */
 const STEP = 1.5;
 
+type Limb = readonly [number, number];
+
+/** Where hands and feet are while it slides, glides or dashes. It looks to the right here. */
+const POSES: Record<NonNullable<Character['pose']>, { legs: readonly Limb[]; arms: readonly Limb[] }> = {
+  slide: { legs: [[0.17, 0.2], [0.13, 0.03]], arms: [[0.14, 0.88], [0.15, 0.6]] },
+  glide: { legs: [[0.05, 0.04], [-0.12, 0.08]], arms: [[0.36, 0.88], [-0.36, 0.88]] },
+  dash: { legs: [[-0.1, 0.1], [-0.3, 0.2]], arms: [[-0.12, 0.5], [-0.24, 0.56]] },
+};
+
 /** The stick figure of the Player tool, with arms and legs that move. `h` is its height on screen. */
 export function drawRunner(ctx: CanvasRenderingContext2D, feet: Vec, h: number, c: Character, theme: Theme): void {
   const moving = c.grounded ? Math.min(1, Math.hypot(c.vx, c.vy) / 8) : 0;
   const swing = c.grounded ? Math.sin((c.stride / STEP) * Math.PI) * 0.24 * moving : 0;
   const airborne = !c.grounded;
   // Leans the way it is going.
-  const lean = Math.max(-0.1, Math.min(0.1, c.vx * 0.007));
+  const lean = c.pose === 'dash' ? 0.32 * c.facing : c.pose === 'slide' ? 0.05 * c.facing : Math.max(-0.1, Math.min(0.1, c.vx * 0.007));
   const p = (x: number, y: number): [number, number] => [feet.x + (x * c.facing + lean * y) * h, feet.y - y * h];
   const still = airborne ? 0 : 1 - moving;
-  const legs: [number, number][] = airborne ? [[0.2, 0.14], [-0.16, 0.05]] : [[0.15 * still + swing, 0.02 + Math.max(0, -swing) * 0.3], [-0.15 * still - swing, 0.02 + Math.max(0, swing) * 0.3]];
-  const arms: [number, number][] = airborne ? [[0.2, 0.72], [-0.2, 0.7]] : [[0.18 * still - swing * 0.9, 0.46], [-0.18 * still + swing * 0.9, 0.46]];
+  const pose = c.pose && POSES[c.pose];
+  const legs: readonly Limb[] = pose ? pose.legs : airborne ? [[0.2, 0.14], [-0.16, 0.05]] : [[0.15 * still + swing, 0.02 + Math.max(0, -swing) * 0.3], [-0.15 * still - swing, 0.02 + Math.max(0, swing) * 0.3]];
+  const arms: readonly Limb[] = pose ? pose.arms : airborne ? [[0.2, 0.72], [-0.2, 0.7]] : [[0.18 * still - swing * 0.9, 0.46], [-0.18 * still + swing * 0.9, 0.46]];
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -117,6 +127,17 @@ export function drawRunner(ctx: CanvasRenderingContext2D, feet: Vec, h: number, 
   const [hx, hy] = p(0.02, 0.85);
   ctx.moveTo(hx + h * 0.12, hy);
   ctx.arc(hx, hy, h * 0.12, 0, Math.PI * 2);
+  if (c.pose === 'glide') {
+    // Something to hang from.
+    ctx.moveTo(...p(-0.42, 0.86));
+    ctx.quadraticCurveTo(...p(0, 1.4), ...p(0.42, 0.86));
+  }
+  if (c.pose === 'dash') {
+    for (const [y, long] of [[0.75, 0.5], [0.5, 0.75], [0.25, 0.55]] as const) {
+      ctx.moveTo(...p(-0.35, y));
+      ctx.lineTo(...p(-0.35 - long, y));
+    }
+  }
   const w = Math.max(1.5, h * 0.06);
   ctx.strokeStyle = theme.icon.halo;
   ctx.lineWidth = w + 4;

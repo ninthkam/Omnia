@@ -2217,6 +2217,9 @@ body.dragging-preset * {
   align-items: center;
   gap: 8px;
 }
+.ability-numbers {
+  margin: 0 0 4px 24px;
+}
 .ability.off label {
   color: var(--muted);
 }

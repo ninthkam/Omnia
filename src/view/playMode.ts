@@ -79,7 +79,7 @@ export class PlayMode {
     return this.now?.room.name ?? '';
   }
 
-  /** Tells when play starts, stops or pauses, not at every frame. */
+  /** Tells when play starts, stops or pauses, or its controls change, not at every frame. */
   subscribe(l: () => void): () => void {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
@@ -145,7 +145,10 @@ export class PlayMode {
     if (editor.doc.sheets !== now.doc.sheets || editor.doc.settings !== now.doc.settings || editor.levelRoomId !== now.room.id) return this.stop();
     if (editor.displayDoc === now.tuned) return;
     now.tuned = editor.displayDoc;
-    now.session.setMoves(movesOf(now.tuned));
+    const moves = movesOf(now.tuned);
+    const hints = moves.canDash !== now.session.can.canDash;
+    now.session.setMoves(moves);
+    if (hints) this.tell();
   }
 
   /** Undoes a change to the character made since play started, and never an edit from before it. */

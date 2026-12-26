@@ -91,7 +91,7 @@ export function App(props: {
   }, []);
 
   return (
-    <div class={`app ${showLeft ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'} ${playing ? 'playing' : ''}`}>
+    <div class={`app ${showLeft || playing ? '' : 'no-left'} ${rightPanel ? '' : 'no-right'} ${playing ? 'playing' : ''}`}>
       {playing && <PlayBar view={view} prefs={props.prefs} />}
       {!playing && <Toolbar editor={props.editor} view={view} prefs={props.prefs} session={props.session} onHelp={setPopup} />}
       {showLeft && (

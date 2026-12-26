@@ -116,6 +116,14 @@ export const MIGRATIONS: Readonly<Record<number, (data: RawProject) => RawProjec
     characters: Array.isArray(data.characters) ? data.characters : [createCharacter(FIRST_CHARACTER)],
     play: isRaw(data.play) ? data.play : { characterId: FIRST_CHARACTER, lacks: [] },
   }),
+  /** 16 -> 17 (v3 step 3a): characters gain wall slide and jump, double jump, dash and glide. */
+  16: (data) => ({
+    ...data,
+    characters: mapArray(data.characters, (c) => {
+      const { slideSpeed, glideSpeed, doubleJumpHeight, dashLength, abilities } = createCharacter(FIRST_CHARACTER);
+      return { slideSpeed, glideSpeed, doubleJumpHeight, dashLength, ...c, abilities: { ...abilities, ...(isRaw(c.abilities) ? c.abilities : {}) } };
+    }),
+  }),
 };
 
 /**

@@ -15,6 +15,7 @@ import { harmOf, movesOf, type Moves } from '../../src/play/profile';
 import { PlaySession } from '../../src/play/session';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 import { rng } from './helpers/rng';
+import { upgraded } from './upgraded';
 import { BODY, box, MOVES, platform, Run, shape, world } from './helpers/play';
 
 const run = (editor: Editor, make: (doc: Project, id: string) => Command | null) => editor.dispatch(make(editor.doc, currentCharacter(editor.doc).id));
@@ -106,7 +107,7 @@ describe('profiles', () => {
     editor.dispatch(setPlayerHas(editor.doc, boots.id, false));
     expect(movesOf(editor.doc)).toMatchObject({ canRun: false, canJump: true });
     run(editor, (d, id) => setAbility(d, id, 'jump', { on: false }));
-    expect(movesOf(editor.doc)).toMatchObject({ canRun: false, canJump: false });
+    expect(movesOf(editor.doc)).toMatchObject({ canRun: false, canJump: false, canWallJump: false });
   });
 });
 
@@ -115,9 +116,13 @@ describe('the file', () => {
 
   it('keeps profiles, unknown fields and all', () => {
     const doc = parseProject(fixture);
-    expect(JSON.parse(serializeProject(doc))).toEqual(JSON.parse(fixture));
+    expect(JSON.parse(serializeProject(doc))).toEqual(upgraded(fixture));
+    // The newest kind of file changes nothing at all.
+    const newest = readFileSync(new URL('../fixtures/v17-moves.omnia.json', import.meta.url), 'utf8');
+    expect(JSON.parse(serializeProject(parseProject(newest)))).toEqual(JSON.parse(newest));
+    expect(movesOf(parseProject(newest))).toMatchObject({ canDash: false, canGlide: true, canWallSlide: false, canWallJump: true, dashLength: 7.5 });
     expect(currentCharacter(doc).name).toBe('Heavy');
-    expect(movesOf(doc)).toMatchObject({ canRun: false, canJump: true, fall: { safe: 6, deadly: 14 } });
+    expect(movesOf(doc)).toMatchObject({ canRun: false, canJump: true, canWallSlide: true, canWallJump: true, canDoubleJump: false, canDash: false, canGlide: false, fall: { safe: 6, deadly: 14 } });
     const editor = new Editor(doc);
     run(editor, (d, id) => setAbility(d, id, 'jump', { on: false }));
     expect(now(editor)).toMatchObject({ futureNumber: 3, abilities: { futureMove: { futureField: 'kept' } } });

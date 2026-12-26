@@ -174,7 +174,8 @@ describe('slopes', () => {
     for (const angle of [52, 60, 75, 85]) {
       const w = world(60, 60, [box(0, 30, 60, 30), ramp(angle, 2)]);
       const r = new Run(w, 21, 30 - 1.4 * Math.tan((angle * Math.PI) / 180) - 0.8);
-      r.hold({ move: 1 }, 4);
+      // Down the steepest it slides slowly, as down a wall.
+      r.hold({ move: 1 }, 8);
       expect(r.c.y, `${angle}`).toBeGreaterThan(29);
       expect(r.c.x, `${angle}`).toBeLessThan(20.6);
     }

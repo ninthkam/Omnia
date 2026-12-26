@@ -90,6 +90,11 @@ export class PlaySession {
     this.moves = moves;
   }
 
+  /** What the character can do now. */
+  get can(): Moves {
+    return this.moves;
+  }
+
   /** The player's controls changed. */
   control(at: number, controls: Controls): void {
     this.queue.push({ at, controls });
@@ -116,10 +121,10 @@ export class PlaySession {
   private takeControls(now: number): void {
     while (this.queue.length > 0 && this.queue[0]!.at <= now) {
       const next = this.queue.shift()!.controls;
-      const jumped = next.jump !== this.controls.jump;
+      const tapped = next.jump !== this.controls.jump || next.dash !== this.controls.dash;
       this.controls = next;
       // A tap shorter than a tick must still be seen: letting go waits for the next one.
-      if (jumped) return;
+      if (tapped) return;
     }
   }
 
@@ -145,9 +150,9 @@ export class PlaySession {
 
   /** Back to where this go started, at once. */
   respawn(): void {
-    const { facing, jumpHeld } = this.character;
-    // A button still held does not make it jump as it appears.
-    this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld };
+    const { facing, jumpHeld, dashHeld } = this.character;
+    // A button still held does not make it jump or dash as it appears.
+    this.character = { ...characterAt(this.spawn.x, this.spawn.y, facing), jumpHeld, dashHeld };
     this.was = { ...this.spawn };
     this.hurt = null;
     this.camera = this.target();

@@ -63,3 +63,5 @@ old build before changing the layout, and a migration in
 - `v16-characters.omnia.json`: schema version 16 (v3 step 2): the v15 level presets sample plus a second
   character profile in use (other numbers, fall damage, Run switched off and linked to an ability the
   player lacks), with unknown fields on it, on an ability from a later version and on the play settings.
+- `v17-moves.omnia.json`: schema version 17 (v3 step 3a): the v16 characters sample with wall slide, wall jump,
+  double jump, dash and glide on both profiles, some switched on or off and one linked to an ability.

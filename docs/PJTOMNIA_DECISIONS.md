@@ -473,6 +473,23 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | After a slider, switch or list the keys go back to the character. While typing in a box the character lets go of its controls, until Enter | Claude Code, v3 step 2 |
 | 2026-12-26 | Deleting a key or ability of the world removes its links to moves. A move can be linked to a key as well as an ability, and that key is then listed under Player has | Claude Code, v3 step 2 |
 | 2026-12-26 | Examples of abilities in the app, its pictures and its tests use generic names (Dash, Wall Climb, Jump Boots), never names from other games, so they are clear to everyone | User (v3 step 2 review) |
+| 2026-12-26 | Climbing: hold a Grab button beside ground marked as climbable, then Up and Down climb. Climbable is a new ground type, which the design does not have; Claude Code picks the step it arrives in | User (answered Claude Code question, v3 step 3) |
+| 2026-12-26 | Grab does nothing on ground that is not marked climbable, so plain walls always block and the designer decides where Climb is of use | User (answered Claude Code question, v3 step 3) |
+| 2026-12-26 | Wall jumps gain no height on a single wall; two walls facing each other can be climbed by jumping between them. A single wall needs Climb | User (answered Claude Code question, v3 step 3) |
+| 2026-12-26 | Only running and climbing use stamina. Wall slide, wall jump, double jump, dash and glide are free, and limited in other ways | User (answered Claude Code question, v3 step 3) |
+| 2026-12-26 | Dash goes sideways only, on the ground or in the air, without falling while it lasts, once in the air until the character lands or touches a wall. Its length is set in tiles | User (answered Claude Code question, v3 step 3) |
+| 2026-12-26 | Step 3 is split in two. 3a: wall slide, wall jump, double jump, dash and glide. 3b: stamina and climbing, with the climbable ground type, because climbing uses both | Claude Code, v3 step 3a |
+| 2026-12-26 | Save format 17: characters gain the new moves. In new and existing worlds Wall slide and Wall jump start on, and Double jump, Dash and Glide start off, as those three were proposals in the design | Claude Code, v3 step 3a |
+| 2026-12-26 | Dash is X or J (one for each hand) and the X button on a gamepad. The bar shows it only while the character can dash | Claude Code, v3 step 3a |
+| 2026-12-26 | Jumping off the same wall again works only from the height of the last jump off it or lower, until the character lands or touches a facing wall. This keeps a single wall from being climbed even with a dash or a double jump | Claude Code, v3 step 3a |
+| 2026-12-26 | The dash comes back on landing or at any wall; the double jump only on landing or at a facing wall. On the ground dashes can follow each other after a short rest (0.15 s) | Claude Code, v3 step 3a |
+| 2026-12-26 | A jump off a wall is as high as the set jump, leaves at 85% of the run speed, and cannot be steered back for 0.15 s. It still counts 0.09 s after leaving the wall | Claude Code, v3 step 3a |
+| 2026-12-26 | Walls are ground within 15 degrees of upright, so steep freehand walls work like tiles. Holding down lets go | Claude Code, v3 step 3a |
+| 2026-12-26 | A jump during a dash ends it at the speed from before, so a dash never makes a jump longer than it is set | Claude Code, v3 step 3a |
+| 2026-12-26 | Glide needs a fresh press of jump in the air. Holding an ordinary jump never glides, so jump distances stay exact. With double jump, the same press does both | Claude Code, v3 step 3a |
+| 2026-12-26 | Sliding and gliding restart the height a fall is measured from, once they have slowed it down; a dash does not | Claude Code, v3 step 3a |
+| 2026-12-26 | Switching off Jump also stops wall jumps and double jumps | Claude Code, v3 step 3a |
+| 2026-12-26 | Fix to step 2: with the left panel closed, playing without the character panel squeezed the level into a narrow strip. The level now fills the window whichever panels are open | Claude Code, v3 step 3a |
 
 ## Open questions
 
