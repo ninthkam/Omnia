@@ -620,6 +620,10 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | A test compares the sample level with the lists of all pieces, so a new kind of piece fails it until the course has one | Claude Code, v3 step 7b |
 | 2026-12-26 | The large level of the performance test is 35 copies of the course in one room, about 3,900 pieces, so every kind of piece is at work at once | Claude Code, v3 step 7b |
 | 2026-12-26 | The list of chapters in What's New and the tour scrolls to the open chapter, as it has become longer than the popup | Claude Code, v3 step 7b |
+| 2026-12-26 | Combat is left out of v3.1, which is only walking between levels. **Departs from the design**, which lists combat as an idea for v3.1. Enemies stay harmless markers until a later version | User (answered Claude Code question, v3.1 step 1) |
+| 2026-12-26 | Going through a door shows a short fade, about a third of a second, and the character comes in at the same speed. It works the same for walls, floors and ceilings and hides the change of camera zone | User (answered Claude Code question, v3.1 step 1) |
+| 2026-12-26 | Within one go a room remembers what was done in it: collected items, broken ground, opened locks and pulled levers. Crumbled ground comes back and obstacles start again when it is entered. Stop clears everything | User (answered Claude Code question, v3.1 step 1) |
+| 2026-12-26 | Dying returns to the door last come in by, or to a save point touched since. That room goes back to how it was at that moment, and what was done in other rooms is kept | User (answered Claude Code question, v3.1 step 1) |
 
 ## Open questions
 
