@@ -112,7 +112,7 @@ function StartScreenBody(props: {
     ...(hasWorld || props.fromMap ? [{ id: 'continue', label: 'Continue', about: '' } as Item] : []),
     { id: 'new', label: 'New world', about: 'Start a blank world. The one open now is kept in Recover.' },
     { id: 'load', label: 'Load world…', shortcut: shortcutLabel(DEFAULT_KEYMAP, 'file.open', IS_MAC), about: 'Open a world saved as a .omnia.json file.' },
-    { id: 'sample', label: 'Sample world', about: 'Explore Lantern Hollow: 27 rooms over two sheets, every kind of door, and keys and abilities to find. The world open now is kept in Recover.' },
+    { id: 'sample', label: 'Sample world', about: 'Explore Lantern Hollow: 27 rooms over two sheets, with every kind of door. The first sheet can be walked through: click Lantern Gate, press Return to open its level and again to play, and find the keys and abilities that open the way. The world open now is kept in Recover.' },
     { id: 'sampleLevel', label: 'Sample level', about: 'Play a finished level: a course from easy to hard that uses every kind of piece, with a character who can do everything. Press Return to play. The world open now is kept in Recover.' },
     { id: 'recover', label: 'Recover…', about: 'Bring back an earlier version: snapshots are taken every 5 minutes while you edit, and before a world is replaced.' },
     { id: 'tour', label: 'Tour of Omnia', about: 'Every feature, in a few minutes.', gap: true },

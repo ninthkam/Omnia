@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Editor } from '../../src/editor/editor';
 import { SheetIndex } from '../../src/editor/sheetIndex';
+import type { ItemElement } from '../../src/model/types';
 import { createSampleWorld, SAMPLE_WORLD_NAME } from '../../src/samples/sampleWorld';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 
@@ -41,6 +42,21 @@ describe('the sample world', () => {
     for (const sheet of doc.sheets) {
       for (const i of sheet.icons) expect(i.roomId, `${sheet.name} ${i.kind}`).not.toBeNull();
     }
+  });
+
+  it('has a level in every room of the Surface, where every icon has a place of its own, close to where it is on the map', () => {
+    const [surface, undercroft] = doc.sheets as [(typeof doc.sheets)[0], (typeof doc.sheets)[0]];
+    expect(surface.rooms.filter((r) => !r.level).map((r) => r.name)).toEqual([]);
+    expect(undercroft.rooms.every((r) => r.level === null)).toBe(true);
+    for (const icon of surface.icons) {
+      expect(icon.inLevel, icon.kind).toBeTruthy();
+      expect(Math.hypot(icon.inLevel!.x - icon.x, icon.inLevel!.y - icon.y), `${icon.kind} at ${icon.x}, ${icon.y}`).toBeLessThan(doc.settings.grid.cellSize);
+    }
+    // One of each to find: there is no second copy among the pieces of the levels.
+    const items = surface.rooms.flatMap((r) => r.level!.elements.filter((e) => e.type === 'item') as ItemElement[]);
+    expect(items.filter((i) => i.givesRequirementId)).toEqual([]);
+    const gives = surface.icons.map((i) => i.givesRequirementId).filter(Boolean);
+    expect(gives.map((id) => doc.requirements.find((r) => r.id === id)!.name).sort()).toEqual(['Dash', 'Red Key', 'Wall Climb']);
   });
 
   it('loads in the editor as one world, with nothing to undo', () => {

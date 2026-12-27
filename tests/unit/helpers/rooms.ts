@@ -2,6 +2,7 @@ import { createDoor } from '../../../src/commands/doors';
 import { SheetIndex } from '../../../src/editor/sheetIndex';
 import { syncDoors } from '../../../src/geometry/doors';
 import { openingsOf } from '../../../src/geometry/openings';
+import { levelContents } from '../../../src/model/levelContents';
 import { createProject } from '../../../src/model/project';
 import { createRoom } from '../../../src/model/rooms';
 import type { Door, LevelElement, Project, Room, Sheet, Side } from '../../../src/model/types';
@@ -58,7 +59,7 @@ export class Go {
     const index = new SheetIndex().sync(sheet);
     const find = (id: string): RoomOnMap | null => {
       const r = index.room(id);
-      return r ? { room: r, contents: r.level?.elements ?? [], openings: openingsOf(id, index.doorsOfRoom(id)) } : null;
+      return r ? { room: r, contents: levelContents(r, sheet, TILE), openings: openingsOf(id, index.doorsOfRoom(id)) } : null;
     };
     const start = find(room)!;
     const setup = setUpPlay(start.room, start.contents, doc, start.openings, new Set(), find)!;

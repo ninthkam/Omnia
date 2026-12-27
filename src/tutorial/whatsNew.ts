@@ -1613,6 +1613,34 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3.1-step-2b',
+    title: 'A sample world to walk through',
+    slides: [
+      {
+        title: 'Lantern Hollow has levels',
+        body: [
+          'Choose Sample world in the start menu. All 19 rooms of its first sheet now have a level, joined by their doors.',
+          '- Click Lantern Gate, press [Return] to open its level, and [Return] again to play. After Stop, the map shows the way you went.',
+          '- You start with neither the Red Key, Wall Climb nor Dash. Each lies somewhere on the way and opens a door you may have passed.',
+          '- It is an ordinary world, so change what you like. Choosing Sample world again opens a fresh one.',
+        ],
+        image: '/whats-new/v3.1-step-2b/map.png',
+        imageAlt: 'The map of Lantern Hollow with the ground of every level, and a white line that runs through all 19 rooms',
+      },
+      {
+        title: 'If you get stuck',
+        body: [
+          'The way starts at Lantern Gate and goes right, then down to Forge Heart. Wall Climb is there.',
+          '- Some floors are cracked. Climb up to the ledge beside one and drop onto it from there: the fall breaks the floor.',
+          '- The Red Key is under Moss Corridor, and Dash is in Sunken Vault.',
+          '- To test a room further on by itself, tick what the player has in the Character panel.',
+        ],
+        image: '/whats-new/v3.1-step-2b/ledge.png',
+        imageAlt: 'The character on a green climbable ledge in Moss Corridor, about to drop onto the cracked floor beside it',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;

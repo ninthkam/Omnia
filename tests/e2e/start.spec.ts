@@ -137,6 +137,46 @@ test('Sample world opens Lantern Hollow; the world before it is kept in Recover'
   expect(errors).toEqual([]);
 });
 
+test('Lantern Hollow can be walked through from Lantern Gate, and the map then shows the way through all 19 rooms', async ({ page }) => {
+  const errors = await openApp(page);
+  await mainMenu(page);
+  await page.getByTestId('start-sample').click();
+  await expect(page.getByTestId('start')).toHaveCount(0);
+  // Click the room, open its level, and play, as the card in the menu says.
+  const gate = await page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    const { x, y, width, height } = editor.activeSheet.rooms.find((r: any) => r.name === 'Lantern Gate').parts[0];
+    const { camera } = view;
+    const box = view.canvas.getBoundingClientRect();
+    return { x: box.left + (x + width * 0.3 - camera.x) * camera.zoom, y: box.top + (y + height * 0.3 - camera.y) * camera.zoom };
+  });
+  await page.mouse.click(gate.x, gate.y);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('level-bar')).toContainText('Lantern Gate');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => (window as any).__omnia.view.play.session?.character.grounded);
+  // The automatic player goes the whole way, quicker than in real time.
+  const failed = await page.evaluate(async () => {
+    const { editor, view } = (window as any).__omnia;
+    const from = (path: string) => import(/* @vite-ignore */ path);
+    const { CourseRunner, steer } = await from('/tests/support/sampleRun.ts');
+    const { worldRun } = await from('/tests/support/worldRun.ts');
+    const s = view.play.session;
+    const runner = steer(s, new CourseRunner(worldRun(editor.doc)));
+    for (let now = performance.now(), n = 0; n < 60_000 && !runner.done && !runner.failed; n++) s.advance((now += 8.4));
+    s.pause();
+    return runner.done ? null : runner.failed;
+  });
+  expect(failed).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('status')).toContainText('in 19 rooms');
+  await expect(page.getByTestId('level-bar')).toContainText('Bellows Stair');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('level-trails')).toBeVisible();
+  expect(await hook(page, (o: any) => o.editor.canUndo)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('Sample level opens the course, one press plays it, and the world before it is kept in Recover', async ({ page }) => {
   const errors = await openApp(page);
   await load(page, THEME_SCENE);

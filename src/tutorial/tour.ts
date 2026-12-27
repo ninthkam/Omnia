@@ -39,7 +39,7 @@ export const TOUR: readonly TourChapter[] = [
         title: 'The start menu',
         body: [
           'Each time Omnia opens, the start menu comes up. [Enter] continues the world you were working on.',
-          '- New world starts a blank one; Load world opens a .omnia.json file; Sample world opens Lantern Hollow to explore; Sample level opens a course to play that uses every kind of level piece. The world they replace is kept in Recover.',
+          '- New world starts a blank one; Load world opens a .omnia.json file; Sample world opens Lantern Hollow, whose first sheet has levels to walk through; Sample level opens a course to play that uses every kind of level piece. The world they replace is kept in Recover.',
           '- Settings holds this computer\'s preferences: scrolling, the minimap, levels, tethers and the splash.',
           '- World menu → Main menu brings the start menu back.',
         ],

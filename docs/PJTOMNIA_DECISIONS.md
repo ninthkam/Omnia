@@ -656,6 +656,16 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-27 | The side panel has a Run trails section on the map too, also beside a selected room, because leaving a level selects its room | Claude Code, v3.1 step 2a |
 | 2026-12-27 | In the neighbour view the trails next door are a little fainter than those of the open level | Claude Code, v3.1 step 2a |
 | 2026-12-27 | The test on a very large world plays the first 400 of 2,000 rooms quicker than in real time and then watches frames, as the whole way would take a quarter of an hour | Claude Code, v3.1 step 2a |
+| 2026-12-27 | Every map icon in Lantern Hollow has a place of its own in the level of its room, and there is no second copy in the levels. **Corrects the approved plan for step 2**, which wanted keys and abilities twice because it said play leaves map icons out. It does not: an icon is one thing with a place on the map and one in the level, so each key would have been there two times | Claude Code, v3.1 step 2b |
+| 2026-12-27 | In Lantern Hollow Wall Climb brings wall jumps as well as climbing, because a wall jump off the ledges would break the cracked floors without it | Claude Code, v3.1 step 2b |
+| 2026-12-27 | The character of Lantern Hollow breaks ground after a fall of 5 tiles instead of 6. The corridors are 8 high, and rolling off the rounded edge of a ledge takes a little off a drop of 6. A jump from the ground falls 4 at most, so the floors still hold without Wall Climb | Claude Code, v3.1 step 2b |
+| 2026-12-27 | The other 18 rooms of Lantern Hollow have no start figure, so playing one by itself starts at its door. Only Lantern Gate has one | Claude Code, v3.1 step 2b |
+| 2026-12-27 | Several icons on the map of Lantern Hollow moved to be near where they are in the levels, and Moss Corridor has one enemy instead of two | Claude Code, v3.1 step 2b |
+| 2026-12-27 | The two hazard icons of Lantern Hollow lie on spikes, as they are deadly in play | Claude Code, v3.1 step 2b |
+| 2026-12-27 | Climbing walls in Lantern Hollow are never beside a door, because reaching for one there walks the character out of the room | Claude Code, v3.1 step 2b |
+| 2026-12-27 | An automatic player goes through all 19 rooms in the tests, in about 160 seconds of play, and others try to break the cracked floors and wander about without Wall Climb. If a level changes, its route in tests/support/worldRun.ts has to change along with it | Claude Code, v3.1 step 2b |
+| 2026-12-27 | Both samples share one set of tools to make level pieces, in src/samples/builder.ts | Claude Code, v3.1 step 2b |
+| 2026-12-27 | The save format stays 24, as the sample world uses only what was there | Claude Code, v3.1 step 2b |
 
 ## Open questions
 

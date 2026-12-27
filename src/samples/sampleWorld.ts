@@ -2,16 +2,22 @@ import { createDoor } from '../commands/doors';
 import { createIcon, createNote } from '../commands/items';
 import { syncAttachments } from '../geometry/attachments';
 import { syncDoors } from '../geometry/doors';
+import { currentCharacter } from '../model/characters';
 import { newId } from '../model/ids';
+import { levelOrigin, tileSize } from '../model/levels';
 import { createProject, createSheet } from '../model/project';
 import { roomContainsPoint } from '../model/rooms';
-import type { DoorType, IconKind, Project, Region, Requirement, Room, Sheet, Side } from '../model/types';
+import type { DoorType, Icon, IconKind, Project, Region, Requirement, Room, Sheet, Side } from '../model/types';
+import { builder } from './builder';
+import { withLevels, worldLevels } from './worldLevels';
 
 /**
  * The sample world: a small, hand-made world to explore from the start menu
  * (not random generation). Two sheets, 27 rooms in four regions, every kind
  * of door, keys and abilities with the icons that give them, and a few
- * notes. Names are original. Sizes are in grid cells.
+ * notes. The rooms of the first sheet have levels to walk through, which are
+ * in `worldLevels.ts`. An icon on the map is also in the level of its room, at a
+ * place of its own. Names are original. Sizes are in grid cells.
  */
 
 type R = [number, number, number, number];
@@ -36,6 +42,8 @@ interface DoorSpec {
 interface IconSpec {
   kind: IconKind;
   at: [number, number];
+  /** Where it is in the level of its room, and how large, in tiles from the room's top-left corner. */
+  place?: [x: number, y: number, size?: number];
   size?: number;
   label?: string;
   gives?: string;
@@ -111,6 +119,7 @@ const SURFACE: SheetSpec = {
     { room: 'Flooded Nave', side: 's', at: 1 },
     { room: 'Flooded Nave', side: 's', at: 7 },
     { room: 'Archive Stacks', side: 'e', at: 2, type: 'secret' },
+    { room: 'Archive Stacks', side: 's', at: 2 },
     { room: 'Ash Gate', side: 'e', at: 1 },
     { room: 'Cinder Run', side: 'e', at: 0 },
     { room: 'Cinder Run', side: 's', at: 5, type: 'breakable' },
@@ -118,33 +127,32 @@ const SURFACE: SheetSpec = {
     { room: 'Root Cellar', part: 0, side: 's', at: 2, type: 'secret' },
   ],
   icons: [
-    { kind: 'save', at: [1.5, 10.5] },
-    { kind: 'npc', at: [4.5, 5.5], label: 'Hermit' },
-    { kind: 'shop', at: [6.5, 5.5] },
-    { kind: 'enemy', at: [10.5, 10] },
-    { kind: 'enemy', at: [15.5, 10] },
-    { kind: 'key', at: [11.5, 14], gives: 'Red Key' },
-    { kind: 'collectible', at: [19.5, 4.5] },
-    { kind: 'hazard', at: [19.5, 11.5] },
-    { kind: 'enemy', at: [27.5, 3] },
-    { kind: 'fastTravel', at: [31.5, 1.5] },
-    { kind: 'enemy', at: [31.5, 8.5] },
-    { kind: 'currency', at: [34.5, 12.5] },
-    { kind: 'miniBoss', at: [48.5, 8.5], size: 1.3 },
-    { kind: 'token', at: [42.5, 15.5] },
-    { kind: 'upgrade', at: [49.5, 13.5], label: 'Dash', gives: 'Dash' },
-    { kind: 'hazard', at: [26.5, 16] },
-    { kind: 'upgrade', at: [40.5, 18.5], label: 'Wall Climb', gives: 'Wall Climb' },
-    { kind: 'boss', at: [31, 19.6], size: 1.5 },
-    { kind: 'health', at: [44.5, 18.5] },
-    { kind: 'collectible', at: [13.5, 19.5] },
+    { kind: 'save', at: [1.5, 10.5], place: [6, 11.25] },
+    { kind: 'npc', at: [5.75, 7], place: [11, 12.25], label: 'Hermit' },
+    { kind: 'shop', at: [7, 7], place: [16, 12.25] },
+    { kind: 'enemy', at: [16.1, 10.6], place: [32.5, 7.25] },
+    { kind: 'key', at: [17, 14], place: [28, 12], gives: 'Red Key' },
+    { kind: 'collectible', at: [19.5, 4.5], place: [6, 10.25] },
+    { kind: 'hazard', at: [20.5, 13.5], place: [10.5, 47.2, 1] },
+    { kind: 'enemy', at: [25.5, 3.2], place: [18, 5.25] },
+    { kind: 'fastTravel', at: [31, 2.6], place: [4, 11.25] },
+    { kind: 'enemy', at: [30.9, 8.9], place: [3.5, 12.25] },
+    { kind: 'currency', at: [37.2, 12], place: [17, 8.25] },
+    { kind: 'miniBoss', at: [50, 9.2], place: [36, 13, 2], size: 1.3 },
+    { kind: 'token', at: [42, 15.2], place: [4, 17.25] },
+    { kind: 'upgrade', at: [50.05, 13.4], place: [12.25, 10], label: 'Dash', gives: 'Dash' },
+    { kind: 'hazard', at: [27, 16.5], place: [11.75, 7.2, 1] },
+    { kind: 'upgrade', at: [40.25, 18.7], place: [17, 19], label: 'Wall Climb', gives: 'Wall Climb' },
+    { kind: 'boss', at: [32.25, 19.8], place: [17, 11.5, 3], size: 1.5 },
+    { kind: 'health', at: [45.35, 18.6], place: [17.5, 7.25] },
+    { kind: 'collectible', at: [17, 20.2], place: [20, 21.25] },
   ],
   notes: [
     { at: [0, 6.4], text: 'Start here', size: 0.6 },
     {
       at: [52.5, 1],
       sticky: [6, 3.5],
-      text: 'Idea: the Flooded Nave drains once the Dash is taken, opening a way down to the Kiln.',
+      text: 'Idea: the Flooded Nave drains once the Dash is taken, and leaves a quicker way down to the Vault.',
     },
   ],
 };
@@ -194,7 +202,30 @@ export function createSampleWorld(): Project {
   const requirements: Requirement[] = REQUIREMENTS.map((r) => ({ ...r, id: newId() }));
   const reqId = (name: string) => requirements.find((r) => r.name === name)!.id;
   const sheets = [SURFACE, UNDERCROFT].map((spec) => buildSheet(spec, cell, reqId));
-  return { ...project, requirements, sheets };
+  const tile = tileSize(project.settings);
+  const surface = sheets[0]!;
+  sheets[0] = { ...surface, rooms: withLevels(surface.rooms, worldLevels(builder(tile))), icons: surface.icons.map((icon, i) => inLevel(icon, SURFACE.icons[i]!, surface.rooms, tile)) };
+  // What is found on the way is not there from the start. Wall jumps come with Wall Climb, or they would reach the ledges without it.
+  const character = currentCharacter(project);
+  const [climb, dash] = [reqId('Wall Climb'), reqId('Dash')];
+  const abilities = { ...character.abilities, climb: { on: true, requirementId: climb }, wallJump: { on: true, requirementId: climb }, dash: { on: true, requirementId: dash } };
+  return {
+    ...project,
+    requirements,
+    // The corridors are 8 high: a drop from their ledges breaks the floor, and a jump from the ground does not.
+    characters: [{ ...character, abilities, breakHeight: 5 }],
+    play: { ...project.play, lacks: [reqId('Red Key'), climb, dash] },
+    sheets,
+  };
+}
+
+/** An icon with its place in the level of the room it is in. */
+function inLevel(icon: Icon, { place }: IconSpec, rooms: readonly Room[], tile: number): Icon {
+  const room = rooms.find((r) => r.id === icon.roomId);
+  if (!place || !room) return icon;
+  const [x, y, size = 1.5] = place;
+  const origin = levelOrigin(room);
+  return { ...icon, inLevel: { x: origin.x + x * tile, y: origin.y + y * tile, size: size * tile } };
 }
 
 function buildSheet(spec: SheetSpec, cell: number, reqId: (name: string) => string): Sheet {
