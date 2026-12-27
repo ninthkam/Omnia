@@ -13,8 +13,8 @@ import type { MeasureText } from '../model/items';
 import { kitOf } from '../play/profile';
 import { PlaySession } from '../play/session';
 import { inPlay, setUpPlay, type RoomOnMap } from '../play/setup';
-import type { Attempt } from '../play/trail';
 import { STILL } from '../render/level';
+import type { RunTrails } from '../render/mapTrails';
 import { cameraFor, renderPlay } from '../render/play';
 import { getTheme } from '../themes';
 import type { Camera } from './camera';
@@ -28,6 +28,8 @@ export interface PlayHost {
   cancelGesture(): void;
   /** Shows all of the open level. */
   fitLevel(): void;
+  /** Whether trails are shown, along with the markup. */
+  showsMarkup(): boolean;
   /** Draws now. */
   drawNow(): void;
 }
@@ -52,6 +54,8 @@ interface Playing {
   doc: Project;
   /** The document the character was last read from. */
   tuned: Project;
+  /** The world it is in, as the editor counts those opened. */
+  world: number;
   /** How many edits could be undone at the start, and how many since were undone. */
   edits: number;
   undone: number;
@@ -77,8 +81,10 @@ export class PlayMode {
   private listeners = new Set<() => void>();
   private cleanup: (() => void)[] = [];
   paused = false;
-  /** The last attempts at the open level, which stay over it after play stops. In tiles of the size they were made at. */
-  trails: { room: Id; tile: number; attempts: readonly Attempt[] } | null = null;
+  /** The ways the character went in the last go, in every room it was in. They stay after play stops, until the next go. */
+  trails: RunTrails | null = null;
+  /** The world they were made in. */
+  private trailsOf = -1;
   /** Whether the gamepad was used last, for what the bar says. */
   usingPad = false;
 
@@ -128,7 +134,7 @@ export class PlayMode {
       return false;
     }
     const scene = this.sceneOf(room);
-    this.now = { session: new PlaySession(setup), home: room.id, scene, scenes: new Map([[room.id, scene]]), doc, tuned: doc, edits: editor.undoDepth, undone: 0 };
+    this.now = { session: new PlaySession(setup), home: room.id, scene, scenes: new Map([[room.id, scene]]), doc, tuned: doc, world: editor.generation, edits: editor.undoDepth, undone: 0 };
     this.lastUses = this.now.session.uses;
     this.keys = [];
     this.pad = PAD_AT_REST;
@@ -173,7 +179,7 @@ export class PlayMode {
     cancelAnimationFrame(this.frameId);
     for (const c of this.cleanup) c();
     this.cleanup = [];
-    const { home, scene: { room }, doc, session } = this.now;
+    const { home, scene: { room }, doc, session, world } = this.now;
     this.now = null;
     this.camera = null;
     this.paused = false;
@@ -181,18 +187,22 @@ export class PlayMode {
       this.host.editor.switchLevel(room.id);
       this.host.fitLevel();
     }
-    this.keepTrails(room, tileSize(doc.settings), session.trail.attempts);
+    this.keepTrails({ tile: tileSize(doc.settings), rooms: session.trails.finish() }, world, stay);
     this.tell();
     this.host.drawNow();
     this.host.canvas.focus({ preventScroll: true });
   }
 
-  private keepTrails(room: Room, tile: number, attempts: readonly Attempt[]): void {
+  private keepTrails(trails: RunTrails, world: number, quiet: boolean): void {
     const { editor } = this.host;
-    // Play also stops because another level was opened.
-    if (attempts.length === 0 || editor.levelRoomId !== room.id) return;
-    this.trails = { room: room.id, tile, attempts };
-    editor.say(attempts.length === 1 ? 'The line shows the way you went (X clears it)' : `The lines show your last ${attempts.length} attempts (X clears them)`);
+    if (trails.rooms.size === 0 || editor.generation !== world) return;
+    this.trails = trails;
+    this.trailsOf = world;
+    // Play also stops because something else was opened or changed.
+    if (quiet) return;
+    const here = trails.rooms.get(editor.levelRoomId ?? '')?.length ?? 0;
+    const others = trails.rooms.size - (here > 0 ? 1 : 0);
+    editor.say(!this.host.showsMarkup() ? 'The lines of the way you went are hidden (H shows them)' : others > 0 ? `The lines show the way you went, in ${trails.rooms.size} rooms (X clears them)` : here === 1 ? 'The line shows the way you went (X clears it)' : `The lines show your last ${here} attempts (X clears them)`);
     editor.dispatch(null);
   }
 
@@ -206,8 +216,7 @@ export class PlayMode {
   /** Play is of the level as it was at the start, so it ends if that is no longer what is open. The character may change, even while a slider is dragged. */
   check(): void {
     const { now } = this;
-    // Trails go once their level is closed.
-    if (this.trails && this.host.editor.levelRoomId !== this.trails.room) this.trails = null;
+    if (this.trails && this.host.editor.generation !== this.trailsOf) this.trails = null;
     if (!now) return;
     const { editor } = this.host;
     if (editor.doc.sheets !== now.doc.sheets || editor.doc.settings !== now.doc.settings || editor.levelRoomId !== now.home) return this.stop(true);

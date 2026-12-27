@@ -643,6 +643,19 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-27 | Words at the foot of the view move to the top when the character stands behind them, which openings in floors made common | Claude Code, v3.1 step 1 |
 | 2026-12-27 | The save format stays 24, as nothing about a go is saved | Claude Code, v3.1 step 1 |
 | 2026-12-27 | The chapter list and the slide in What's New and the tour scroll separately. Before, a long list scrolled the whole popup in a low window and hid the picture | Claude Code, v3.1 step 1 |
+| 2026-12-27 | The sample world for v3.1 is Lantern Hollow, with levels in all 19 rooms of its Surface sheet, short and mostly easy. The Undercroft stays without levels, because doors cannot lead from one sheet to another | User (answered Claude Code question, v3.1 step 2) |
+| 2026-12-27 | After Stop, run trails show in the levels of every room visited, in neighbouring levels, and as a line through those rooms on the world map. H hides them and X clears them | User (answered Claude Code question, v3.1 step 2) |
+| 2026-12-27 | Run trails stay until play starts again, X is pressed or another world is opened, also while going to the map and other levels. **Changes a v3 rule**, by which they went when the level was closed. They are still never saved | User (answered Claude Code question, v3.1 step 2) |
+| 2026-12-27 | Step 2 is built in two parts, each with a review: 2a is run trails in every room and the test on a very large world, 2b the sample world with levels | User (approved plan, v3.1 step 2) |
+| 2026-12-27 | Lantern Hollow gets a new door from Archive Stacks down into Kiln, because the only door of Kiln is one-way out and nobody could get in. The sticky note about another way down is reworded | User (approved plan, v3.1 step 2) |
+| 2026-12-27 | Keys and abilities in Lantern Hollow are there both as map icons and as items in the levels, because play only uses what is inside levels | User (approved plan, v3.1 step 2) |
+| 2026-12-27 | A trail is kept for each room, with the last five passes. A pass starts on coming in or coming back and ends on leaving or dying, so the lines of two rooms meet at the door | Claude Code, v3.1 step 2a |
+| 2026-12-27 | A finished line keeps only the points it needs, within 0.03 of a tile of where the character was, and all rooms together keep up to 60,000 points, the oldest passes going first. So a long go stays light | Claude Code, v3.1 step 2a |
+| 2026-12-27 | On the map all trails of an age are drawn as one line and follow their rooms. Those of deleted rooms and rooms on hidden layers are not shown | Claude Code, v3.1 step 2a |
+| 2026-12-27 | H is one switch for markup and trails, on the map and in levels. On the map H and X do nothing while there are no trails | Claude Code, v3.1 step 2a |
+| 2026-12-27 | The side panel has a Run trails section on the map too, also beside a selected room, because leaving a level selects its room | Claude Code, v3.1 step 2a |
+| 2026-12-27 | In the neighbour view the trails next door are a little fainter than those of the open level | Claude Code, v3.1 step 2a |
+| 2026-12-27 | The test on a very large world plays the first 400 of 2,000 rooms quicker than in real time and then watches frames, as the whole way would take a quarter of an hour | Claude Code, v3.1 step 2a |
 
 ## Open questions
 

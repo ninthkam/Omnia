@@ -1476,7 +1476,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         body: [
           'Each attempt leaves a line behind while you play, with a cross where you died. After Stop the lines stay, so you can move a ledge to fit a jump you just made.',
           '- The last five attempts show, the newest the clearest.',
-          '- {trails.clear} clears them, and {view.markup} hides them with the other markup. They also go when you play again or close the level.',
+          '- {trails.clear} clears them, and {view.markup} hides them with the other markup. They also go when you play again.',
           '- They are never saved and never show in exported pictures.',
         ],
         image: '/whats-new/v3-step-7a/trails.png',
@@ -1583,6 +1583,33 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         ],
         image: '/whats-new/v3.1-step-1/garden.png',
         imageAlt: 'The character has just come in through the left wall of Sunken Garden, with a save point, a key on a ledge and a pool ahead',
+      },
+    ],
+  },
+  {
+    id: 'v3.1-step-2a',
+    title: 'Trails in every room',
+    slides: [
+      {
+        title: 'Your whole way on the map',
+        body: [
+          'Every room you go through while playing now keeps its own trail. After Stop, go to the map to see your whole way as one line, with a cross where you died.',
+          '- Move a room, and its line goes along.',
+          '- {view.markup} hides the lines, and {trails.clear} clears them, on the map as well as in a level.',
+        ],
+        image: '/whats-new/v3.1-step-2a/map.png',
+        imageAlt: 'Four rooms on the map with a white line that runs from Gatehouse into Sunken Garden, back again and down into Old Well, and a red cross at the spikes',
+      },
+      {
+        title: 'From level to level',
+        body: [
+          'Open any level you went through and its lines are there, the newest the clearest. Show the neighbours ({view.neighbours}) to follow them through the doors.',
+          '- A room keeps the last five times you were in it. Coming back in or respawning starts a new line.',
+          '- The lines now stay until you play again, so you can go from room to room and fix things on the way.',
+          '- They are never saved and never show in exported pictures.',
+        ],
+        image: '/whats-new/v3.1-step-2a/level.png',
+        imageAlt: 'The level of Sunken Garden with lines over a pool and a pit of spikes, going on through the door into the neighbouring level',
       },
     ],
   },

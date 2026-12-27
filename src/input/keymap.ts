@@ -93,8 +93,6 @@ export const LEVEL_ONLY_ACTIONS: ReadonlySet<ActionId> = new Set<ActionId>([
   'tool.callout',
   'tool.logic',
   'tool.camera',
-  'view.markup',
-  'trails.clear',
   'view.photos',
   'view.neighbours',
   'level.play',
@@ -210,6 +208,7 @@ export const DEFAULT_KEYMAP: Keymap = [
   { action: 'tool.arc', keys: ['J'] },
   { action: 'tool.route', keys: ['R'] },
   { action: 'tool.callout', keys: ['T'] },
+  // On the map H and X work on the lines of the last go (v3.1 step 2a).
   { action: 'view.markup', keys: ['H'] },
   // The lines of the last attempts at playing a level (v3 step 7a).
   { action: 'trails.clear', keys: ['X'] },

@@ -14,6 +14,7 @@ import type { TerrainScene } from '../render/terrain';
 import { inRoom, joinedRooms, NeighbourLevels } from '../editor/neighbours';
 import { renderLevel } from '../render/level';
 import { drawReach } from '../render/reach';
+import { MapTrails } from '../render/mapTrails';
 import { drawTrails, type TrailScene } from '../render/trails';
 import { getTheme } from '../themes';
 import { DoorTool } from '../tools/doorTool';
@@ -55,6 +56,8 @@ import type { HandleId } from '../geometry/handles';
 import { centreOn, fitRect, panBy, screenToWorld, visibleWorldRect, worldToScreen, zoomAt, type Camera } from './camera';
 
 const FRAME_GRAB_PX = 6;
+/** How clear trails in the level next door are, beside those in the open one. */
+const NEXT_DOOR = 0.6;
 /** How close (screen px) an edge must come to another room's edge to snap to it. */
 const SMART_SNAP_PX = 6;
 /** Room left round a level when it is fitted to the window, for the labels at its openings. */
@@ -145,6 +148,7 @@ export class CanvasView implements ToolHost, PlayHost {
   private zoneGhost: Rect | null = null;
   private photos = new PhotoCache(() => this.requestRender());
   private neighbours = new NeighbourLevels();
+  private mapTrails = new MapTrails();
   /** The selection that was last looked through for photos. */
   private lookedAt: ReadonlySet<string> | null = null;
   private measureFor: { font: string; fn: MeasureText } | null = null;
@@ -408,6 +412,14 @@ export class CanvasView implements ToolHost, PlayHost {
   toggleMarkup(): void {
     const on = !this.prefs.get().showMarkup;
     const { editor } = this;
+    if (editor.levelRoomId === null) {
+      // On the map there is only the way the character went.
+      if (!this.play.trails) return;
+      this.prefs.set({ showMarkup: on });
+      editor.say(on ? 'Showing the way you went, and markup in levels (H)' : 'The way you went is hidden, and so is markup in levels (H)');
+      editor.dispatch(null);
+      return;
+    }
     if (!on) {
       this.cancelGesture();
       if (MARKUP_TOOLS.has(this.tool.id)) this.setTool('select');
@@ -459,6 +471,11 @@ export class CanvasView implements ToolHost, PlayHost {
   }
 
   /** N: show or hide the levels next door round an open one. */
+  /** Whether markup is shown, and trails with it. */
+  showsMarkup(): boolean {
+    return this.prefs.get().showMarkup;
+  }
+
   toggleNeighbours(): void {
     const on = !this.prefs.get().showNeighbours;
     const { editor } = this;
@@ -750,8 +767,10 @@ export class CanvasView implements ToolHost, PlayHost {
       this.pointerScreen !== null && this.info.snapActive && !this.pan && !this.spaceHeld;
     const snapMarker = showMarker ? this.snap(screenToWorld(this.camera, this.pointerScreen!), this.modHeld) : null;
     const level = this.levelRoom();
+    const trails = this.showsMarkup() ? this.play.trails : null;
     this.jumps.look(level !== null && this.prefs.get().showMarkup, this.arcDrawn());
     if (level) {
+      const nextDoor = this.prefs.get().showNeighbours ? this.neighbours.of(this.editor.index, this.editor.activeSheet, doc.settings, level.id, measureText) : [];
       const handles = this.tool.id === 'select' && !this.tool.active ? this.handleTarget() : null;
       this.lastRender = renderLevel(this.ctx, {
         room: level,
@@ -790,13 +809,15 @@ export class CanvasView implements ToolHost, PlayHost {
         zoneGhost: this.tool.id === 'camera' ? this.zoneGhost : null,
         screen: cameraSize(doc.settings),
         photos: this.prefs.get().showPhotos ? (id) => this.photos.get(doc.pictures, id) : null,
-        neighbours: this.prefs.get().showNeighbours ? this.neighbours.of(this.editor.index, this.editor.activeSheet, doc.settings, level.id, measureText) : [],
+        neighbours: nextDoor,
       });
-      const { trails } = this.play;
       const { reach } = this.jumps;
       const over: TrailScene = { camera: this.camera, theme: getTheme(doc.settings.themeId), tile: tileSize(doc.settings), origin: levelOrigin(level) };
       if (reach) drawReach(this.ctx, over, reach);
-      if (trails && this.prefs.get().showMarkup) drawTrails(this.ctx, { ...over, tile: trails.tile }, trails.attempts);
+      if (trails) {
+        for (const { room } of nextDoor) drawTrails(this.ctx, { ...over, tile: trails.tile, origin: levelOrigin(room) }, trails.rooms.get(room.id) ?? [], NEXT_DOOR);
+        drawTrails(this.ctx, { ...over, tile: trails.tile }, trails.rooms.get(level.id) ?? []);
+      }
       this.text.layout();
       this.finishFrame(t0);
       return;
@@ -835,6 +856,8 @@ export class CanvasView implements ToolHost, PlayHost {
       editingNote: this.text.editingId,
       measureText,
     });
+    if (trails) this.mapTrails.draw(this.ctx, { camera: this.camera, theme: getTheme(doc.settings.themeId), ...this.size }, trails, this.editor.activeSheet, this.editor.index);
+    else this.mapTrails.clear();
     this.text.layout();
     this.finishFrame(t0);
   }

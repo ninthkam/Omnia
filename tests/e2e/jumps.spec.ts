@@ -18,7 +18,12 @@ const SHORT: Arcs[number] = [[15, 14], [19, 10.5], [23, 14]];
 const LONG: Arcs[number] = [[34, 14], [41, 9], [48, 14]];
 
 const doc = (page: Page) => page.evaluate(() => JSON.stringify([(window as any).__omnia.editor.doc, (window as any).__omnia.editor.undoDepth]));
-const trails = (page: Page) => page.evaluate(() => (window as any).__omnia.view.play.trails?.attempts.map((a: any) => a.died) ?? null);
+/** The trails of the first room: whether each ends in a death. */
+const trails = (page: Page) =>
+  page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    return view.play.trails?.rooms.get(editor.activeSheet.rooms[0].id)?.map((a: any) => a.died) ?? null;
+  });
 const settled = (page: Page) => page.waitForFunction(() => !(window as any).__omnia.view.jumps.busy);
 const point = (page: Page, x: number, y: number) =>
   page.evaluate(
@@ -69,7 +74,7 @@ test('attempts leave trails that stay after Stop until X, and change nothing', a
   await page.waitForTimeout(100);
   expect(await pixels()).toBe(hidden);
   expect(await doc(page)).toBe(before);
-  // Playing again starts afresh, and so does leaving the level.
+  // Playing again starts afresh, and leaving the level keeps them.
   await page.keyboard.press('Enter');
   await page.keyboard.down('ArrowLeft');
   await until(page, 'c.x < 11');
@@ -78,7 +83,7 @@ test('attempts leave trails that stay after Stop until X, and change nothing', a
   expect(await trails(page)).toEqual([false]);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('level-bar')).toHaveCount(0);
-  expect(await trails(page)).toBeNull();
+  expect(await trails(page)).toEqual([false]);
   expect(errors).toEqual([]);
 });
 

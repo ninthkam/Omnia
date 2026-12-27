@@ -79,7 +79,7 @@ test('a level of 35 courses, every kind of piece at work: it starts quickly, pla
   check(playing);
 
   await page.keyboard.press('Escape');
-  const seen = await page.evaluate(() => ({ trails: (window as any).__omnia.view.play.trails?.attempts.length, playing: (window as any).__omnia.view.play.active }));
+  const seen = await page.evaluate(() => ({ trails: (window as any).__omnia.view.play.trails?.rooms.size, playing: (window as any).__omnia.view.play.active }));
   expect(seen).toEqual({ trails: 1, playing: false });
   const box = (await page.getByTestId('canvas').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

@@ -16,6 +16,7 @@ import { RoomInspector } from './RoomInspector';
 import { PlayerHeightField, TilesPerCellField } from './TilesPerCellField';
 import { CameraSizeField } from './ZoneSection';
 import { ThemePicker } from './ThemePicker';
+import { TrailsSection } from './TrailsSection';
 import { useSubscribe } from './useSubscribe';
 
 const DEFAULT_MAP_CELLS = { width: 128, height: 72 };
@@ -76,6 +77,7 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
     return (
       <aside class="inspector" aria-label="Inspector">
         <RoomInspector editor={editor} />
+        <TrailsSection view={view} />
       </aside>
     );
   }
@@ -93,6 +95,8 @@ export function Inspector(props: { editor: Editor; prefs: PrefsStore; view: Canv
         <h2>Map settings</h2>
         <span class="muted">Nothing selected</span>
       </header>
+
+      <TrailsSection view={view} />
 
       <Section title="Theme">
         <ThemePicker testId="theme-picker" value={theme.id} onChange={(id) => editor.dispatch(setTheme(editor.doc, id))} />

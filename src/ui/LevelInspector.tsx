@@ -21,6 +21,7 @@ import { Row, Section, Toggle } from './fields';
 import { LogicSection } from './LogicSection';
 import { CameraSizeField, ZoneSection } from './ZoneSection';
 import { MarkupSection } from './MarkupSection';
+import { TrailsSection } from './TrailsSection';
 import { MovingSection } from './MovingSection';
 import { ObstacleSection } from './ObstacleSection';
 import { DrawModeToggle, levelSizeText } from './LevelBar';
@@ -77,18 +78,7 @@ export function LevelInspector(props: { editor: Editor; roomId: string; prefs: P
         </Section>
       )}
 
-      {view?.play.trails && (
-        <Section title="Run trails">
-          <p class="hint" data-testid="level-trails">
-            The lines show where you went when you last played, the newest the clearest. A cross is where you died. They are not saved.
-          </p>
-          <div class="button-row">
-            <button type="button" class="btn" data-testid="level-trails-clear" onClick={() => view.play.clearTrails()}>
-              Clear (X)
-            </button>
-          </div>
-        </Section>
-      )}
+      <TrailsSection view={view} roomId={roomId} />
 
       {selected.length > 0 && (
         <Section title="Selected">

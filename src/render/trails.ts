@@ -20,7 +20,8 @@ const CROSS = 6;
 /** Finished attempts never change, so their lines are made only once. */
 const lines = new WeakMap<Attempt, { path: Path2D; long: number }>();
 
-function lineOf(a: Attempt): Path2D {
+/** A line in tiles. */
+export function lineOf(a: Attempt): Path2D {
   const known = lines.get(a);
   if (known && known.long === a.points.length) return known.path;
   const path = new Path2D();
@@ -29,40 +30,56 @@ function lineOf(a: Attempt): Path2D {
   return path;
 }
 
-export function drawTrails(ctx: CanvasRenderingContext2D, s: TrailScene, attempts: readonly Attempt[]): void {
+/** How clear a line is, by how many came after it. */
+export const trailAlpha = (age: number): number => Math.max(OLD, NEW * 0.62 ** age);
+
+/** Draws a line that starts from a place on screen, at a scale. */
+export function strokeTrail(ctx: CanvasRenderingContext2D, theme: Theme, path: Path2D, zero: Vec, scale: number): void {
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.translate(zero.x, zero.y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = theme.icon.halo;
+  ctx.lineWidth = 4 / scale;
+  ctx.stroke(path);
+  ctx.strokeStyle = theme.level.figure;
+  ctx.lineWidth = 2 / scale;
+  ctx.stroke(path);
+  ctx.restore();
+}
+
+/** Crosses at places on screen. They stay clearer than old lines. */
+export function drawCrosses(ctx: CanvasRenderingContext2D, theme: Theme, at: readonly Vec[], size: number, alpha: number): void {
+  if (at.length === 0) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = Math.max(0.5, alpha);
+  ctx.beginPath();
+  for (const { x, y } of at) {
+    ctx.moveTo(x - size, y - size);
+    ctx.lineTo(x + size, y + size);
+    ctx.moveTo(x + size, y - size);
+    ctx.lineTo(x - size, y + size);
+  }
+  for (const [color, width] of [[theme.icon.halo, 6], [theme.level.surfaces.kill.color, 3]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** `share` makes all of them fainter, for a level next door. */
+export function drawTrails(ctx: CanvasRenderingContext2D, s: TrailScene, attempts: readonly Attempt[], share = 1): void {
   if (attempts.length === 0) return;
-  const { theme } = s;
   const scale = s.tile * s.camera.zoom;
   const zero = worldToScreen(s.camera, s.origin);
   ctx.save();
-  ctx.lineJoin = ctx.lineCap = 'round';
   attempts.forEach((a, i) => {
-    const age = attempts.length - 1 - i;
-    ctx.globalAlpha = Math.max(OLD, NEW * 0.62 ** age);
-    ctx.save();
-    ctx.translate(zero.x, zero.y);
-    ctx.scale(scale, scale);
-    const path = lineOf(a);
-    ctx.strokeStyle = theme.icon.halo;
-    ctx.lineWidth = 4 / scale;
-    ctx.stroke(path);
-    ctx.strokeStyle = theme.level.figure;
-    ctx.lineWidth = 2 / scale;
-    ctx.stroke(path);
-    ctx.restore();
-    if (!a.died) return;
-    const [x, y] = [zero.x + a.points.at(-2)! * scale, zero.y + a.points.at(-1)! * scale];
-    ctx.globalAlpha = Math.max(0.5, ctx.globalAlpha);
-    for (const [color, width] of [[theme.icon.halo, 6], [theme.level.surfaces.kill.color, 3]] as const) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.moveTo(x - CROSS, y - CROSS);
-      ctx.lineTo(x + CROSS, y + CROSS);
-      ctx.moveTo(x + CROSS, y - CROSS);
-      ctx.lineTo(x - CROSS, y + CROSS);
-      ctx.stroke();
-    }
+    const alpha = trailAlpha(attempts.length - 1 - i) * share;
+    ctx.globalAlpha = alpha;
+    strokeTrail(ctx, s.theme, lineOf(a), zero, scale);
+    if (a.died) drawCrosses(ctx, s.theme, [{ x: zero.x + a.points.at(-2)! * scale, y: zero.y + a.points.at(-1)! * scale }], CROSS, alpha);
   });
   ctx.restore();
 }

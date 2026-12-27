@@ -12,7 +12,7 @@ import type { Kit, Moves } from './profile';
 import { carriedTo, Rooms, type Arrival, type DoorNow, type PlayRoom, type RoomSource } from './rooms';
 import { leverAt, type Signals, type Trigger } from './signals';
 import { nearestFit, standingFit } from './spawn';
-import { Trail, type Attempt } from './trail';
+import { Trails, type Attempt, type Trail } from './trail';
 import { shownAt, type Shown } from './travel';
 
 /**
@@ -75,7 +75,7 @@ export interface PlayFrame {
   share: number;
   /** How long this go has lasted, in seconds. */
   time: number;
-  /** The ways it went in the last few attempts, the oldest first. */
+  /** The ways it went in this room, the last few times, the oldest first. */
   attempts: readonly Attempt[];
   /** The save point it goes back to. */
   savedAt: string | null;
@@ -108,8 +108,8 @@ export class PlaySession {
   /** How many ticks have passed. */
   ticks = 0;
   deaths = 0;
-  /** The way it went in this room. */
-  trail = new Trail();
+  /** The ways it went, in every room. */
+  readonly trails: Trails;
   readonly rooms: Rooms;
   private was: { x: number; y: number };
   private camera: Vec;
@@ -134,6 +134,7 @@ export class PlaySession {
     this.kit = setup.kit;
     setup.world.items.brings = setup.kit.brings;
     this.rooms = new Rooms({ id: setup.room ?? '', world: setup.world, exits: setup.exits, zones: setup.zones, origin: setup.origin ?? { x: 0, y: 0 } }, setup.rooms ?? null, this.body);
+    this.trails = new Trails(this.room.id);
     this.moves = setup.kit.moves(this.has);
     this.spawn = { ...setup.start };
     this.character = characterAt(this.spawn.x, this.spawn.y);
@@ -145,6 +146,11 @@ export class PlaySession {
   /** The room it is in. */
   get room(): PlayRoom {
     return this.rooms.now;
+  }
+
+  /** The way it goes in this room. */
+  get trail(): Trail {
+    return this.trails.now;
   }
 
   private get world(): PlayWorld {
@@ -253,6 +259,7 @@ export class PlaySession {
     const c = this.character;
     const to = this.rooms.behind(exit, c);
     if (to) {
+      this.trail.add(c.x, c.y - this.body.height / 2);
       this.crossing = { to, left: CROSSING };
       return;
     }
@@ -270,12 +277,14 @@ export class PlaySession {
 
   /** It is in the other room now, and comes back to this door when it dies. */
   private enter(to: Arrival): void {
+    const { x, y } = this.character;
+    const [from, into] = [this.room.origin, to.room.origin];
+    this.trails.enter(to.room.id, { x: x + from.x - into.x, y: y - this.body.height / 2 + from.y - into.y });
     this.rooms.enter(to);
     this.character = carriedTo(this.character, to.at);
     this.was = { ...to.at };
     this.spawn = { ...to.at };
     this.saved = { id: null, restore: keepWorld(this.world), held: this.rooms.held };
-    this.trail = new Trail();
     this.death = null;
     this.retune();
     this.camera = this.target();

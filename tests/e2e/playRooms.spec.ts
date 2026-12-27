@@ -68,7 +68,7 @@ test('walks into the next room through a fade, and Stop opens the level it is in
   });
   await expect.poll(shown).toBe(true);
   // The way it went in that room is over it, and nothing was changed.
-  expect(await page.evaluate(() => { const { view, editor } = (window as any).__omnia; return view.play.trails?.room === editor.levelRoomId; })).toBe(true);
+  expect(await page.evaluate(() => { const { view, editor } = (window as any).__omnia; return view.play.trails.rooms.size === 2 && view.play.trails.rooms.has(editor.levelRoomId); })).toBe(true);
   expect(await world(page)).toBe(before);
   expect(await page.evaluate(() => (window as any).__omnia.editor.canUndo)).toBe(canUndo);
   await page.keyboard.press('Escape');
@@ -123,4 +123,86 @@ test('undoing the character still works in the next room, and an edit elsewhere 
   await page.evaluate(() => (window as any).__omnia.editor.exitContext());
   await expect(page.getByTestId('play-bar')).toHaveCount(0);
   expect(await openLevel(page)).toBeNull();
+});
+
+const trails = (page: Page) =>
+  page.evaluate(() => {
+    const { editor, view } = (window as any).__omnia;
+    return view.play.trails && Object.fromEntries([...view.play.trails.rooms].map(([id, l]: any) => [editor.index.room(id).name, l.length]));
+  });
+/** Goes right into the garden, back again, and down into the cellar. */
+const goRound = async (page: Page) => {
+  await page.keyboard.press('Enter');
+  await run(page, 'ArrowRight', `s.rooms.doors.size === 1 && ${MOVES_AGAIN} && c.x > 6`);
+  await run(page, 'ArrowLeft', `s.room.origin.y === 60 && ${MOVES_AGAIN} && c.y > 6`);
+};
+
+test('trails of every room stay: in the levels, next door and on the map, until X or the next go', async ({ page }) => {
+  const errors = await openRoomLevel(page, SCENE, 'Old Hall');
+  const before = await world(page);
+  await goRound(page);
+  expect(await inside(page)).toBe('Cellar');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('status')).toContainText('in 3 rooms');
+  expect(await trails(page)).toEqual({ 'Old Hall': 2, Garden: 1, Cellar: 1 });
+  await expect(page.getByTestId('level-trails')).toContainText('3 rooms');
+
+  // What is on screen with the trails and without them, by H.
+  const shot = async () => (await page.getByTestId('canvas').screenshot()).toString('base64');
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const differs = async () => {
+    await page.mouse.move(0, 0);
+    await settle();
+    const on = await shot();
+    await page.keyboard.press('h');
+    await settle();
+    const off = await shot();
+    await page.keyboard.press('h');
+    await settle();
+    return on !== off;
+  };
+  // On the map, with a line through all three.
+  await page.keyboard.press('Escape');
+  expect(await openLevel(page)).toBeNull();
+  await expect(page.getByTestId('level-trails')).toBeVisible();
+  expect(await differs()).toBe(true);
+  // Another level that was visited has its own.
+  await page.evaluate(() => {
+    const { editor } = (window as any).__omnia;
+    editor.openLevel(editor.activeSheet.rooms.find((r: any) => r.name === 'Garden').id);
+  });
+  await expect(page.getByTestId('level-trails')).toBeVisible();
+  expect(await differs()).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('x');
+  expect(await trails(page)).toBeNull();
+  await expect(page.getByTestId('level-trails')).toHaveCount(0);
+  // Without any, H does nothing on the map.
+  await page.keyboard.press('h');
+  expect(await page.evaluate(() => (window as any).__omnia.prefs.get().showMarkup)).toBe(true);
+  expect(await world(page)).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+test('trails go when another world is opened, and those of a deleted room are not drawn', async ({ page }) => {
+  const errors = await openRoomLevel(page, SCENE, 'Old Hall');
+  await goRound(page);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    const { editor } = (window as any).__omnia;
+    editor.setSelection([editor.activeSheet.rooms.find((r: any) => r.name === 'Garden').id]);
+  });
+  await page.getByTestId('canvas').focus();
+  await page.keyboard.press('Delete');
+  expect(await page.evaluate(() => (window as any).__omnia.editor.activeSheet.rooms.length)).toBe(2);
+  expect(await page.evaluate(() => (window as any).__omnia.view.play.trails.rooms.size)).toBe(3);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await trails(page)).toEqual({ 'Old Hall': 2, Garden: 1, Cellar: 1 });
+  await page.evaluate(() => {
+    const { editor } = (window as any).__omnia;
+    editor.replaceDocument({ ...editor.doc });
+  });
+  expect(await trails(page)).toBeNull();
+  expect(errors).toEqual([]);
 });
