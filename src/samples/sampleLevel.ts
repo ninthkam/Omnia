@@ -11,7 +11,7 @@ import { SAMPLE_SKETCH } from './sampleSketch';
  * The sample level: one large room to play from the start menu, with every
  * kind of piece in it. It is a course on three floors, from easy to hard:
  * right along the top, left through the middle, and right along the bottom to
- * the door. Everything here is in level tiles, measured from the room's
+ * the door, which leads to a second room. Everything here is in level tiles, measured from the room's
  * top-left corner. `tests/support/sampleRun.ts` plays it from start to finish,
  * so change that along with it.
  */
@@ -212,7 +212,7 @@ function bottom(b: Builder, redKey: Requirement, exit: { id: string }): LevelEle
     b.item('token', 116.5, 59.25),
     b.wire(boss, exit, 'opens the way out'),
     b.item('exit', 118.6, 55, 'Way out'),
-    b.note([113, 56.5], [114, 51], 'There is no fighting yet: touching a boss beats it. That opens the door.'),
+    b.note([113, 56.5], [114, 51], 'There is no fighting yet: touching a boss beats it. That opens the door, so walk on through.'),
     b.note([107.8, 58.5], [108, 41.8], 'Flood this hall once the Warden is beaten.', true),
   ];
 }

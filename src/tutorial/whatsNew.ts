@@ -994,7 +994,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
         body: [
           'Open a level and press {level.play}, or Play in the bar above it, to run through it with a test character.',
           '- It starts at the player figure ({tool.figure}), or just inside a door if there is none.',
-          '- Playing never changes your world. [Esc] or Stop brings you back to the level as you left it.',
+          '- Playing never changes your world. [Esc] or Stop brings you back to the level as you left it, or to the level of the room you have walked into.',
         ],
         image: '/whats-new/v3-step-1/button.png',
         imageAlt: 'The Play button in the bar above an open level',
@@ -1535,12 +1535,63 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    id: 'v3.1-step-1',
+    title: 'Walk through doors',
+    slides: [
+      {
+        title: 'Into the next room',
+        body: [
+          'Doors now lead somewhere while you play. Walk, run, jump or fall into an open one and the character comes out in the room behind it, at the same speed.',
+          '- Health and stamina carry over.',
+          '- A room without a level yet is an empty room with walls, so you can already try the way through.',
+          '- [Esc] or Stop opens the level of the room you are in, ready to edit.',
+        ],
+        image: '/whats-new/v3.1-step-1/door.png',
+        imageAlt: 'The character runs along the floor towards an opening in the right wall, labelled “to Sunken Garden”',
+      },
+      {
+        title: 'Through floors and ceilings',
+        body: [
+          'Step over an opening in the floor to drop through it, and jump or swim up through one in the ceiling.',
+          '- After coming up, the opening holds you until you step off it. Press [↓] to drop back down.',
+          '- If ground is in the way on the other side, the door stays shut and says so.',
+        ],
+        image: '/whats-new/v3.1-step-1/opening.png',
+        imageAlt: 'The character stands on an opening in the floor, with the words “To Old Well: press down to drop through”',
+      },
+      {
+        title: 'Every kind of door',
+        body: [
+          'Each door type works as its name says, and a shut one tells you what it needs.',
+          '- Open and secret doors always let you through.',
+          '- Locked doors need their key, and gates their ability.',
+          '- Breakable doors break when you dash into them, or land hard on one in the floor.',
+          '- One-way doors only go their own way. Any other door you came in by lets you back.',
+          '- A wired door opens once its trigger has set it off. An exit that leads to no room stays shut.',
+        ],
+        image: '/whats-new/v3.1-step-1/locked.png',
+        imageAlt: 'The character stands at a red locked door, with the words “To Vault: needs Red Key”',
+      },
+      {
+        title: 'Rooms remember',
+        body: [
+          'Collected items, broken ground, opened locks and pulled levers stay as you left them when you come back. Crumbled ground is whole again, and obstacles start afresh.',
+          '- Dying or pressing [R] puts you back at the door you came in by, or at a save point touched since. What you did in other rooms is kept.',
+          '- Keys and abilities picked up since then are lost again.',
+          '- Clicking to start somewhere else, or Stop, puts every room back.',
+        ],
+        image: '/whats-new/v3.1-step-1/garden.png',
+        imageAlt: 'The character has just come in through the left wall of Sunken Garden, with a save point, a key on a ledge and a pool ahead',
+      },
+    ],
+  },
 ];
 
 export const LATEST_WHATS_NEW: WhatsNewEntry = WHATS_NEW[WHATS_NEW.length - 1]!;
 
-/** The steps the popup shows: level design (v2) and play mode (v3). The tour covers everything before them. */
-export const SHOWN_WHATS_NEW: readonly WhatsNewEntry[] = WHATS_NEW.filter((e) => /^v[23]-/.test(e.id));
+/** The steps the popup shows: level design (v2) and play mode (v3 and v3.1). The tour covers everything before them. */
+export const SHOWN_WHATS_NEW: readonly WhatsNewEntry[] = WHATS_NEW.filter((e) => /^v[23](\.\d+)?-/.test(e.id));
 
 /** Entries added since the last one seen in this browser. */
 export function unseenWhatsNew(seen: string | null): readonly WhatsNewEntry[] {

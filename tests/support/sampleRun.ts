@@ -94,7 +94,10 @@ export const COURSE: readonly Step[] = [
   step('onto the lift', (c) => ({ move: c.x < 102.2 ? 1 : 0, run: true }), (c, s) => c.ride === mover(s, 102.5) && c.x > 101.9),
   step('ride up', {}, (_, s) => mover(s, 102.5).y < 47.9),
   step('over the wall', RIGHT, (c) => c.grounded && c.y > 59.9),
-  step('beat the Warden and leave', RIGHT, (c) => c.x > 119.3),
+  step('beat the Warden and leave', RIGHT, (_, s) => s.room !== s.rooms.first),
+  // The Lookout.
+  step('look round', RIGHT, (c) => c.x > 20),
+  step('stop', {}, (c) => c.vx === 0),
 ];
 
 /** Holds what the course asks for, tick by tick. */

@@ -6,6 +6,8 @@ import { subtractAreas, type Area } from '../geometry/polygonOps';
 import { combineRects } from '../geometry/rectRegion';
 import { flowSpeedOf, groundKind, SURFACE_ORDER, type GroundKind } from '../model/surfaces';
 import { isBlock, isPlatform, isShape } from '../model/terrain';
+import { cutDoorways, fromDoorway, type Doorway } from './doorways';
+import type { Exit } from './exits';
 import { hazardsOf, type Hazards } from './hazards';
 import { huntersOf, type Hunters } from './hunters';
 import { itemsOf, type Items } from './items';
@@ -93,7 +95,7 @@ export class EdgeGrid {
   }
 }
 
-const touchesBox = (e: Edge, x0: number, y0: number, x1: number, y1: number) => Math.min(e.ax, e.bx) <= x1 && Math.max(e.ax, e.bx) >= x0 && Math.min(e.ay, e.by) <= y1 && Math.max(e.ay, e.by) >= y0;
+export const touchesBox = (e: Edge, x0: number, y0: number, x1: number, y1: number) => Math.min(e.ax, e.bx) <= x1 && Math.max(e.ax, e.bx) >= x0 && Math.min(e.ay, e.by) <= y1 && Math.max(e.ay, e.by) >= y0;
 const isAway = (p: Touched) => (p.kind === 'mover' ? false : p.kind === 'trapDoor' ? p.open : p.gone);
 
 /** Side of a bucket, in tiles. */
@@ -116,6 +118,8 @@ export interface PlayWorld {
   hazards: Hazards;
   /** Crushers, chase drones and rocket turrets. */
   hunters: Hunters;
+  /** The gaps in the walls that lead to other rooms. */
+  doorways: readonly Doorway[];
   /** The room's box. */
   bounds: Box;
   /** Whether a point is in the open: in the room, and not in the ground or a kill floor. */
@@ -130,8 +134,8 @@ export interface PlayWorld {
   current(p: Vec): Vec;
 }
 
-/** `tile` is the size of a tile in map units, `origin` where the level is measured from, `doorIds` the doors in the room's walls, and `keyIds` the world's keys. */
-export function buildWorld(room: Room, elements: readonly LevelElement[], tile: number, origin: Vec, doorIds: readonly string[] = [], keyIds: ReadonlySet<string> = new Set()): PlayWorld {
+/** `tile` is the size of a tile in map units, `origin` where the level is measured from, `exits` the doors in the room's walls, and `keyIds` the world's keys. */
+export function buildWorld(room: Room, elements: readonly LevelElement[], tile: number, origin: Vec, exits: readonly Exit[] = [], keyIds: ReadonlySet<string> = new Set()): PlayWorld {
   const items = itemsOf(elements, tile, keyIds);
   const hazards = hazardsOf(elements, tile);
   const rects = roomRects(room.parts, origin);
@@ -183,7 +187,9 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     { ax: d.x0, ay: d.y, bx: d.x1, by: d.y, nx: 0, ny: -1, piece: d },
     { ax: d.x1, ay: d.y, bx: d.x0, by: d.y, nx: 0, ny: 1, piece: d },
   ]);
-  const solid = new EdgeGrid([...open.flatMap((a) => edgesOf(a, true)), ...blocks.flatMap((a) => edgesOf(a, false)), ...pieces.flatMap((p) => edgesOf(p.area, false, p.piece)), ...doors]);
+  const walls = cutDoorways(open.flatMap((a) => edgesOf(a, true)), exits);
+  const { doorways } = walls;
+  const solid = new EdgeGrid([...walls.edges, ...blocks.flatMap((a) => edgesOf(a, false)), ...pieces.flatMap((p) => edgesOf(p.area, false, p.piece)), ...doors]);
   solid.moving = travel.movers;
   return {
     solid,
@@ -191,23 +197,27 @@ export function buildWorld(room: Room, elements: readonly LevelElement[], tile: 
     ledges,
     changed: new Set(),
     travel,
-    signals: signalsOf(elements, doorIds, travel, items, hazards, hunters, tile),
+    signals: signalsOf(elements, exits.map((e) => e.id), travel, items, hazards, hunters, tile),
     items,
     hazards,
     hunters,
+    doorways,
     climbs: front.some((f) => f.climbable),
-    isClimbable: ({ x, y }) => {
+    isClimbable: (at) => {
+      const { x, y } = fromDoorway(doorways, at);
       const p = { x: x * tile, y: y * tile };
       const here = front.filter((f) => inBox(f.box, p) && areaContains(f.area, p));
       // Ground outside the room is not there.
       return here.length > 0 && here.every((f) => f.climbable) && inside.some((a) => areaContains(a, p));
     },
     wet: water.length > 0,
-    isWater: ({ x, y }) => {
+    isWater: (at) => {
+      const { x, y } = fromDoorway(doorways, at);
       const p = { x: x * tile, y: y * tile };
       return water.some((w) => inBox(w.box, p) && areaContains(w.area, p));
     },
-    current: ({ x, y }) => {
+    current: (at) => {
+      const { x, y } = fromDoorway(doorways, at);
       const p = { x: x * tile, y: y * tile };
       return water.findLast((w) => inBox(w.box, p) && areaContains(w.area, p))?.current ?? STILL;
     },

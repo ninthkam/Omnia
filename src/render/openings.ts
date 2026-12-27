@@ -1,8 +1,7 @@
 import { DOOR_TYPE_LABELS, doorLabel, usesRequirement } from '../commands/doors';
 import type { Opening, wallsWithGaps } from '../geometry/openings';
 import type { Rect, Side, Vec } from '../model/types';
-import { hasNow } from '../play/items';
-import { stateOf } from '../play/signals';
+import type { DoorNow, DoorState } from '../play/rooms';
 import type { Theme } from '../themes/theme';
 import { worldToScreen } from '../view/camera';
 import { doorColor, drawDoorShape } from './doors';
@@ -65,18 +64,10 @@ export function drawWallPieces(ctx: CanvasRenderingContext2D, s: LevelScene, wal
   ctx.stroke(path);
 }
 
-/** What a door is while its level is played: null for one that is as it is drawn. */
-export type DoorState = 'shut' | 'open' | null;
-
-/** A door as it is now. One that was set off, or whose key or ability the player has, is an open door, except that one-way doors stay what they are. A wire counts for more than a key. */
-export function openingNow(o: Opening, { signals, items }: Pick<LevelScene, 'signals' | 'items'>): [Opening, DoorState] {
-  const state = signals ? stateOf(signals, o.door.id) : null;
-  if (state === null) {
-    const { type, requirementId } = o.door;
-    return items && usesRequirement(type) && requirementId && hasNow(items, requirementId) ? [{ ...o, door: { ...o.door, type: 'open' } }, 'open'] : [o, null];
-  }
-  if (state === 'waits') return [o, 'shut'];
-  return [o.door.type === 'oneWay' ? o : { ...o, door: { ...o.door, type: 'open' } }, 'open'];
+/** A door as it is now, while its level is played. One that something opened is an open door, except that one-way doors stay what they are. */
+export function openingNow(o: Opening, doors: ReadonlyMap<string, DoorNow> | undefined): [Opening, DoorState] {
+  const state = doors?.get(o.door.id)?.state ?? null;
+  return state !== 'open' || o.door.type === 'oneWay' ? [o, state] : [{ ...o, door: { ...o.door, type: 'open' } }, state];
 }
 
 /** What is in the gap: nothing for an open door, else its type, drawn larger than on the map. An open door that waits for a trigger is a bar. */

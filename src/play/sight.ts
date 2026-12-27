@@ -1,11 +1,12 @@
 import type { Vec } from '../model/types';
-import type { Edge, PlayWorld } from './playWorld';
+import { touchesBox, type Edge, type PlayWorld } from './playWorld';
 import type { Mover } from './travel';
 
 /**
  * What is in the way of a look, a rocket, a drone or a crusher: ground, kill
  * floors, shut trap doors, and blocks that move. Thin platforms and water are
- * not. Edges only count from the front, so something set into the ground can
+ * not. Doors always are, even open ones, so nothing follows the character out of
+ * the room. Edges only count from the front, so something set into the ground can
  * see and get out of it. Measured in tiles.
  */
 
@@ -15,6 +16,7 @@ const STRETCH = 3;
 /** Goes through the edges in a box. `cover` are the moving blocks that count. */
 function eachEdge(world: PlayWorld, cover: readonly Mover[], x0: number, y0: number, x1: number, y1: number, fn: (e: Edge) => void): void {
   for (const e of world.solid.near(x0, y0, x1, y1, cover)) fn(e);
+  for (const d of world.doorways) if (d.gate.gone) for (const e of d.edges) if (touchesBox(e, x0, y0, x1, y1)) fn(e);
   if (world.deadly.edges.length > 0) for (const e of world.deadly.near(x0, y0, x1, y1)) fn(e);
 }
 

@@ -1,5 +1,6 @@
 import type { Body } from './body';
 import type { Character } from './character';
+import type { Gate } from './doorways';
 import type { PlayWorld } from './playWorld';
 import { resetHazards, stepHazards } from './hazards';
 import { resetHunters, stepHunters } from './hunters';
@@ -29,7 +30,7 @@ export interface Piece {
 }
 
 /** Anything but plain ground that the character can meet. */
-export type Touched = Piece | Mover | TrapDoor;
+export type Touched = Piece | Mover | TrapDoor | Gate;
 
 export const newPiece = (id: string, kind: PieceKind): Piece => ({ id, kind, gone: false, left: null, age: 0 });
 
@@ -92,14 +93,31 @@ const LONG_GONE = 60;
  * Obstacles start afresh, so nobody comes back to a drone on top of them.
  */
 export function keepWorld(world: PlayWorld): () => void {
-  const gone = [...world.changed].filter((p) => p.gone);
-  const back = [keepItems(world.items), keepSignals(world.signals), keepTravel(world.travel)];
+  return keep(world, (p) => p.gone, false);
+}
+
+/**
+ * Makes a level ready for the character to come back to. What was done in it
+ * stays, but ground that crumbled is whole again, and rolling objects start
+ * again like obstacles do, so nobody comes back to a way that is gone or to a
+ * boulder at the door.
+ */
+export function refreshWorld(world: PlayWorld): void {
+  keep(world, (p) => p.gone && p.kind === 'breakable', true)();
+}
+
+function keep(world: PlayWorld, stays: (p: Piece) => boolean, anew: boolean): () => void {
+  const gone = [...world.changed].filter(stays);
+  const back = [keepItems(world.items), keepSignals(world.signals), keepTravel(world.travel, anew)];
   return () => {
     resetWorld(world);
-    for (const piece of gone) {
-      [piece.gone, piece.age] = [true, LONG_GONE];
-      world.changed.add(piece);
-    }
+    for (const piece of gone) breakBefore(world, piece);
     for (const put of back) put();
   };
+}
+
+/** Something was broken some time ago. */
+export function breakBefore(world: PlayWorld, piece: Piece): void {
+  smash(world, piece);
+  piece.age = LONG_GONE;
 }

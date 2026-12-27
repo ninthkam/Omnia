@@ -5,13 +5,14 @@ import { combine, PAD_AT_REST, PLAY_HINTS, playAction, readPad, type PadState, t
 import { isTypingTarget } from '../input/platform';
 import { cameraSize, clampTilesPerCell, levelOrigin, playerHeight, tileSize } from '../model/levels';
 import { currentCharacter, movesGivenBy } from '../model/characters';
+import { levelContents } from '../model/levelContents';
 import { isTrace } from '../model/photos';
 import { isFigure } from '../model/terrain';
 import type { Id, LevelElement, Project, Room, Vec } from '../model/types';
 import type { MeasureText } from '../model/items';
 import { kitOf } from '../play/profile';
 import { PlaySession } from '../play/session';
-import { inPlay, setUpPlay } from '../play/setup';
+import { inPlay, setUpPlay, type RoomOnMap } from '../play/setup';
 import type { Attempt } from '../play/trail';
 import { STILL } from '../render/level';
 import { cameraFor, renderPlay } from '../render/play';
@@ -25,30 +26,41 @@ export interface PlayHost {
   measureText(): MeasureText;
   /** Puts away whatever is being done to the level. */
   cancelGesture(): void;
+  /** Shows all of the open level. */
+  fitLevel(): void;
   /** Draws now. */
   drawNow(): void;
 }
 
 const USE_HINT = PLAY_HINTS.find((h) => h.needs === 'use')!;
 
+/** A room as it is drawn while it is played. */
+interface Scene {
+  room: Room;
+  contents: readonly LevelElement[];
+  terrain: LevelIndex;
+  openings: readonly Opening[];
+}
+
 interface Playing {
   session: PlaySession;
-  room: Room;
+  /** The room play started in, whose level is open meanwhile. */
+  home: Id;
+  /** The room the character is in, and those it has been in. */
+  scene: Scene;
+  scenes: Map<Id, Scene>;
   doc: Project;
   /** The document the character was last read from. */
   tuned: Project;
   /** How many edits could be undone at the start, and how many since were undone. */
   edits: number;
   undone: number;
-  contents: readonly LevelElement[];
-  terrain: LevelIndex;
-  openings: readonly Opening[];
 }
 
 /**
- * Plays the open level on the canvas: keyboard, gamepad and clicks go to the
- * character, and the level is drawn as its camera shows it. It only reads the
- * document. If the character's settings change it carries on with them; if
+ * Plays the open level on the canvas, and those its doors lead to: keyboard,
+ * gamepad and clicks go to the character, and the level it is in is drawn as
+ * its camera shows it. It only reads the document. If the character's settings change it carries on with them; if
  * anything else does, it stops.
  */
 export class PlayMode {
@@ -82,10 +94,10 @@ export class PlayMode {
 
   /** The name of the room being played. */
   get roomName(): string {
-    return this.now?.room.name ?? '';
+    return this.now?.scene.room.name ?? '';
   }
 
-  /** Tells when play starts, stops or pauses, or its controls change, not at every frame. */
+  /** Tells when play starts, stops or pauses, goes to another room, or its controls change, not at every frame. */
   subscribe(l: () => void): () => void {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
@@ -105,19 +117,18 @@ export class PlayMode {
     this.host.cancelGesture();
     editor.cancelPreview();
     const { doc } = editor;
-    const all = editor.levelContents;
-    const openings = openingsOf(room.id, editor.index.doorsOfRoom(room.id));
-    const setup = setUpPlay(room, all, doc, openings, editor.elementSelection);
+    const { contents, openings } = this.onMap(room);
+    const setup = setUpPlay(room, contents, doc, openings, editor.elementSelection, (id) => {
+      const next = editor.index.room(id);
+      return next ? this.onMap(next) : null;
+    });
     if (!setup) {
       editor.say('There is no space for the character in this level');
       editor.dispatch(null);
       return false;
     }
-    const player = playerHeight(doc.settings);
-    const contents = inPlay(room, all, player).filter((e) => !isTrace(e) && !isFigure(e));
-    const terrain = new LevelIndex().sync(contents, player, this.host.measureText(), editor.wireEnds);
-    terrain.markup = false;
-    this.now = { session: new PlaySession(setup), room, doc, tuned: doc, edits: editor.undoDepth, undone: 0, contents, terrain, openings };
+    const scene = this.sceneOf(room);
+    this.now = { session: new PlaySession(setup), home: room.id, scene, scenes: new Map([[room.id, scene]]), doc, tuned: doc, edits: editor.undoDepth, undone: 0 };
     this.lastUses = this.now.session.uses;
     this.keys = [];
     this.pad = PAD_AT_REST;
@@ -130,16 +141,46 @@ export class PlayMode {
     return true;
   }
 
-  /** Back to the level as it was. */
-  stop(): void {
+  private onMap(room: Room): RoomOnMap {
+    const { editor } = this.host;
+    return { room, contents: levelContents(room, editor.activeSheet, tileSize(editor.doc.settings)), openings: openingsOf(room.id, editor.index.doorsOfRoom(room.id)) };
+  }
+
+  private sceneOf(room: Room): Scene {
+    const { editor } = this.host;
+    const player = playerHeight(editor.doc.settings);
+    const { contents: all, openings } = this.onMap(room);
+    const contents = inPlay(room, all, player).filter((e) => !isTrace(e) && !isFigure(e));
+    const terrain = new LevelIndex().sync(contents, player, this.host.measureText(), editor.wireEndsOf(room));
+    terrain.markup = false;
+    return { room, contents, terrain, openings };
+  }
+
+  /** Draws the room the character is in from now on. */
+  private followRoom(): void {
+    const now = this.now!;
+    const { id } = now.session.room;
+    if (id === now.scene.room.id) return;
+    let scene = now.scenes.get(id);
+    if (!scene) now.scenes.set(id, (scene = this.sceneOf(this.host.editor.index.room(id)!)));
+    now.scene = scene;
+    this.tell();
+  }
+
+  /** Back to editing: the level it started in as it was, or the one of the room the character is in now. With `stay` it leaves alone what is open. */
+  stop(stay = false): void {
     if (!this.now) return;
     cancelAnimationFrame(this.frameId);
     for (const c of this.cleanup) c();
     this.cleanup = [];
-    const { room, doc, session } = this.now;
+    const { home, scene: { room }, doc, session } = this.now;
     this.now = null;
     this.camera = null;
     this.paused = false;
+    if (!stay && room.id !== home) {
+      this.host.editor.switchLevel(room.id);
+      this.host.fitLevel();
+    }
     this.keepTrails(room, tileSize(doc.settings), session.trail.attempts);
     this.tell();
     this.host.drawNow();
@@ -169,7 +210,7 @@ export class PlayMode {
     if (this.trails && this.host.editor.levelRoomId !== this.trails.room) this.trails = null;
     if (!now) return;
     const { editor } = this.host;
-    if (editor.doc.sheets !== now.doc.sheets || editor.doc.settings !== now.doc.settings || editor.levelRoomId !== now.room.id) return this.stop();
+    if (editor.doc.sheets !== now.doc.sheets || editor.doc.settings !== now.doc.settings || editor.levelRoomId !== now.home) return this.stop(true);
     if (editor.displayDoc === now.tuned) return;
     now.tuned = editor.displayDoc;
     now.session.setKit(kitOf(now.tuned));
@@ -181,7 +222,7 @@ export class PlayMode {
     const { uses } = this.now!.session;
     const was = this.lastUses;
     this.lastUses = uses;
-    if (was && (uses.dash !== was.dash || uses.climb !== was.climb || uses.swim !== was.swim)) this.tell();
+    if (was && (uses.dash !== was.dash || uses.climb !== was.climb || uses.swim !== was.swim || uses.use !== was.use)) this.tell();
   }
 
   /** Undoes a change to the character made since play started, and never an edit from before it. */
@@ -292,6 +333,7 @@ export class PlayMode {
     this.readGamepad(at);
     if (!this.now) return;
     if (!this.paused) this.now.session.advance(at);
+    this.followRoom();
     this.tellUses();
     this.host.drawNow();
   };
@@ -303,7 +345,7 @@ export class PlayMode {
     if (this.paused) return this.resume();
     const { settings } = now.doc;
     const tile = tileSize(settings);
-    const origin = levelOrigin(now.room);
+    const origin = levelOrigin(now.scene.room);
     const { session } = now;
     const at = { x: (screen.x / camera.zoom + camera.x - origin.x) / tile, y: (screen.y / camera.zoom + camera.y - origin.y) / tile };
     // The pointer is where the middle of the character goes.
@@ -313,15 +355,17 @@ export class PlayMode {
   draw(ctx: CanvasRenderingContext2D, size: { width: number; height: number }, dpr: number): void {
     const { now } = this;
     if (!now) return;
+    this.followRoom();
+    const { scene } = now;
     const { editor } = this.host;
     const { settings, requirements } = now.doc;
     const tile = tileSize(settings);
-    const origin = levelOrigin(now.room);
+    const origin = levelOrigin(scene.room);
     const frame = now.session.frame();
     this.camera = cameraFor(frame.view, tile, origin, size, dpr);
     renderPlay(ctx, {
       frame,
-      openings: now.openings,
+      openings: scene.openings,
       useKey: USE_HINT[this.usingPad ? 'pad' : 'keys'],
       names: {
         requirement: (id) => requirements.find((r) => r.id === id)?.name ?? null,
@@ -330,7 +374,7 @@ export class PlayMode {
       },
       level: {
         ...STILL,
-        room: now.room,
+        room: scene.room,
         index: editor.index,
         grid: settings.grid,
         tile,
@@ -342,11 +386,12 @@ export class PlayMode {
         dpr,
         requirements: new Map(requirements.map((r) => [r.id, r])),
         showRoomNames: false,
-        contents: now.contents,
-        terrain: now.terrain,
+        contents: scene.contents,
+        terrain: scene.terrain,
         ...(frame.changed.size > 0 && { changed: new Map([...frame.changed].map((p) => [p.id, p])) }),
         moved: frame.moved,
         signals: frame.signals,
+        doors: frame.doors,
         items: frame.items,
         hazards: frame.hazards,
         hunters: frame.hunters,
@@ -362,7 +407,7 @@ export class PlayMode {
   }
 
   destroy(): void {
-    this.stop();
+    this.stop(true);
     this.listeners.clear();
   }
 }

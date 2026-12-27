@@ -250,7 +250,7 @@ describe('doors', () => {
     const key = item('key', 15, 39, { givesRequirementId: red.id });
     const lever = trigger('lever', 60, 39);
     const p = play([key, lever, wire(lever, { id: gate.door.id })], doc, [locked, gate, empty]);
-    const now = () => [locked, gate, empty].map((o) => openingNow(o, p.s.setup.world)[1]);
+    const now = () => [locked, gate, empty].map((o) => openingNow(o, p.s.frame().doors)[1]);
     expect(now()).toEqual([null, 'shut', null]);
     p.to(16);
     expect(now()).toEqual(['open', 'shut', null]);
@@ -280,7 +280,7 @@ describe('what is said', () => {
   it('names what was found and the moves it gives', () => {
     const p = play([item('upgrade', 15, 39, { givesRequirementId: boots.id })], without(boots.id));
     p.to(16);
-    const say = () => wordsNow({ frame: p.s.frame(), openings: [], names, level: p.s.setup.world });
+    const say = () => wordsNow({ frame: p.s.frame(), openings: [], names });
     expect(say()).toEqual(['Got Jump Boots. You can now use: Double jump']);
     p.run(3);
     expect(say()).toEqual([]);

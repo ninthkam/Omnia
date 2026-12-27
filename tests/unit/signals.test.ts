@@ -158,7 +158,7 @@ describe('what wires lead to', () => {
   it('items appear and stay, while doors go by the trigger', () => {
     const plate = trigger('plate', 20, 39.75);
     const key = item(70, 39);
-    const w = buildWorld(createRoom({ x: 0, y: 0, width: 100 * TILE, height: 50 * TILE }, 'layer', 'Room'), [floor(), plate, key, wire(plate, key), wire(plate, { id: 'door' }), wire(plate, { id: 'elsewhere' })], TILE, { x: 0, y: 0 }, ['door']);
+    const w = buildWorld(createRoom({ x: 0, y: 0, width: 100 * TILE, height: 50 * TILE }, 'layer', 'Room'), [floor(), plate, key, wire(plate, key), wire(plate, { id: 'door' }), wire(plate, { id: 'elsewhere' })], TILE, { x: 0, y: 0 }, [{ id: 'door', side: 'e', line: 100, from: 36, to: 40, type: 'open', inOnly: false, leads: null, needs: null }]);
     const r = new Run(w, 30, 40);
     const states = () => [key.id, 'door', 'elsewhere', plate.id].map((id) => stateOf(w.signals, id));
     r.hold({}, 0.1);

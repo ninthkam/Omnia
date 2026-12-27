@@ -484,7 +484,7 @@ function mount(c: Character, on: Touched | null): void {
 }
 
 /** Leaves what it stood on, and takes its speed along. One that goes down does not make a jump lower. */
-function dismount(c: Character): void {
+export function dismount(c: Character): void {
   if (!c.ride) return;
   const v = speedOn(c.ride);
   c.vx += v.x;

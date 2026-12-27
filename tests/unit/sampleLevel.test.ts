@@ -19,7 +19,7 @@ import { bodyOf } from '../../src/play/body';
 import { checkJump, stillWorld, type Verdict } from '../../src/play/jumps';
 import { movesOf } from '../../src/play/profile';
 import { PlaySession } from '../../src/play/session';
-import { setUpPlay } from '../../src/play/setup';
+import { setUpPlay, type RoomOnMap } from '../../src/play/setup';
 import { createSampleLevel, SAMPLE_LEVEL_NAME } from '../../src/samples/sampleLevel';
 import { parseProject, serializeProject } from '../../src/storage/serialize';
 import { steer } from '../support/sampleRun';
@@ -30,11 +30,14 @@ function play(doc: Project, frame = 1000 / 60) {
   const sheet = doc.sheets[0]!;
   const room = course(doc);
   const index = new SheetIndex().sync(sheet);
-  const openings = openingsOf(room.id, sheet.doors.map((d) => index.door(d.id)!));
-  const s = new PlaySession(setUpPlay(room, room.level!.elements, doc, openings)!);
+  const find = (id: string): RoomOnMap => {
+    const r = index.room(id)!;
+    return { room: r, contents: r.level!.elements, openings: openingsOf(id, index.doorsOfRoom(id)) };
+  };
+  const s = new PlaySession(setUpPlay(room, room.level!.elements, doc, find(room.id).openings, new Set(), find)!);
   const run = steer(s);
   for (let now = 0; now < 240_000 && !run.done && !run.failed; now += frame) s.advance(now);
-  return { s, run, exit: s.frame().exit, last: sheet.doors.find((d) => d.toRoomId !== null)! };
+  return { s, run, last: sheet.doors.find((d) => d.toRoomId !== null)! };
 }
 
 describe('the sample level', () => {
@@ -43,12 +46,13 @@ describe('the sample level', () => {
 
   it('can be played from start to finish without dying, and playing leaves it as it was', () => {
     const before = serializeProject(doc);
-    const { s, run, exit, last } = play(doc);
+    const { s, run, last } = play(doc);
     expect(run.failed).toBeNull();
     expect(run.done).toBe(true);
     expect(s.deaths).toBe(0);
-    // It ends at the door the Warden opens, about a minute after the start.
-    expect(exit?.id).toBe(last.id);
+    // It ends in the room behind the door the Warden opens, about a minute after the start.
+    expect(s.room.id).toBe(last.toRoomId);
+    expect(s.character.x).toBeGreaterThan(20);
     expect(s.setup.world.signals.links.get(last.id)?.on).toBe(true);
     expect(s.ticks / 120).toBeLessThan(90);
     expect(serializeProject(doc)).toBe(before);

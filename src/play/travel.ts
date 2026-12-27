@@ -245,9 +245,9 @@ export function resetTravel(t: Travel): void {
   [t.nearMovers, t.nearRollers] = [t.movers, t.rollers];
 }
 
-/** Remembers where movers and rolling objects are. What it returns puts them back there after a reset. Trap doors are left to what holds them open, and drones and crushers start again. */
-export function keepTravel(t: Travel): () => void {
-  const was = [...t.movers.filter((m) => !m.strip), ...t.rollers.filter((r) => r.kind === 'roller')].map((m) => [m, m.gone, m.x, m.y, m.kind === 'mover' ? 0 : m.turn] as const);
+/** Remembers where movers and rolling objects are. What it returns puts them back there after a reset. Trap doors are left to what holds them open, and drones and crushers start again; so do rolling objects if `anew` is set. */
+export function keepTravel(t: Travel, anew = false): () => void {
+  const was = [...t.movers.filter((m) => !m.strip), ...t.rollers.filter((r) => r.kind === 'roller' && !anew)].map((m) => [m, m.gone, m.x, m.y, m.kind === 'mover' ? 0 : m.turn] as const);
   return () => {
     for (const [m, gone, x, y, turn] of was) {
       [m.gone, m.x, m.y] = [gone, x, y];

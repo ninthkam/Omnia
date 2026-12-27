@@ -81,15 +81,18 @@ test('a key opens its lock and its door, a save point keeps it, and the world ne
   await until(page, 'Math.abs(c.x - 24) < 0.1');
   expect(await items(page)).toEqual([true, true, true, true, false]);
 
-  await walk(page, 'ArrowRight', 's.frame().exit');
-  await heard(page, 'To Garden');
+  await walk(page, 'ArrowRight', 's.room !== s.rooms.first');
   expect(await page.evaluate(() => (window as any).__said.has('To Garden: needs Red Key'))).toBe(false);
   expect(await character(page)).toMatchObject({ deaths: 0 });
 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('level-bar')).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify((window as any).__omnia.editor.doc))).toBe(before);
-  // Playing again starts afresh.
+  // Playing the hall again starts afresh.
+  await page.evaluate(() => {
+    const { editor } = (window as any).__omnia;
+    editor.switchLevel(editor.activeSheet.rooms[0].id);
+  });
   await page.keyboard.press('Enter');
   await until(page, 'c.grounded && Math.abs(c.x - 10) < 0.1');
   expect(await items(page)).toEqual([false, false, false, false, false]);

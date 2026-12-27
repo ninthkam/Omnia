@@ -390,20 +390,25 @@ export class Editor {
   /** What wires in the open level can lead to besides what is in it: the room's doors, and its icons on hidden layers (whose wires are hidden too). The same object until one of them changes. */
   get wireEnds(): WireEnds {
     const { rooms, doors, icons, layers } = this.activeSheet;
-    const roomId = this.levelRoomId;
-    const room = roomId === null ? undefined : this.index.room(roomId);
+    const room = this.levelRoomId === null ? undefined : this.index.room(this.levelRoomId);
     if (!room) return NO_ENDS;
     const was = this.outsideEnds;
     if (was && was.roomId === room.id && was.rooms === rooms && was.doors === doors && was.icons === icons && was.layers === layers) return was.ends;
-    const o = levelOrigin(room);
-    const shown = new Map(layers.map((l) => [l.id, l.visible]));
-    const ends: WireEnds = {
-      doors: this.index.doorsOfRoom(room.id).map(({ door, seg }) => ({ id: door.id, a: { x: seg.a.x - o.x, y: seg.a.y - o.y }, b: { x: seg.b.x - o.x, y: seg.b.y - o.y } })),
-      hidden: icons.filter((i) => i.roomId === room.id && shown.get(i.layerId) === false).map((i) => i.id),
-    };
+    const ends = this.wireEndsOf(room);
     const kept = was?.roomId === room.id && deepEqual(was.ends, ends) ? was.ends : ends;
     this.outsideEnds = { rooms, doors, icons, layers, roomId: room.id, ends: kept };
     return kept;
+  }
+
+  /** The same for any room. */
+  wireEndsOf(room: Room): WireEnds {
+    const { icons, layers } = this.activeSheet;
+    const o = levelOrigin(room);
+    const shown = new Map(layers.map((l) => [l.id, l.visible]));
+    return {
+      doors: this.index.doorsOfRoom(room.id).map(({ door, seg }) => ({ id: door.id, a: { x: seg.a.x - o.x, y: seg.a.y - o.y }, b: { x: seg.b.x - o.x, y: seg.b.y - o.y } })),
+      hidden: icons.filter((i) => i.roomId === room.id && shown.get(i.layerId) === false).map((i) => i.id),
+    };
   }
 
   /** Everything in the open level, with the room's map icons (nothing on the map). */

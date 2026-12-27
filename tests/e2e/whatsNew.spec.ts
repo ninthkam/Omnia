@@ -28,6 +28,15 @@ test('the open chapter is in sight in the list, also when the list is longer tha
   await expect(chapters.last()).toHaveAttribute('aria-current', 'true');
   await expect(chapters.last()).toBeInViewport({ ratio: 1 });
   await expect(chapters.first()).not.toBeInViewport();
+  // The slide stays where it is, also in a low window.
+  for (const height of [900, 700]) {
+    await page.setViewportSize({ width: 1280, height });
+    await page.reload();
+    await expect(chapters.last()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('whats-new-picture')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('whats-new-slide-title')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('whats-new-next')).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test('the tour opens once by itself, steps through chapters, and reopens from the help menu', async ({ page }) => {

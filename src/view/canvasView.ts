@@ -658,7 +658,7 @@ export class CanvasView implements ToolHost, PlayHost {
   }
 
   /** Fits the open level to the window, with space for the labels at its openings. */
-  private fitLevel(): void {
+  fitLevel(): void {
     const room = this.levelRoom();
     const bounds = room && roomBounds(room);
     if (!bounds) return;

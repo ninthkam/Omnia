@@ -9,6 +9,7 @@ import { isItem } from '../model/terrain';
 import type { Hazards } from '../play/hazards';
 import type { Hunters } from '../play/hunters';
 import type { Items } from '../play/items';
+import type { DoorNow } from '../play/rooms';
 import { stateOf, type Signals } from '../play/signals';
 import type { Shown } from '../play/travel';
 import type { Theme } from '../themes/theme';
@@ -86,6 +87,8 @@ export interface LevelScene {
   moved?: (id: string) => Shown | null;
   /** What triggers have set off while the level is played. */
   signals?: Signals;
+  /** While it is played: the doors, by their id. */
+  doors?: ReadonlyMap<string, DoorNow>;
   /** Its items while it is played, and the save point reached last. */
   items?: Items;
   /** Which mines are armed, and how long it has been played (seconds), for the wind. */
@@ -246,7 +249,7 @@ export function renderLevel(ctx: CanvasRenderingContext2D, s: LevelScene & Terra
   const walls = wallsWithGaps(outline, openings);
   drawWallPieces(ctx, s, walls, theme.wall?.color ?? themedRoomColors(theme, color).stroke);
   let doorsDrawn = 0;
-  const shown = openings.filter((o) => onScreen(o, view)).map((o) => openingNow(o, s));
+  const shown = openings.filter((o) => onScreen(o, view)).map((o) => openingNow(o, s.doors));
   for (const [o, state] of shown) if (drawOpening(ctx, s, o, state)) doorsDrawn++;
   for (const [o, state] of shown) drawOpeningLabel(ctx, s, o, state);
   endGroup(ctx);

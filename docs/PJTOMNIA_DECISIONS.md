@@ -624,6 +624,25 @@ Row format: `| YYYY-MM-DD | Decision, with a one-line reason | Claude Code, step
 | 2026-12-26 | Going through a door shows a short fade, about a third of a second, and the character comes in at the same speed. It works the same for walls, floors and ceilings and hides the change of camera zone | User (answered Claude Code question, v3.1 step 1) |
 | 2026-12-26 | Within one go a room remembers what was done in it: collected items, broken ground, opened locks and pulled levers. Crumbled ground comes back and obstacles start again when it is entered. Stop clears everything | User (answered Claude Code question, v3.1 step 1) |
 | 2026-12-26 | Dying returns to the door last come in by, or to a save point touched since. That room goes back to how it was at that moment, and what was done in other rooms is kept | User (answered Claude Code question, v3.1 step 1) |
+| 2026-12-27 | Going through a door starts when the middle of the character passes the wall line, and it comes out fully inside the next room at the matching spot. Connected rooms always touch, so the place carries over exactly | Claude Code, v3.1 step 1 |
+| 2026-12-27 | The fade takes 40 steps of the simulation, a third of a second. Everything holds still meanwhile, the rooms change in the middle of it, and held keys keep working | Claude Code, v3.1 step 1 |
+| 2026-12-27 | Health, stamina, speed and height fallen carry over through a door, so a long fall through two rooms counts as one | Claude Code, v3.1 step 1 |
+| 2026-12-27 | An opening in a floor drops the character through. After coming up through a ceiling the opening holds until the character steps off it, and Down drops back through, so it does not fall straight back | Claude Code, v3.1 step 1 |
+| 2026-12-27 | A door stays shut and says why when there is ground on the other side, when it is too small for the character, or when it leads to no room | Claude Code, v3.1 step 1 |
+| 2026-12-27 | A room with no level is played as an empty room with walls, so a map can be walked before its levels are drawn | Claude Code, v3.1 step 1 |
+| 2026-12-27 | The door last come in by lets the character back, also when it was locked or wired, except a one-way door. This prevents getting stuck | Claude Code, v3.1 step 1 |
+| 2026-12-27 | A breakable door breaks from a dash, or from a hard landing when it is in a floor, from either side. One that leads to no room does not break | Claude Code, v3.1 step 1 |
+| 2026-12-27 | A wire to a door counts for both rooms: the door is open while a trigger in either one is on, so a plate shuts it again when stepped off | Claude Code, v3.1 step 1 |
+| 2026-12-27 | Drones, rockets and lines of sight stop at open doors, so each room's obstacles stay its own | Claude Code, v3.1 step 1 |
+| 2026-12-27 | When a room is entered again, obstacles and rolling objects start afresh and crumbled ground is whole, while movers carry on from where they were | Claude Code, v3.1 step 1 |
+| 2026-12-27 | Keys and abilities picked up are kept from room to room. Dying loses only those picked up since the last door or save point | Claude Code, v3.1 step 1 |
+| 2026-12-27 | A key lying in another room counts as already found unless it is unticked under Player has. Only those lying in the level where play started must be found, so a level can still be tested by itself | Claude Code, v3.1 step 1 |
+| 2026-12-27 | Clicking to start elsewhere puts every room back and starts afresh in the room being played | Claude Code, v3.1 step 1 |
+| 2026-12-27 | Stop opens the level of the room the character is in and fits it to the view. **Changes a v3 rule**, by which Stop always went back to the level as it was. It still does when the character never left | Claude Code, v3.1 step 1 |
+| 2026-12-27 | The run trail shows only the room being played, and starts again at each door. Trails in every room come in step 2 | Claude Code, v3.1 step 1 |
+| 2026-12-27 | Words at the foot of the view move to the top when the character stands behind them, which openings in floors made common | Claude Code, v3.1 step 1 |
+| 2026-12-27 | The save format stays 24, as nothing about a go is saved | Claude Code, v3.1 step 1 |
+| 2026-12-27 | The chapter list and the slide in What's New and the tour scroll separately. Before, a long list scrolled the whole popup in a low window and hid the picture | Claude Code, v3.1 step 1 |
 
 ## Open questions
 

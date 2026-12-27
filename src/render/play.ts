@@ -15,7 +15,7 @@ import { drawTrails } from './trails';
 export interface PlayScene {
   level: LevelScene & TerrainScene;
   frame: PlayFrame;
-  /** The openings, which are shut while playing one level. */
+  /** The openings of the room. */
   openings: readonly Opening[];
   /** What pulls a lever, for the hint over one. */
   useKey: string;
@@ -26,7 +26,7 @@ export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
   const { level, frame } = s;
   const { camera, theme, tile, origin } = level;
   renderLevel(ctx, level);
-  drawBarriers(ctx, level, s.openings);
+  drawBarriers(ctx, level, s.openings, frame.doors);
   drawTrails(ctx, level, frame.attempts);
   const at = (p: Vec) => worldToScreen(camera, { x: p.x * tile + origin.x, y: p.y * tile + origin.y });
   const tall = level.player * camera.zoom;
@@ -41,21 +41,28 @@ export function renderPlay(ctx: CanvasRenderingContext2D, s: PlayScene): void {
   ctx.rect(0, 0, level.width, level.height);
   ctx.rect(x, y, width, height);
   ctx.fill('evenodd');
+  if (frame.fade > 0) {
+    ctx.globalAlpha = frame.fade;
+    ctx.fillRect(x, y, width, height);
+    ctx.globalAlpha = 1;
+  }
   if (frame.health) drawHealth(ctx, { x, y }, frame.health, theme);
   if (frame.stamina) drawStamina(ctx, { x, y }, frame.health ? 1 : 0, frame.stamina, theme);
-  drawWords(ctx, { x, y, width, height }, wordsNow(s), theme);
+  drawWords(ctx, { x, y, width, height }, wordsNow(s), at(frame), theme);
 }
 
 /** What to say now, at most two lines. */
-export function wordsNow({ frame, openings, names, level }: Pick<PlayScene, 'frame' | 'openings' | 'names'> & { level: Pick<LevelScene, 'signals' | 'items'> }): string[] {
+export function wordsNow({ frame, openings, names }: Pick<PlayScene, 'frame' | 'openings' | 'names'>): string[] {
   const { touched, lock, exit } = frame;
-  const door = exit && openings.find((o) => o.door.id === exit.id);
-  const here = lock ? lockWords(lock, names) : door ? exitWords(...openingNow(door, level), names) : null;
+  // An open door needs no words, as the character is through it at once.
+  const now = exit && frame.doors.get(exit.id);
+  const door = exit && !now?.passes && openings.find((o) => o.door.id === exit.id);
+  const here = lock ? lockWords(lock, names) : door ? exitWords(...openingNow(door, frame.doors), names, now?.why) : null;
   return [touched && touchWords(touched, names), here].filter((t) => t !== null);
 }
 
-/** Lines of text at the foot of the view. */
-function drawWords(ctx: CanvasRenderingContext2D, view: Rect, lines: readonly string[], theme: Theme): void {
+/** Lines of text at the foot of the view, or at the top when the character is standing there. */
+function drawWords(ctx: CanvasRenderingContext2D, view: Rect, lines: readonly string[], feet: Vec, theme: Theme): void {
   if (lines.length === 0) return;
   const size = 15;
   const step = size + 7;
@@ -63,7 +70,8 @@ function drawWords(ctx: CanvasRenderingContext2D, view: Rect, lines: readonly st
   ctx.font = fontAt(theme.labels.roomFont, size);
   const w = Math.min(view.width - 16, Math.max(...lines.map((t) => ctx.measureText(t).width)) + 28);
   const h = lines.length * step + 12;
-  const [x, y] = [view.x + (view.width - w) / 2, view.y + view.height - h - 16];
+  const [x, foot] = [view.x + (view.width - w) / 2, view.y + view.height - h - 16];
+  const y = feet.y > foot && feet.x > x - 20 && feet.x < x + w + 20 ? view.y + 16 : foot;
   ctx.fillStyle = theme.measure.background;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 6);
@@ -150,16 +158,16 @@ export function cameraFor(view: Rect, tile: number, origin: Vec, canvas: { width
   };
 }
 
-/** A dashed line across each opening, as the character cannot leave through it yet. */
-function drawBarriers(ctx: CanvasRenderingContext2D, s: LevelScene, openings: readonly Opening[]): void {
+/** A dashed line across each open door that the character cannot go through, or that holds it from below. */
+function drawBarriers(ctx: CanvasRenderingContext2D, s: LevelScene, openings: readonly Opening[], doors: PlayFrame['doors']): void {
   ctx.save();
   ctx.strokeStyle = s.theme.level.figure;
   ctx.globalAlpha = 0.45;
   ctx.lineWidth = 2;
   ctx.setLineDash([3, 5]);
   ctx.beginPath();
-  for (const [o, state] of openings.map((o) => openingNow(o, s))) {
-    if (!o.onWall || o.door.type !== 'open' || state === 'shut') continue;
+  for (const [o, state] of openings.map((o) => openingNow(o, doors))) {
+    if (!o.onWall || o.door.type !== 'open' || state === 'shut' || doors.get(o.door.id)?.passes) continue;
     const [a, b] = [worldToScreen(s.camera, o.seg.a), worldToScreen(s.camera, o.seg.b)];
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
